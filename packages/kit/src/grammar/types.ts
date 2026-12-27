@@ -105,6 +105,8 @@ export interface LayerDescription {
   readonly grain?: number | undefined;
   /**
    * Bars: the share of the band (the distance from one bar to the next) a bar fills, 0 to 1. Default: the band less the scale's padding.
+   * Gantt marks with no size field (ticks): their length, as the same share of the band, or of the pane where nothing
+   * crosses. Default three quarters.
    * Circles of one size: their diameter as a share of the band of a discrete axis (the distance from one member to the next), the
    * shorter where both axes are discrete, or of the pane's side along a shelf with no field, as Tableau sizes them. Ignored, and the
    * circle keeps its `size`, where a continuous axis has nothing discrete across it (a scatter) or a field sizes the marks.

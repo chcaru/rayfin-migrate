@@ -1834,12 +1834,17 @@ class Compiler {
     }
     const bandChannel = v === 'y' ? 'x' : v === 'x' ? 'y' : null;
     const bandType = bandChannel ? (enc[bandChannel] as Json | undefined)?.['type'] : undefined;
-    if (l.mark === 'bar' && l.band !== undefined && bandChannel && (bandType === 'nominal' || bandType === 'ordinal')) {
+    const tick = mark['type'] === 'tick';
+    // A Gantt tick is as long as a bar of its size is thick.
+    const share = tick ? (l.band ?? 0.75) : l.mark === 'bar' ? l.band : undefined;
+    if (share !== undefined && bandChannel && (bandType === 'nominal' || bandType === 'ordinal')) {
       // Relative to the bandwidth, which is the band less the scale's inner padding.
-      mark[bandChannel === 'x' ? 'width' : 'height'] = { band: Math.min(1, l.band) / (1 - BAR_BAND_PADDING) };
-    } else if (l.mark === 'bar' && l.band !== undefined && bandChannel && enc[bandChannel] === undefined && (bandChannel === 'x' ? this.colsShelf : this.rowsShelf).nested) {
-      // The band is a facet level: the bar's thickness is its share of the cell, which has no padding.
-      mark[bandChannel === 'x' ? 'width' : 'height'] = { band: Math.min(1, l.band) };
+      mark[bandChannel === 'x' ? 'width' : 'height'] = { band: Math.min(1, share) / (1 - BAR_BAND_PADDING) };
+      const band = enc[bandChannel] as Json;
+      if (tick) band['scale'] = { ...(band['scale'] as Json | undefined), paddingInner: BAR_BAND_PADDING };
+    } else if (share !== undefined && bandChannel && enc[bandChannel] === undefined && (tick || this.colsShelf.outer.length > 0 || this.rowsShelf.outer.length > 0)) {
+      // The mark's share of the cell, which has no padding. Vega-Lite's default reads the whole chart's size, which is 0 in a faceted one.
+      mark[bandChannel === 'x' ? 'width' : 'height'] = { band: Math.min(1, share) };
     }
     if (scales.shape) enc['shape'] = this.scaleEncoding(scales.shape, this.shapeScaleOf(l)?.use as FieldUse);
     // Measure Names on a line's Detail does not split it: Tableau draws one path through the members (seen on a

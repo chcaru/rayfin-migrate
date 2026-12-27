@@ -187,9 +187,12 @@ discrete `color`, `size` and `shape` fields. A line or area draws one path per s
 bar or area sit in the centre of their segment when the layer is split, at the bar's end otherwise.
 
 Mark notes: `circle` and `square` are filled; `shape` draws open symbols; `pie` is an arc mark with
-`angle` and `color` (it always stacks); `gantt` is a bar from the position on the continuous axis to
-position + `size`; `text` draws its label at each position (a text table when both shelves are
-discrete).
+`angle` and `color` (it always stacks); `gantt` with a `size` field is a bar from the position on the
+continuous axis to position + `size`. Without a `size` field it draws a tick. Its length is the
+layer's `band` (a share from 0 to 1, three quarters by default) times the band step or, where
+nothing crosses the value axis, the cell's width or height. Across a continuous field the tick
+keeps the library's 5 px and `band` has no effect. `text` draws its label at each position (a
+text table when both shelves are discrete).
 
 ### Axis
 
@@ -456,6 +459,7 @@ const [highlight, setHighlight] = useState<Selection>([]);
 | Path | `path` | `order` encoding | yes |
 | Pie | `mark="pie" angle color` | `arc` with `theta` | yes |
 | Gantt bar | `mark="gantt" size={days.continuous}` | `bar` with `x` and `x2` (end precomputed) | yes |
+| Gantt tick | `mark="gantt"` without a size field | `tick`; length is its share of the band step or cell | yes |
 | Reference line / band (constant, average, median, minimum, maximum, sum; per table, pane or cell; band edges) | `ReferenceLine`, `ReferenceBand` | `rule` / `rect` layers aggregating the marks per pane or cell; table values precomputed; cell lines span the band | yes |
 | Axis lines, tick marks, grid lines and zero lines (shown, hidden, recolored, dashed or dotted); hidden axes and headers | `Axis ruler ticks grid zeroLine visible`, `Header visible` | axis `domain`/`ticks`/`grid` and their colors and dashes, a `rule` at 0, a grid-only axis (or `axis: null` with no grid), header `labels: false` | yes |
 | Row and column dividers (levels, table edges, color, pattern) | `Divider shelf level edges color pattern` | `rule` layers at facet cells' edges, ruled per cell from a derived field; the band axis's grid at its bands' boundaries (`tickBand: 'extent'`) | yes |

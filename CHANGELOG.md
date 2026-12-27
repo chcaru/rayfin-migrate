@@ -10,6 +10,24 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-27: Size Tableau Gantt ticks to their band or cell
+
+A Gantt mark without a size field draws a tick. Its length is now half the mark size the
+workbook writes, as a share of the band step, or of the cell where nothing crosses the
+value axis; where the workbook writes no size it is three quarters. In a faceted chart
+whose value axis is hidden and has no grid lines, such a tick could have no length, and a
+bar no thickness, so that it could not be seen; it has one now. A bar in the same band as
+such a tick, or in a faceted chart where nothing crosses its value axis, now has its
+written thickness too. Across a continuous field the tick stays 5 px.
+
+The app-input format and query text are unchanged. In the census 60 of 300 app inputs
+change: 58 gain `band` on 270 Gantt layers, and two only lose the note that a mark size is
+not carried. `band` is the tick's share of the band step or cell, so that note goes; it
+stays for a tick across a continuous field. Version 18 already defines
+[`LayerSpec.band`](crates/ir/tests/snapshots/app_schema__app_input.snap). An input kept
+from before draws these ticks at three quarters with the updated kit until it is
+regenerated.
+
 ## 2026-12-27: Fit repeated Tableau chart columns inside their zones
 
 A chart with several columns that is still more than 1 px wider than its zone at 20 px per

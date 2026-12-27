@@ -464,7 +464,7 @@ export interface LayerSpec {
   readonly grain?: number;
   /** A line's width in pixels, from Tableau's mark size. */
   readonly lineWidth?: number;
-  /** The share of its band a bar fills, or a circle's diameter as a share of its band, from Tableau's mark size. */
+  /** The share of its band a bar or a Gantt tick fills, or a circle's diameter as a share of its band, from Tableau's mark size. */
   readonly band?: number;
   /** A pie's diameter as a share of its cell's shorter side, from Tableau's mark size. */
   readonly pieDiameter?: number;

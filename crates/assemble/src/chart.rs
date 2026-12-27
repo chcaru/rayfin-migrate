@@ -1739,9 +1739,13 @@ impl Lowering<'_, '_, '_> {
             .and_then(|s| s.default.as_deref())
             .and_then(|d| d.parse::<f64>().ok())
             .filter(|d| d.is_finite() && *d > 0.0);
+        // Across a continuous field the library draws a tick of its own length.
+        let own = layer.mark == MarkType::Gantt
+            && shelf_kind(&self.sheet.plan.table.rows) == ShelfHolds::Continuous
+            && shelf_kind(&self.sheet.plan.table.columns) == ShelfHolds::Continuous;
         match (layer.mark, fixed) {
             (MarkType::Line, Some(size)) if !sized => spec.line_width = Some(line_width(size)),
-            (MarkType::Bar, size) if !sized => spec.band = Some(bar_band(size)),
+            (MarkType::Bar | MarkType::Gantt, s) if !sized && !own => spec.band = Some(bar_band(s)),
             (MarkType::Pie, Some(size)) if !sized => spec.pie_diameter = Some(pie_diameter(size)),
             // The largest pie's diameter: the others are sized by area below it.
             (MarkType::Pie, Some(size))
@@ -3475,8 +3479,8 @@ fn label_color(
     opacity.is_none().then_some(color)
 }
 
-/// The share of its band a bar of Tableau's mark size fills: half the size, at most the whole band;
-/// Tableau's default (no size written) is three quarters.
+/// The share of its band a bar or a Gantt tick of Tableau's mark size fills: half the size, at most
+/// the whole band; Tableau's default (no size written) is three quarters.
 fn bar_band(size: Option<f64>) -> f64 {
     size.map_or(0.75, |s| (s / 2.0).clamp(0.05, 1.0))
 }

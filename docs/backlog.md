@@ -329,6 +329,7 @@ Counts are given where they were measured; the differences seen by hand predate 
 | A shape mark's outline, and the diameter of a sized circle ([Needs a Tableau site](#needs-a-tableau-site)). | `grammar/compile.ts` | needs evidence |
 | One-pixel rules are antialiased over two rows; plot-frame rules and header dividers are drawn differently. | `grammar/compile.ts` | open |
 | A continuous field inside discrete panes: marks share one scale. | `grammar/compile.ts` | open |
+| Across a continuous axis the written width of a bar or Gantt tick is not drawn. The app reports the omitted size for a tick, but not for a bar. | `crates/assemble/src/chart.rs`, `grammar/compile.ts` | open |
 | Nested discrete headers draw combinations of members that have no rows for a line or an area over them, and for a chart with an independent axis per cell on the other shelf. Every other mark nests by the pairs the data holds (316 worksheets in 107 census workbooks took a form that could draw the empty combinations). | `grammar/compile.ts` | open |
 | Tableau's `hnaxis='false'` keeps the innermost column level above a plot with a value axis on rows. The app input does not carry this setting. | `crates/assemble`, `grammar/compile.ts` | open |
 | A column band's labels are neither turned nor cut, so names wider than their cell run into each other. | `grammar/compile.ts` (`headerBandUnit`) | open |

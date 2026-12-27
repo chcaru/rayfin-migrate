@@ -279,6 +279,91 @@ fn circles_of_one_size_take_a_band_only_beside_a_discrete_axis() {
     }
 }
 
+fn gantt_input(slider: Option<&str>, sized: bool, continuous_across: bool) -> AppInput {
+    let source = include_str!("../../plan/tests/fixtures/view_order_values.twb")
+        .replace("<mark class='Bar' />", "<mark class='GanttBar' />");
+    let source = if let Some(slider) = slider {
+        source.replacen(
+            "<mark class='GanttBar' />",
+            &format!(
+                "<mark class='GanttBar' /><style><style-rule element='mark'>\
+                 <format attr='size' value='{slider}' /></style-rule></style>"
+            ),
+            1,
+        )
+    } else {
+        source
+    };
+    let source = if sized {
+        source.replacen(
+            "<encodings>",
+            "<encodings><size column='[federated.shop].[avg:Amount:qk]' />",
+            1,
+        )
+    } else {
+        source
+    };
+    let source = if continuous_across {
+        source.replacen(
+            "<rows total='true'>[federated.shop].[none:Area:nk]</rows>",
+            "<rows>[federated.shop].[avg:Amount:qk]</rows>",
+            1,
+        )
+    } else {
+        source
+    };
+    let raw = rfm_tableau::read(
+        std::io::Cursor::new(source.as_bytes()),
+        "Tick.twb",
+        &rfm_tableau::Limits::default(),
+    )
+    .unwrap();
+    let workbook = rfm_tableau::extract(&raw).unwrap().workbook;
+    let model = rfm_resolve::resolve(&workbook).model;
+    let layout = rfm_layout::plan(&workbook, &model, &rfm_layout::Options::default()).plan;
+    let visual = rfm_visual::plan(&workbook, &model, None);
+    rfm_assemble::build(&rfm_assemble::Inputs {
+        workbook: &workbook,
+        model: &model,
+        layout: &layout,
+        visual: &visual,
+        capture: None,
+        evidence: None,
+        assets: &Default::default(),
+        data: None,
+        maps: false,
+    })
+}
+
+#[test]
+fn a_gantt_tick_carries_its_written_or_default_share() {
+    for (slider, sized, continuous_across, expected) in [
+        (Some("1.2"), false, false, Some(0.6)),
+        (None, false, false, Some(0.75)),
+        (Some("0.01"), false, false, Some(0.05)),
+        (Some("3"), false, false, Some(1.0)),
+        (Some("1.2"), true, false, None),
+        (Some("1.2"), false, true, None),
+    ] {
+        let input = gantt_input(slider, sized, continuous_across);
+        let sheet = input
+            .sheets
+            .iter()
+            .find(|s| s.name == "Count Over Finer Rows")
+            .unwrap();
+        let layer = &sheet.chart.as_ref().unwrap().layers[0];
+        assert_eq!(layer.mark, "gantt");
+        assert_eq!(layer.size.is_some(), sized);
+        let omitted = input.diagnostics.iter().any(|d| {
+            d.node.as_ref() == Some(&sheet.id) && d.message.contains("the mark size `1.2`")
+        });
+        if !sized {
+            assert_eq!(omitted, continuous_across, "mark size omission");
+        }
+        assert_eq!(layer.band, expected, "carried mark size");
+    }
+}
+
 /// Tableau's clean theme draws a light grey line round every pane (seattle, the one sample with
 /// it); its default theme draws none (hr).
 #[test]

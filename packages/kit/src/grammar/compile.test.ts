@@ -271,6 +271,50 @@ describe('marks', () => {
     expect(markProps(u)).toMatchObject({ type: 'tick', orient: 'vertical' });
   });
 
+  it.each([[0.6, 0.6], [undefined, 0.75], [1.5, 1]] as const)('sizes a lone banded tick (%s) relative to the full step', (band, share) => {
+    const u = firstMarkUnit(compile({ rows: [t.task.discrete], columns: [t.start.continuous], layers: [{ mark: 'gantt', band }] }, tasks));
+    expect(markProps(u)['height']).toEqual({ band: share / 0.9 });
+    expect(enc(u, 'y')['scale']).toMatchObject({ paddingInner: 0.1 });
+  });
+
+  it.each([[0.6, 0.6], [1.5, 1]] as const)('gives a tick with nothing across its share of a single pane (%s)', (band, share) => {
+    const u = firstMarkUnit(compile({ rows: [f.revenue.continuous], layers: [{ mark: 'gantt', band }] }));
+    expect(markProps(u)['width']).toEqual({ band: share });
+  });
+
+  it.each(['bar', 'gantt'] as const)('gives a %s its share of cells repeated along its own value axis', (mark) => {
+    const across = { columns: [f.region.discrete, f.revenue.continuous], layers: [{ mark, band: 0.4 }] };
+    expect(markProps(firstMarkUnit(compile(across)))['height']).toEqual({ band: 0.4 });
+    const down = { rows: [f.region.discrete, f.revenue.continuous], layers: [{ mark, band: 0.4 }] };
+    expect(markProps(firstMarkUnit(compile(down)))['width']).toEqual({ band: 0.4 });
+  });
+
+  it('keeps the empty members of a band a tick is on', () => {
+    const order = ['Central', 'North', 'South', 'East', 'West'];
+    const u = firstMarkUnit(compile({ columns: [f.region.discrete], rows: [f.units.continuous], layers: [{ mark: 'gantt', band: 0.6 }], headers: [{ field: f.region, order, showEmpty: true }] }));
+    expect(enc(u, 'x')['scale']).toEqual({ domain: order, paddingInner: 0.1 });
+  });
+
+  it('gives a tick across a continuous field no share', () => {
+    const u = firstMarkUnit(compile({ columns: [f.units.continuous], rows: [f.revenue.continuous], layers: [{ mark: 'gantt', band: 0.6 }] }));
+    expect(markProps(u)).not.toHaveProperty('width');
+    expect(markProps(u)).not.toHaveProperty('height');
+  });
+
+  it('does not change the bar scale inside side-by-side panes with nothing across', () => {
+    const u = firstMarkUnit(compile({ columns: [f.revenue.continuous, f.units.continuous], layers: [{ mark: 'bar', band: 0.4 }] }));
+    expect(markProps(u)).not.toHaveProperty('height');
+    expect((u['encoding'] as J)['y']).toBeUndefined();
+  });
+
+  it('leaves the start and end positions of a sized Gantt bar alone', () => {
+    const chart = { rows: [t.task.discrete], columns: [t.start.continuous], layers: [{ mark: 'gantt', size: t.days.continuous }] } as const;
+    const original = compile(chart, tasks);
+    const supplied = compile({ ...chart, layers: [{ ...chart.layers[0], band: 0.6 }] }, tasks);
+    expect(firstMarkUnit(supplied)).toEqual(firstMarkUnit(original));
+    expect(rowsOf(supplied)).toEqual(rowsOf(original));
+  });
+
   it('sizes pie wedges by angle, stacked', () => {
     const u = firstMarkUnit(compile(cases[6]![1]));
     expect(enc(u, 'theta')).toMatchObject({ field: 'units', type: 'quantitative', stack: 'zero' });

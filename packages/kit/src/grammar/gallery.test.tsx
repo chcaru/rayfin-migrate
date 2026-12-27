@@ -30,6 +30,69 @@ describe('gallery cases compile and render headless', () => {
   }
 });
 
+describe('Gantt tick extent in a facet cell', () => {
+  const section = field('section', 'string');
+  const slot = field('slot', 'string');
+  const amount = field('amount', 'number');
+  const rows = [{ section: 'P', slot: 'A', amount: 1 }, { section: 'Q', slot: 'B', amount: 2 }];
+  type Scene = { marktype?: string; name?: string; items?: Scene[]; x?: number; y?: number; width?: number; height?: number };
+
+  // With neither an axis nor grid lines a cell declares no size of its own: Vega-Lite's default length is then 0.
+  async function extents(orientation: 'horizontal' | 'vertical', span: number, mark: 'gantt' | 'bar', band: number | undefined) {
+    const horizontal = orientation === 'horizontal';
+    const across = [section.discrete, slot.discrete];
+    const value = [amount.continuous];
+    const compiled = compileGrammar({
+      id: 'synthetic-extent', columns: horizontal ? across : value, rows: horizontal ? value : across,
+      layers: [{ mark, band }], axes: [{ field: amount, visible: false, grid: false }],
+    }, rows, { width: 120, height: 120, cell: { width: horizontal ? span : 40, height: horizontal ? 40 : span, compact: span < 20 } });
+    const { view } = await createChartView({ spec: compiled.spec, data: compiled.data });
+    try {
+      const of = (item: Scene): number | undefined => horizontal ? item.width : item.height;
+      const pos = (item: Scene): number | undefined => horizontal ? item.x : item.y;
+      const shapes: { length: number; thickness: number; centre: number; cell: number }[] = [];
+      const visit = (node: Scene, cell = 0): void => {
+        for (const item of node.items ?? []) {
+          if (node.marktype === 'group') {
+            const size = /(?:^|_)cell$/.test(node.name ?? '') ? of(item)! : cell;
+            for (const child of item.items ?? []) visit(child, size);
+          } else if (node.marktype === 'rect' && node.name?.startsWith('rfm_layer_')) {
+            shapes.push({ length: of(item)!, thickness: (horizontal ? item.height : item.width)!,
+              centre: pos(item)! + of(item)! / 2, cell });
+          }
+        }
+      };
+      visit((view.scenegraph() as unknown as { root: Scene }).root);
+      return shapes;
+    } finally {
+      view.finalize();
+    }
+  }
+
+  it.each([
+    ['horizontal', 20, 0.625, 12.5],
+    ['horizontal', 3, 0.625, 1.875],
+    ['vertical', 20, 0.3, 6],
+    ['vertical', 3, 0.3, 0.9],
+    ['horizontal', 3, undefined, 2.25],
+  ] as const)('draws a %s tick in a %i px cell at share %s', async (axis, span, band, length) => {
+    const marks = await extents(axis, span, 'gantt', band);
+    expect(marks).toHaveLength(rows.length);
+    for (const mark of marks) {
+      expect(mark.cell).toBe(span);
+      expect(mark.length).toBeCloseTo(length);
+      expect(mark.thickness).toBe(2);
+      expect(mark.centre).toBeCloseTo(span / 2);
+    }
+  });
+
+  it('gives a faceted bar with nothing across a share of its cell', async () => {
+    const marks = await extents('horizontal', 20, 'bar', 0.4);
+    expect(marks).toHaveLength(rows.length);
+    expect(marks.map(mark => [mark.length, mark.centre])).toEqual([[8, 10], [8, 10]]);
+  });
+});
+
 describe('fitting repeated columns', () => {
   const column = field('column', 'string');
   const section = field('section', 'string');
