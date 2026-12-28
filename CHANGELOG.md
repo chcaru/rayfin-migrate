@@ -10,6 +10,43 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-28: Size worksheet tabs from whole-workbook views
+
+In a run, a worksheet's own tab is now planned at the size at which the rendered view read the
+worksheet by itself, also when it was read outside the published view: at its own address or at that
+of a dashboard that shows it (`oracle evidence --whole-workbook`). Before, such a tab had the size
+of the data capture's window when the capture listed it as a tab, and 1000 by 800 pixels otherwise,
+and failed the layout check (G4b) where the view's size differed. A tab that neither the view nor
+the capture shows by itself stays at 1000 by 800 pixels.
+
+The tab is now compared with the view its size came from. So the layout check cannot find a wrong
+page size, and where the worksheet is all there is on the tab, its rectangle agrees by
+construction. The check still judges cards, legends, headers and text.
+
+110 of 752 worksheet tabs change size, all from 1000 by 800 to 1600 by 1073 pixels and all in five
+workbooks. This is a forecast from the newest kept runs of 151 public workbooks, not a rate. The
+five were drawn from their captured rows, with maps off, before and after. On the 110 tabs:
+
+- Layout (G4b): none passed before, 32 do now and none is lost. On 29 of the 32 the worksheet's own
+  rectangle is the only one compared.
+- Drawing (G4a): 2 go from fail to not evaluable and none turns red. Both charts now fit the width
+  of their zone. One cannot be judged because Tableau's values were not captured, the other because
+  Tableau orders its rows by a field the check does not reproduce.
+- Picture (G4c): the 2 that passed now fail, and 1 goes from fail to not evaluable. At Tableau's
+  size the app labels their date axis every half year where Tableau labels each year. On one of
+  them the check also reports a thicker line and point markers. That report is false: it takes the
+  soft edge of Tableau's line for a line of its own.
+
+This overtakes a sentence of the entry "2026-12-27: Report chart panes drawn outside their zone": of
+its three worksheet tabs drawn at 1000 by 800 pixels, the two that would fit at the size of
+Tableau's window now do. The third is still 36 pixels too wide and still fails.
+
+To see the change, take a view with `oracle evidence <view> --whole-workbook --out <file>`, which
+opens the workbook's sheets on Tableau Public, and run the workbook again in the same output
+directory with `--evidence <file>`. The app is drawn again without `--force`. On live data its pages
+send their queries again. A run with `--fixture-only` into a new directory sends nothing to Fabric.
+No query changes, and the rule print is unchanged.
+
 ## 2026-12-28: Keep fixed number ranges on one side of zero
 
 On a rerun, a linear number axis with both bounds above or both below zero keeps its

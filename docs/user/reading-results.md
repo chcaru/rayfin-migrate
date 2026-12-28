@@ -120,6 +120,20 @@ Definitions: `GateId` in `crates/ir/src/gates/run.rs`. G3, G4a, G4b and G4c each
 - `fixture`: the app draws from Tableau's captured rows.
 - `live`: the app queries the deployed model.
 
+A worksheet's own tab has no size in the workbook. In a run, its page takes the size at which the
+rendered view read the worksheet by itself: as a tab of the published view or, in a view taken with
+`oracle evidence --whole-workbook`, at its own address or at that of a dashboard that shows it. A
+worksheet read only inside a dashboard or as a story point supplies no size. That size takes
+precedence over the capture's viewport less the toolbar. If neither supplies a size, the tab is
+1000 by 800 px. A batch that is still taking the view when it plans the app cannot use the view's
+size; the tab then has the size it would have without a view.
+
+Where the page takes its size from the view it is compared with, the layout check (G4b) cannot
+find a wrong page size. When the worksheet is the only thing on the tab, its rectangle agrees by
+construction, and that agreement says nothing about what is drawn inside it. The check still
+judges cards, legends, headers and text. Rerunning with a rendered view that supplies a different
+size can change G4a, G4b and G4c without changing a query.
+
 Where the app narrows repeated columns to fit a zone, a column header can be cut short, down to a
 single "…". The checks read the header's full text and do not report the cut, so a chart whose
 headers cannot be read can still pass.

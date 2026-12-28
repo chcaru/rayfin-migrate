@@ -202,8 +202,9 @@ impl TableauView {
     }
 
     /// The size Tableau drew each worksheet shown alone at, by name: the page a worksheet tab
-    /// fills in the window the evidence was read in. Plan tabs at it so that the app's tab is
-    /// compared with Tableau's at the same window. Empty when there is no readable evidence.
+    /// fills in the window the evidence was read in, whichever address of the workbook it was
+    /// read at. Plan tabs at it so that the app's tab is compared with Tableau's at the same
+    /// window. Empty when there is no readable evidence.
     #[must_use]
     pub fn tab_sizes(&self) -> BTreeMap<String, PixelSize> {
         let Ok(scenario) = self.scenario() else {
@@ -212,14 +213,11 @@ impl TableauView {
         scenario
             .sheets
             .iter()
-            .filter(|s| {
-                s.sheet_type == SheetType::Worksheet
-                    && s.story_point.is_none()
-                    && s.view.is_none()
-                    && s.failure.is_none()
-            })
             .filter_map(|s| {
-                let bounds = s.bounds?;
+                // Found as the gates find the tab's evidence: a worksheet outside any story, the
+                // first of its name, and none when that one failed.
+                let compared = self.sheet(SheetType::Worksheet, "worksheet", &s.name);
+                let bounds = compared.ok()?.bounds?;
                 #[allow(
                     clippy::cast_possible_truncation,
                     reason = "a page's size in CSS pixels is far inside i64"

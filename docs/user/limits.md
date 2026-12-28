@@ -46,9 +46,12 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
    push it there. It does not judge column headers, axis text, or the upper and lower edges. Row
    headers that show their field's name count with the plot area, so a table without rows can fail
    by its row headers alone. A worksheet's own tab is drawn at the size of Tableau's window when
-   the captured view shows it as a tab, and at 1000 by 800 pixels otherwise, so a wide table can
-   fail there though it would fit in Tableau's window. A chart that stays inside its zone can still
-   be drawn wrong.
+   the data capture lists it as a tab of the published view, or when the rendered view given to
+   the run read it by itself: as a tab of the published view or, in a view taken with
+   `oracle evidence --whole-workbook`, at its own address or at that of a dashboard that shows it.
+   Otherwise it is drawn at 1000 by 800 pixels, and a wide table can fail there though it would
+   fit in Tableau's window. At the size of Tableau's window a chart can still run past its zone.
+   A chart that stays inside its zone can still be drawn wrong.
 
 ## What is not verified
 

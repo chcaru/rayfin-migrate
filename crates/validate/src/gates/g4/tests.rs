@@ -481,19 +481,61 @@ fn tab_view(input: &AppInput) -> TableauView {
 #[test]
 fn a_worksheet_tab_is_planned_at_the_window_tableau_drew_it_in() {
     let rect = |height: f64| json!({ "x": 0.0, "y": 0.0, "width": 1600.0, "height": height });
-    let sizes = view(evidence_capture(vec![
+    let mut capture = evidence_capture(vec![
         json!({ "name": "Tall", "sheetType": "worksheet", "bounds": rect(4523.0) }),
         json!({ "name": "Board", "sheetType": "dashboard", "bounds": rect(900.0) }),
         json!({ "name": "Pointed", "sheetType": "worksheet", "bounds": rect(700.0),
                 "storyPoint": { "story": "Story", "index": 0, "caption": "One" } }),
+        // A story point that was also read at its own address: the tab is compared with that.
+        json!({ "name": "Both", "sheetType": "worksheet", "bounds": rect(700.0),
+                "storyPoint": { "story": "Story", "index": 1, "caption": "Two" } }),
+        json!({ "name": "Both", "sheetType": "worksheet", "view": "both", "bounds": rect(650.0) }),
         json!({ "name": "Unbounded", "sheetType": "worksheet" }),
-    ]))
-    .tab_sizes();
+        json!({ "name": "Unbounded", "sheetType": "worksheet", "view": "bounded",
+                "bounds": rect(600.0) }),
+        json!({ "name": "Own", "sheetType": "worksheet", "view": "own",
+                "bounds": { "x": 11.0, "y": 9.0, "width": 1599.6, "height": 1072.6 },
+                "zones": [{ "id": 1, "kind": "viz", "rect": rect(700.0) }] }),
+        // Two sheets of one name: the gates compare the tab with the first.
+        json!({ "name": "Tall", "sheetType": "worksheet", "view": "tall", "bounds": rect(800.0) }),
+        json!({ "name": "Failed", "sheetType": "worksheet", "view": "failed", "bounds": rect(650.0),
+                "failure": { "reason": "timeout", "message": "no response" } }),
+        json!({ "name": "Failed", "sheetType": "worksheet", "view": "again", "bounds": rect(600.0) }),
+        json!({ "name": "Thin", "sheetType": "worksheet",
+                "bounds": { "x": 0.0, "y": 0.0, "width": 0.49, "height": 1073.0 } }),
+        json!({ "name": "Short", "sheetType": "worksheet", "bounds": rect(-1.0) }),
+        json!({ "name": "DefaultSize", "sheetType": "worksheet", "view": "default-size",
+                "bounds": { "x": 0.0, "y": 0.0, "width": 1000.2, "height": 800.2 } }),
+        // The gates find a sheet by its exact name.
+        json!({ "name": "own", "sheetType": "worksheet", "view": "lower", "bounds": rect(500.0) }),
+    ]);
+    let mut later = evidence_capture(vec![
+        json!({ "name": "Later", "sheetType": "worksheet", "bounds": rect(600.0) }),
+    ])
+    .scenarios
+    .remove(0);
+    later.id = "later".into();
+    capture.scenarios.push(later);
+    let sizes = view(capture.clone()).tab_sizes();
     let sizes: Vec<_> = sizes
         .iter()
         .map(|(name, size)| (name.as_str(), size.width, size.height))
         .collect();
-    assert_eq!(sizes, [("Tall", 1600, 4523)]);
+    assert_eq!(
+        sizes,
+        [
+            ("Both", 1600, 650),
+            ("DefaultSize", 1000, 800),
+            ("Own", 1600, 1073),
+            ("Tall", 1600, 4523),
+            ("own", 1600, 500),
+        ]
+    );
+    capture.scenarios[0].failure = capture.scenarios[0]
+        .sheets
+        .iter()
+        .find_map(|sheet| sheet.failure.clone());
+    assert!(view(capture).tab_sizes().is_empty());
     assert!(TableauView::absent().tab_sizes().is_empty());
 }
 

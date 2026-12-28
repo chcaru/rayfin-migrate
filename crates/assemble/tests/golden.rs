@@ -944,7 +944,16 @@ fn a_tab_is_planned_at_the_window_it_is_compared_in() {
         width: 1000,
         height: 2400,
     };
-    let tabs = [("Monthly Sales".to_owned(), window)].into();
+    // As large as the size of a tab that nothing sizes, and still a size that was given.
+    let given = rfm_ir::layout::PixelSize {
+        width: 1000,
+        height: 800,
+    };
+    let tabs = [
+        ("Monthly Sales".to_owned(), window),
+        ("Sales Mix".to_owned(), given),
+    ]
+    .into();
     let prepared =
         rfm_assemble::stages::prepare_with_tabs(fixture.path(), Some(&capture), &tabs).unwrap();
     let sizes: Vec<_> = prepared
@@ -959,7 +968,7 @@ fn a_tab_is_planned_at_the_window_it_is_compared_in() {
         sizes,
         [
             ("Monthly Sales", 1000, 2400),
-            ("Sales Mix", 1000, 673),
+            ("Sales Mix", 1000, 800),
             ("Profit Grid", 1000, 673),
             ("Segment Shapes", 1000, 673),
             ("Packing Card", 1000, 800),
