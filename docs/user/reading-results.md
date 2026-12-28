@@ -134,6 +134,15 @@ construction, and that agreement says nothing about what is drawn inside it. The
 judges cards, legends, headers and text. Rerunning with a rendered view that supplies a different
 size can change G4a, G4b and G4c without changing a query.
 
+`VIS0703` concerns which marks carry labels; its message says which of two things happened
+(`rayfin-migrate visual <workbook>` prints it):
+
+- "the card draws no labels": the workbook shows the labels of that marks card only on selected or
+  highlighted marks. The app draws none there and keeps the label fields bound. G4a expects no
+  label text; a pass does not show that a selection or highlight can reveal those labels.
+- "every mark is labelled": the workbook labels some marks by a rule the app does not reproduce,
+  and the app draws the card's labels, if it has any, on every mark.
+
 Where the app narrows repeated columns to fit a zone, a column header can be cut short, down to a
 single "…". The checks read the header's full text and do not report the cut, so a chart whose
 headers cannot be read can still pass.

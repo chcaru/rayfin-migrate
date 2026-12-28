@@ -91,8 +91,17 @@ fn plan_layer(
 
     let stacking = stacking(cx, table, pane, mark, axis.as_ref(), &channels);
 
-    let labels_shown = mark == MarkType::Text
-        || style::pane_mark(pane, "mark-labels-show").as_deref() == Some("true");
+    let labels_on = style::pane_mark(pane, "mark-labels-show").as_deref() == Some("true");
+    // Tableau draws these only while a mark is selected or highlighted.
+    let on_demand = (labels_on && mark != MarkType::Text)
+        .then(|| style::pane_mark(pane, "mark-labels-mode"))
+        .flatten()
+        .and_then(|mode| match mode.as_str() {
+            "selection" => Some("selected"),
+            "highlight" => Some("highlighted"),
+            _ => None,
+        });
+    let labels_shown = mark == MarkType::Text || (labels_on && on_demand.is_none());
     report_field_label_font(cx, &pane.style, &pane.id);
     let label_template = pane
         .label
@@ -109,6 +118,14 @@ fn plan_layer(
     };
     if label.shown || label.template.is_some() {
         cx.use_feature(Feature::Labels);
+    }
+    if let Some(which) = on_demand {
+        let what = format!("labels on the {which} marks are not carried: the card draws no labels");
+        cx.report(
+            Feature::Labels,
+            SupportLevel::Approximate,
+            Diagnostic::info(LABEL_MARKS, what).with_node(pane.id.clone()),
+        );
     }
 
     let tooltip = if ws.tooltip_mode.as_deref() == Some("none") {
@@ -184,7 +201,7 @@ fn label_marks(
     let mode = style::pane_mark(pane, "mark-labels-mode")?;
     let on = |attr: &str| style::pane_mark(pane, attr).as_deref() != Some("false");
     let refused = match mode.as_str() {
-        "all" | "highlight" => return None,
+        "all" => return None,
         "line-ends" => {
             return Some(LabelMarks::LineEnds {
                 first: on("mark-labels-line-first"),
@@ -1001,7 +1018,7 @@ mod tests {
     use std::io::Cursor;
 
     use rfm_ir::visual::{LabelMarks, LabelScope, TemplatePart};
-    use rfm_ir::{Diagnostics, SupportLevel};
+    use rfm_ir::{Diagnostics, Severity, SupportLevel};
     use rfm_tableau::{Limits, extract, read};
 
     use super::{FIELD_SCOPED_LABEL_FONT, LABEL_MARKS, Layer};
@@ -1023,12 +1040,27 @@ mod tests {
         mark: &str,
         runs: &str,
     ) -> Result<(Layer, Diagnostics), Box<dyn std::error::Error>> {
+        let label = if runs.is_empty() {
+            String::new()
+        } else {
+            format!("<customized-label><formatted-text>{runs}</formatted-text></customized-label>")
+        };
+        let pane = format!("<pane><mark class='{mark}'/><style>{pane_rules}</style>{label}</pane>");
+        let (layers, diagnostics) = plan_label_panes(rules, &pane)?;
+        layers
+            .into_iter()
+            .next()
+            .map(|layer| (layer, diagnostics))
+            .ok_or_else(|| "expected a planned layer".into())
+    }
+
+    fn plan_label_panes(
+        rules: &str,
+        panes: &str,
+    ) -> Result<(Vec<Layer>, Diagnostics), Box<dyn std::error::Error>> {
         let xml = format!(
             "<workbook version='18.1'><datasources/><worksheets><worksheet name='Signal Card'>\
-                <table><view/><style>{rules}</style><panes><pane><mark class='{mark}'/>\
-                    <style>{pane_rules}</style>\
-                    <customized-label><formatted-text>{runs}</formatted-text></customized-label>\
-                </pane></panes><rows/><cols/></table>\
+                <table><view/><style>{rules}</style><panes>{panes}</panes><rows/><cols/></table>\
             </worksheet></worksheets><dashboards><dashboard name='Signal Board'><zones>\
                 <zone id='1' type-v2='layout-basic'><zone id='2' name='Signal Card'/></zone>\
             </zones></dashboard></dashboards></workbook>"
@@ -1041,13 +1073,12 @@ mod tests {
         let workbook = extract(&raw)?.workbook;
         let model = rfm_resolve::resolve(&workbook).model;
         let plans = crate::plan(&workbook, &model, None);
-        plans
+        let layers = plans
             .worksheets
             .into_iter()
             .flat_map(|sheet| sheet.layers)
-            .next()
-            .map(|layer| (layer, plans.diagnostics))
-            .ok_or_else(|| "expected a planned layer".into())
+            .collect();
+        Ok((layers, plans.diagnostics))
     }
 
     #[test]
@@ -1252,14 +1283,19 @@ mod tests {
 
     #[test]
     fn every_mark_is_labelled_where_tableau_says_so_or_draws_text() {
-        for (mark, mode) in [("Bar", "all"), ("Bar", "highlight"), ("Text", "range")] {
+        for (mark, mode) in [("Bar", "all"), ("Text", "range")] {
             let (layer, reported) = label_marks(
                 mark,
                 &format!("<format attr='mark-labels-mode' value='{mode}'/>"),
             );
+            assert!(layer.label.shown);
             assert_eq!(layer.label.marks, None, "{mark} {mode}");
             assert!(reported.is_empty());
         }
+        let (layer, reported) = label_marks("Bar", "");
+        assert!(layer.label.shown);
+        assert!(layer.label.marks.is_none());
+        assert!(reported.is_empty());
         let (layer, _) = plan_label_layer(
             "",
             "<style-rule element='mark'>\
@@ -1274,10 +1310,6 @@ mod tests {
     #[test]
     fn marks_to_label_the_plan_cannot_reproduce_are_reported_and_label_every_mark() {
         for (formats, what) in [
-            (
-                "<format attr='mark-labels-mode' value='selection'/>",
-                "the selection marks",
-            ),
             (
                 "<format attr='mark-labels-mode' value='most-recent'/>",
                 "the most-recent marks",
@@ -1294,6 +1326,7 @@ mod tests {
             ),
         ] {
             let (layer, reported) = label_marks("Line", formats);
+            assert!(layer.label.shown, "{what}");
             assert_eq!(layer.label.marks, None, "{what}");
             assert_eq!(
                 reported,
@@ -1302,5 +1335,128 @@ mod tests {
                 )]
             );
         }
+    }
+
+    #[test]
+    fn selected_or_highlighted_mark_labels_are_hidden_and_reported_on_the_pane() {
+        for (mode, which, mark) in [
+            ("selection", "selected", "Line"),
+            ("highlight", "highlighted", "Circle"),
+        ] {
+            for runs in ["<run>Signal</run>", ""] {
+                let (layer, diagnostics) = plan_label_layer(
+                    BASE_FONT_RULE,
+                    &format!(
+                        "<style-rule element='mark'>\
+                            <format attr='mark-labels-show' value='true'/>\
+                            <format attr='mark-labels-mode' value='{mode}'/>\
+                        </style-rule>"
+                    ),
+                    mark,
+                    runs,
+                )
+                .unwrap();
+                assert!(!layer.label.shown, "{mode}");
+                assert!(layer.label.marks.is_none());
+                assert!(layer.label.style.is_none());
+                if runs.is_empty() {
+                    assert!(layer.label.template.is_none());
+                } else {
+                    assert!(matches!(
+                        &layer.label.template.unwrap().parts[..],
+                        [TemplatePart::Text { text, .. }] if text == "Signal"
+                    ));
+                }
+                let findings: Vec<_> = diagnostics
+                    .iter()
+                    .filter(|d| d.code == LABEL_MARKS)
+                    .collect();
+                assert_eq!(findings.len(), 1, "{mode}, {runs:?}: {findings:?}");
+                let finding = findings[0];
+                assert_eq!(finding.node.as_ref(), Some(&layer.pane));
+                assert_eq!(finding.severity, Severity::Info);
+                assert_eq!(finding.support, Some(SupportLevel::Approximate));
+                assert_eq!(
+                    finding.message,
+                    format!(
+                        "labels on the {which} marks are not carried: the card draws no labels"
+                    )
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn on_demand_modes_do_not_apply_to_text_off_labels_or_a_field_rule() {
+        for mode in ["selection", "highlight"] {
+            for (mark, show, field, shown) in [
+                ("Text", "true", "", true),
+                ("Automatic", "true", "", true),
+                ("Line", "false", "", false),
+                ("Line", "", "", false),
+                ("Line", "true", " field='[Tone]'", true),
+            ] {
+                let (layer, diagnostics) = plan_label_layer(
+                    BASE_FONT_RULE,
+                    &format!(
+                        "<style-rule element='mark'>\
+                            <format attr='mark-labels-show' value='{show}'/>\
+                            <format attr='mark-labels-mode'{field} value='{mode}'/>\
+                        </style-rule>"
+                    ),
+                    mark,
+                    "<run>Signal</run>",
+                )
+                .unwrap();
+                assert_eq!(layer.label.shown, shown, "{mode} {mark} {show} {field}");
+                assert!(layer.label.marks.is_none());
+                assert!(!diagnostics.iter().any(|d| d.code == LABEL_MARKS));
+            }
+        }
+    }
+
+    #[test]
+    fn each_card_with_on_demand_labels_reports_on_its_own_pane() {
+        let pane = |id: u8| {
+            format!(
+                "<pane id='{id}'><mark class='Line'/><style><style-rule element='mark'>\
+                    <format attr='mark-labels-show' value='true'/>\
+                    <format attr='mark-labels-mode' value='highlight'/>\
+                </style-rule></style></pane>"
+            )
+        };
+        let (layers, diagnostics) = plan_label_panes("", &(pane(1) + &pane(2))).unwrap();
+        assert!(layers.iter().all(|layer| !layer.label.shown));
+        let nodes: Vec<_> = diagnostics
+            .iter()
+            .filter(|d| d.code == LABEL_MARKS)
+            .filter_map(|d| d.node.as_ref())
+            .collect();
+        assert_eq!(nodes, [&layers[0].pane, &layers[1].pane]);
+    }
+
+    #[test]
+    fn hiding_one_cards_on_demand_labels_keeps_the_other_cards_labels() {
+        let (layers, diagnostics) = plan_label_panes(
+            "",
+            "<pane id='1'><mark class='Line'/><style><style-rule element='mark'>\
+                <format attr='mark-labels-show' value='true'/>\
+                <format attr='mark-labels-mode' value='selection'/>\
+            </style-rule></style></pane>\
+            <pane id='2'><mark class='Circle'/><style><style-rule element='mark'>\
+                <format attr='mark-labels-show' value='true'/>\
+                <format attr='mark-labels-mode' value='all'/>\
+            </style-rule></style></pane>",
+        )
+        .unwrap();
+        assert_eq!(layers.len(), 2);
+        assert!(!layers[0].label.shown);
+        assert!(layers[1].label.shown);
+        let nodes: Vec<_> = diagnostics
+            .iter()
+            .filter(|d| d.code == LABEL_MARKS)
+            .filter_map(|d| d.node.as_ref())
+            .collect();
+        assert_eq!(nodes, [&layers[0].pane]);
     }
 }

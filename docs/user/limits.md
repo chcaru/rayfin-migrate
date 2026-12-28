@@ -52,6 +52,11 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
    Otherwise it is drawn at 1000 by 800 pixels, and a wide table can fail there though it would
    fit in Tableau's window. At the size of Tableau's window a chart can still run past its zone.
    A chart that stays inside its zone can still be drawn wrong.
+10. **Labels that appear on selection.** Where the author set the labels of a marks card, other
+    than a text card, to show only on selected or highlighted marks, the app does not draw them.
+    Selecting or highlighting a mark does not bring them up. Neither the app nor the scorecard
+    says so; `rayfin-migrate visual <workbook>` lists each such card (`VIS0703`, "the card draws no
+    labels").
 
 ## What is not verified
 

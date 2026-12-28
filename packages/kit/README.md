@@ -175,7 +175,7 @@ One marks card: Tableau's "All" card, or the card of one measure.
 | `shape` | `FieldUse \| ShapeScale \| string` | `circle` | Mark `shape` only. |
 | `label` | `FieldUse \| FieldUse[] \| Template` | none | Mark labels (Tableau's Label/Text). Several fields go on separate lines unless `labelText` says otherwise. Required for `text`. Template runs draw bold, italic, font size (in points, as in `labelStyle`), font family, color, and line alignment (for mixed styles), but not underline. |
 | `labelText` | `Template` | the label fields, one per line | What the label says (Tableau's "Edit Label" text). It may show any field of the data; only the `label` fields are bindings. |
-| `labelStyle` | `{ fontSize?, fontWeight?, color?, visible? }` | 11px, normal, `#333333`, visible | Mark labels, and the text of a `text` mark. `fontSize` is in points, as Tableau states it, and drawn at 4/3 as many pixels. `visible: false` keeps the label fields bound (and reported) but draws no labels on other marks: Tableau's "Show mark labels" turned off. |
+| `labelStyle` | `{ fontSize?, fontWeight?, color?, visible? }` | 11px, normal, `#333333`, visible | Mark labels, and the text of a `text` mark. `fontSize` is in points, as Tableau states it, and drawn at 4/3 as many pixels. `visible: false` keeps the label fields bound (and reported) but draws no labels on non-text marks. |
 | `labelMarks` | `{ mode: 'lineEnds', first?, last? } \| { mode: 'range', min?, max?, scope?, field? }` | every mark | Which marks carry a label (Tableau's "Marks to label"); ignored by `text`. `lineEnds`: the first and last mark of each line (the marks sharing their pane and discrete colour, size, shape and splitting detail), along `path` or the other position. `range`: the marks at the minimum and maximum of `field` (default the measure on the axis) in each `pane` (default), `cell` or the whole `table`, every tied mark included. A mark with no value carries none, totals are taken apart from the rows, and an unlabelled mark writes no text, so stacked labels keep their places. |
 | `tooltip` | `FieldUse \| FieldUse[] \| Template` | none | Several fields give one `Title: value` line each unless `tooltipText` says otherwise. |
 | `tooltipText` | `Template` | one `Title: value` line per `tooltip` field | What the tooltip says (Tableau's "Edit Tooltip" text). It may show any field of the data; only the `tooltip` fields are bindings. |
@@ -189,6 +189,11 @@ One marks card: Tableau's "All" card, or the card of one measure.
 Marks split exactly as in Tableau: by every discrete field on the shelves, and by `detail` and
 discrete `color`, `size` and `shape` fields. A line or area draws one path per split. Labels of a
 bar or area sit in the centre of their segment when the layer is split, at the bar's end otherwise.
+
+The assembler sets `labelStyle.visible: false` for bound labels that Tableau turns off or
+reserves for selected or highlighted non-text marks. The authored text of a label turned off or
+reserved in this way is not passed to the layer, with or without bound fields. Selection and
+highlighting do not show these labels.
 
 Mark notes: `circle` and `square` are filled; `shape` draws open symbols; `pie` is an arc mark with
 `angle` and `color` (it always stacks); `gantt` with a `size` field is a bar from the position on the

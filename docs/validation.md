@@ -64,6 +64,11 @@ validation reads their full text, not the truncation.
 
 The request floor and the speed design behind G5 are in [performance.md](performance.md).
 
+For a marks card whose labels are reserved for selected or highlighted marks, G4a still compares
+the channel bindings but expects no label text or style, as the plan hides the label overlay.
+G4c does not check for missing mark labels as such; removing the overlay can still affect its
+picture or geometry measurements. These checks do not prove that labels appear on interaction.
+
 A page with a `page` descriptor and no layout plan is still opened at the descriptor's size,
 and G5 times the page. Any other reason comes before `noLayoutPlan`: a failed render
 (`noRender`), an unsettled page (`notSettled`), missing evidence or a failed reference keeps its

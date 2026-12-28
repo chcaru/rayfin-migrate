@@ -10,6 +10,34 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-28: Hide Tableau mark labels reserved for selection or highlight
+
+On a rerun, a non-text marks card that Tableau labels only on selection or highlight no
+longer labels every mark at opening. The plan hides the labels and reports why (`VIS0703`),
+even on a card with no label content. Bound label fields stay bound. The app does not
+show those labels when a viewer selects or highlights a mark.
+
+The assembly input's version and the gate rules are unchanged. To see the change, run the workbook
+again in the same output directory: it is planned again without `--force`. A saved app input used
+as it is still labels every mark. On live data the app's pages send their queries again. An app
+that is already deployed changes only when it is deployed again.
+
+In 300 public workbooks, 27 worksheets in 14 workbooks change: 5 of them plan with maps off, 6 with
+maps on. On 10, the app drew such labels on every mark and no longer does; 3 of the 10 plan in both modes.
+One more loses only labels that lay outside its chart, so its picture is the same. The other 16 drew no
+such labels. Where labels had taken room beside a chart, the chart now uses it and its marks move.
+
+The pages of 25 of the 27, in 13 workbooks, were drawn from captured rows with maps off, before and
+after. They show the loss on 9 of the 10; the tenth has no captured page. No check that passed now
+fails, and no worksheet's verdict changes. Four checks of the picture (G4c) change, on two
+worksheets of one workbook. Two mark colour checks go from fail to pass, because the labels had
+painted a colour that Tableau does not have. Two mark shape checks could not be judged before and
+now are: one passes and one fails. It fails on the thickness of the marks. The chart's first pane
+is 20 pixels tall where Tableau's is 61, before and after, so its marks were already too thin.
+These are counts, not a rate.
+
+The chart plan now calls all 27 worksheets approximate; it called 11 of them exact before.
+
 ## 2026-12-28: Draw a Power BI bar at its first category level
 
 On a rerun, a one-value horizontal bar chart that saves two different category columns, the first

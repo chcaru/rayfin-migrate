@@ -3531,6 +3531,154 @@ fn a_label_text_is_carried_only_where_it_differs_from_the_label_fields_one_per_l
     );
 }
 
+fn mark_label_input(mode: &str, bound: bool) -> AppInput {
+    let twb = String::from_utf8(read("golden-orders.twb")).unwrap();
+    let (head, monthly) = twb.split_once("<worksheet name='Monthly Sales'>").unwrap();
+    let (monthly, tail) = monthly.split_once("</worksheet>").unwrap();
+    let label = if bound {
+        "<text column='[federated.golden].[sum:Sales:qk]' />"
+    } else {
+        ""
+    };
+    let monthly = monthly.replacen(
+        "<mark class='Line' />\n            <encodings>",
+        &format!(
+            "<mark class='Line' />\
+                <style><style-rule element='mark'>\
+                    <format attr='mark-labels-show' value='true'/>\
+                    <format attr='mark-labels-mode' value='{mode}'/>\
+                </style-rule><style-rule element='datalabel'>\
+                    <format attr='color-mode' value='user'/>\
+                    <format attr='color' value='#445566'/>\
+                </style-rule></style>\
+                <customized-label><formatted-text><run>Readout</run></formatted-text></customized-label>\
+                <encodings>{label}"
+        ),
+        1,
+    );
+    let twb = format!("{head}<worksheet name='Monthly Sales'>{monthly}</worksheet>{tail}");
+    let fixture = TwbxBuilder::new()
+        .file("golden-orders.twb", twb.as_bytes())
+        .file("Image/logo.svg", read("logo.svg"))
+        .write_temp("golden-orders.twbx");
+    let capture: OracleCapture = serde_json::from_slice(&read("capture.json")).unwrap();
+    let prepared = rfm_assemble::stages::prepare(fixture.path(), Some(&capture)).unwrap();
+    let data = data(&prepared);
+    rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data))
+}
+
+fn monthly_chart(input: &AppInput) -> &rfm_ir::app::ChartSpec {
+    input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Monthly Sales")
+        .unwrap()
+        .chart
+        .as_ref()
+        .expect("the chart is drawn")
+}
+
+#[test]
+fn a_selection_only_label_keeps_its_field_bound_while_hiding_its_text() {
+    let all = mark_label_input("all", true);
+    let selection = mark_label_input("selection", true);
+    let mut expected = monthly_chart(&all).clone();
+    assert_eq!(
+        serde_json::to_value(&expected.layers[0].label).unwrap(),
+        json!([{"field": "sales", "continuous": true}])
+    );
+    assert!(expected.layers[0].label_text.is_some());
+    assert_eq!(expected.layers[0].label_color.as_deref(), Some("#445566"));
+    expected.layers[0].label_text = None;
+    expected.layers[0].label_color = None;
+    expected.layers[0].labels_hidden = true;
+    assert_eq!(monthly_chart(&selection), &expected);
+    let layer = serde_json::to_value(&monthly_chart(&selection).layers[0]).unwrap();
+    assert_eq!(layer["labelsHidden"], true);
+    assert!(layer.get("labelText").is_none());
+    let plan = selection.sheets.iter().find(|s| s.name == "Monthly Sales");
+    let plan = serde_json::to_value(&plan.unwrap().plan).unwrap();
+    let labels = plan["features"].as_array().unwrap().iter();
+    let labels: Vec<_> = labels.filter(|f| f["feature"] == "labels").collect();
+    assert_eq!(
+        labels,
+        [&json!({"feature": "labels", "support": "approximate", "codes": ["VIS0703"]})]
+    );
+    assert_eq!(selection.queries, all.queries);
+    assert_eq!(selection.fixtures, all.fixtures);
+    assert_eq!(selection.actions, all.actions);
+    assert_eq!(selection.selections, all.selections);
+    assert_eq!(selection.scales, all.scales);
+}
+
+#[test]
+fn a_selection_only_label_with_only_typed_text_emits_no_overlay() {
+    let all = mark_label_input("all", false);
+    let selection = mark_label_input("selection", false);
+    let mut expected = monthly_chart(&all).clone();
+    assert_eq!(
+        expected.layers[0].label_text,
+        Some(vec![rfm_ir::app::MarkTextPart::text("Readout")])
+    );
+    expected.layers[0].label_text = None;
+    expected.layers[0].label_color = None;
+    assert_eq!(monthly_chart(&selection), &expected);
+    let layer = serde_json::to_value(&monthly_chart(&selection).layers[0]).unwrap();
+    assert!(layer.get("labelText").is_none());
+    assert!(layer.get("label").is_none());
+}
+
+#[test]
+fn a_hidden_label_stays_hidden_beside_a_shown_label_in_assembly() {
+    let twb = String::from_utf8(read("golden-orders.twb")).unwrap();
+    let (head, monthly) = twb.split_once("<worksheet name='Monthly Sales'>").unwrap();
+    let (monthly, tail) = monthly.split_once("</worksheet>").unwrap();
+    let sales = "[federated.golden].[sum:Sales:qk]";
+    let profit = "[federated.golden].[sum:Profit:qk]";
+    let pane = |id, field, mark, mode| {
+        format!(
+            "<pane id='{id}' y-axis-name='{field}'><mark class='{mark}' />\
+                <style><style-rule element='mark'>\
+                    <format attr='mark-labels-show' value='true'/>\
+                    <format attr='mark-labels-mode' value='{mode}'/>\
+                </style-rule></style>\
+                <encodings><text column='{field}' /></encodings></pane>"
+        )
+    };
+    let (before_panes, panes) = monthly.split_once("<panes>").unwrap();
+    let (_, after_panes) = panes.split_once("</panes>").unwrap();
+    let panes = pane(1, sales, "Bar", "selection") + &pane(2, profit, "Line", "all");
+    let monthly = format!("{before_panes}<panes>{panes}</panes>{after_panes}")
+        .replace(
+            "<style />",
+            &format!(
+                "<style><style-rule element='axis'><encoding attr='space' class='0' field='{profit}' \
+                 field-type='quantitative' fold='true' scope='rows' type='space' /></style-rule></style>"
+            ),
+        )
+        .replace(
+            &format!("<rows>{sales}</rows>"),
+            &format!("<rows>({sales} + {profit})</rows>"),
+        )
+        .replace(
+            "<column-instance column='[Sales]'",
+            "<column aggregation='Sum' caption='Profit' datatype='real' name='[Profit]' role='measure' type='quantitative' />\
+             <column-instance column='[Profit]' derivation='Sum' name='[sum:Profit:qk]' pivot='key' type='quantitative' />\
+             <column-instance column='[Sales]'",
+        );
+    let (prepared, capture) = prepare_twb(format!(
+        "{head}<worksheet name='Monthly Sales'>{monthly}</worksheet>{tail}"
+    ));
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let [hidden, shown] = monthly_chart(&input).layers.as_slice() else {
+        panic!("both label cards should assemble")
+    };
+    assert_eq!(hidden.label[0].field, "sales");
+    assert!(hidden.labels_hidden);
+    assert_eq!(shown.label[0].field, "profit");
+    assert!(!shown.labels_hidden);
+}
+
 fn app_label(
     base: Option<LabelStyle>,
     runs: Vec<(&str, TextStyle)>,
