@@ -260,7 +260,7 @@ deviation, with a reason.
 
 | Check | What it compares |
 |---|---|
-| `text` | The lines, runs and styles of a title, text object or legend title. |
+| `text` | The lines, runs and styles of a title, text object or legend title. A title leaves out a field value the app does not have; the run's findings name the omission. |
 | `legend` | A legend's kind, its entries in order, and its swatch colours or ramp stops. |
 | `control` | A filter or parameter control, as displayed. |
 | `axes` | Tick labels, axis titles, header labels and field labels. |

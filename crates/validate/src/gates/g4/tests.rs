@@ -6601,6 +6601,30 @@ fn g4b_passes_a_styled_title_drawn_as_written() {
 }
 
 #[test]
+fn g4b_checks_the_saved_text_of_a_filter_title_run() {
+    let (mut input, capture, render) = titled();
+    let chart = input
+        .sheets
+        .iter_mut()
+        .find(|s| s.dom_id == "sales-by-region")
+        .and_then(|s| s.chart.as_mut())
+        .expect("chart");
+    let run = &mut chart.title.as_mut().expect("title")[0].runs[1];
+    run.input = Some("region".to_owned());
+    assert!(title_issues(&input, &capture, &render).is_empty());
+    input
+        .sheets
+        .iter_mut()
+        .find(|s| s.dom_id == "sales-by-region")
+        .and_then(|s| s.chart.as_mut())
+        .and_then(|c| c.title.as_mut())
+        .expect("title")[0]
+        .runs[1]
+        .text = "by segment".to_owned();
+    assert_eq!(title_issues(&input, &capture, &render).len(), 1);
+}
+
+#[test]
 fn g4b_compares_title_styles_per_character_with_the_base_where_unset() {
     // The base size and colour set explicitly, drawn as unset; one run planned as three.
     let (mut input, capture, mut render) = titled();
@@ -7082,6 +7106,29 @@ fn g4c_zone<'a>(g4c: &'a G4cReport, dom_id: &str) -> &'a rfm_ir::gates::G4cZone 
         .flat_map(|d| &d.zones)
         .find(|z| z.zone == dom_id)
         .unwrap_or_else(|| panic!("{dom_id}"))
+}
+
+#[test]
+fn g4c_fails_when_tableau_disagrees_with_the_three_member_title() {
+    let (input, _, mut render, _) = evidence_setup();
+    render.dashboards[0].evidence["texts"][1] = block("monthly-sales", "worksheetTitle", "A, B, C");
+    let tableau = mirror(&input, &render);
+    assert!(evidence_failures(&g4c(&input, &render, &view(tableau.clone()))).is_empty());
+
+    let disagreement = changed(
+        &tableau,
+        "/texts/value/1/lines/0/runs/0/text",
+        json!("A & B & C"),
+    );
+    let failed = evidence_failures(&g4c(&input, &render, &view(disagreement)));
+    assert_eq!(failed.len(), 1, "{failed:?}");
+    let (check, zone, difference) = &failed[0];
+    assert_eq!(*check, EvidenceCheckKind::Text);
+    assert_eq!(zone, "monthly-sales");
+    assert!(
+        difference.contains("A & B & C") && difference.contains("A, B, C"),
+        "{difference}"
+    );
 }
 
 #[test]

@@ -826,6 +826,14 @@ describe('styled mark labels as drawn', () => {
     expect(rowsOf(c)).toEqual([{ amount: 42, [ROW_FIELD]: 0, __rfm_label_0: '42\nCrates packed' }]);
   });
 
+  it('draws a text mark per row for a present, empty label template', async () => {
+    const c = compile({ layers: [{ mark: 'text', labelText: text`` }] }, [{ amount: 42 }, { amount: 19 }]);
+    expect(await textSets(c)).toMatchObject([{ items: [
+      { text: '', datum: { [ROW_FIELD]: 0 } },
+      { text: '', datum: { [ROW_FIELD]: 1 } },
+    ] }]);
+  });
+
   it('folds a uniform style into the old multiline text item', async () => {
     const style = { fontSize: 24, fontFamily: 'Georgia', bold: true, color: '#475569' } as const;
     const c = card(text`${textStyle(style)}${amount}${baseStyle}\n${textStyle(style)}Crates packed`);

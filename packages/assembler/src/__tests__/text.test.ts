@@ -57,6 +57,48 @@ describe('a parameter in text', () => {
   });
 });
 
+describe('a filter in text', () => {
+  const region: AppParameter = {
+    key: 'region',
+    input: {
+      kind: 'filter',
+      id: 'control:region',
+      caption: 'Region',
+      shape: 'members',
+      valueTypes: ['string'],
+      source: { kind: 'control', filters: [], worksheets: [] },
+      default: { kind: 'all' },
+    },
+  };
+  const regionRun = { text: 'East', input: 'region' };
+
+  it('reads a filter without aliases from the filter state', () => {
+    const imports = new Imports();
+    expect(labelHooks([region], [[{ runs: [regionRun] }]], 'sheets/Sales', imports))
+      .toBe('  const regionLabel = useFilterLabel(filters.region);\n');
+    expect(imports.toString()).toContain("import { filters } from '../state/filters';");
+  });
+
+  it('reads both inputs in one title, with typed aliases for the filter', () => {
+    const regionTitle = {
+      ...regionRun,
+      aliases: [{ value: { kind: 'string' as const, value: 'East' }, label: 'Eastern' }],
+    };
+    const mixed = [{ runs: [...title[0]!.runs!, regionTitle] }];
+    const imports = new Imports();
+    expect(labelHooks([level, region], [mixed], 'sheets/Sales', imports)).toBe(
+      "  const dateLevelLabel = useParameterLabel(parameters.dateLevel, [[1, 'year'], [2, 'quarter']]);\n"
+      + "  const regionLabel = useFilterLabel(filters.region, [[{ kind: 'string', value: 'East' }, 'Eastern']]);\n",
+    );
+    expect(paragraphs(mixed)).toContain('{ text: regionLabel }');
+  });
+
+  it('rejects a text input that is neither a parameter nor a filter', () => {
+    expect(() => labelHooks([level], [[{ runs: [regionRun] }]], 'sheets/Sales', new Imports()))
+      .toThrow(/region, which is no parameter and no filter/);
+  });
+});
+
 describe('a field in a chart title', () => {
   const byCustomer: Paragraph[] = [{ runs: [{ text: 'Sales of ' }, { text: '<[ds].[none:Customer:nk]>', field: 'customer' }] }];
 

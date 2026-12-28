@@ -90,6 +90,25 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
   metres and drawn with an automatic range, also when the author typed that range. The test reads
   one axis at a time: it misses a saved view if both bounds on that axis are at most 360 m from
   the equator or zero meridian, or if only one end is fixed.
+- **Fields in worksheet titles.** For a field the chart does not query, a title shows the state
+  of the filter the worksheet saved on it. When exactly one filter input of the app sets that
+  filter, and it lists text or whole-number members, the title shows them and changes with it;
+  a second saved filter on the field that no input sets is not counted. Without an input it
+  shows `All`, and only when the saved filters on the field keep every member and no sheet
+  filter is empty from an action. When an action filters the field in a filter input of its
+  own, beside the filter the worksheet saved, the title leaves the field out, also where the app
+  leaves that action out. Of the fields the
+  chart does not query, a part of a date other than the year (month, quarter, week, weekday,
+  day) is left out when the app has a filter input for it, because the app would print its
+  number. Any other field value the app does not have is left out; a placeholder the app has no
+  value for, such as `<Page Name>`, is drawn as written; both are reported. For exactly three
+  members, `A, B, C` is the app's own form; it was not compared with Tableau. A field reference
+  that the author split across runs of different style, in a title or a text object, is still
+  drawn as written, and the report may not say so; none of 300 public workbooks has one. A
+  label or tooltip line with a field the workbook no longer has is not drawn. A Text mark shows
+  no text when every line of its own text has such a field; its marks stay. No capture shows
+  what Tableau draws in that case. A field reference written in one style is not drawn as its
+  raw spelling in a title, a text object, a label or a tooltip.
 - **Tooltips.** Tooltips are compared with Tableau's, worksheet by worksheet, on the marks
   Tableau's evidence capture hovered over, and a tooltip that differs fails the worksheet even when
   its numbers are right

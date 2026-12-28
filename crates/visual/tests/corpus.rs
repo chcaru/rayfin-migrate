@@ -35,8 +35,8 @@ const STACK_BYTES: usize = 16 << 20;
 ///   so they stay inferred even with a capture;
 /// - kpi: three views fold measures through Measure Names whose members the filter does not
 ///   list (`VIS0103`); drop lines (`VIS0603`); a tooltip names an instance of a calculation that
-///   no longer exists (`VIS0701`, the resolver's `RES0201`); one worksheet labels the range of
-///   each multi-mark in three panes, which is not planned (`VIS0703`);
+///   no longer exists and is left out (`VIS0701`, the resolver's `RES0201`); one worksheet labels
+///   the range of each multi-mark in three panes, which is not planned (`VIS0703`);
 /// - drill, crunch, twoeras: geographic maps (`VIS0204`);
 /// - crunch: annotations and forecasts.
 ///

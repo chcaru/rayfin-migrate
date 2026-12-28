@@ -257,6 +257,7 @@ export {
   memberLabel,
   parameterLabel,
   textOptions,
+  useFilterLabel,
   useParameterLabel,
   type ControlKind,
   type ControlOption,

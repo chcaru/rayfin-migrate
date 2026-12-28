@@ -4169,6 +4169,836 @@ fn prepare_twb(twb: String) -> (rfm_assemble::stages::Prepared, OracleCapture) {
     (prepared, capture)
 }
 
+#[test]
+fn a_title_leaves_out_a_field_that_an_action_filters_in_another_input() {
+    // The worksheet saved a filter that keeps every region, and none for the action.
+    let edits = [
+        (
+            "<table>",
+            "<layout-options><title><formatted-text>\
+             <run>For &lt;[federated.golden].[none:Region:nk]&gt; here</run>\
+             </formatted-text></title></layout-options><table>",
+        ),
+        (
+            "</datasource-dependencies>",
+            "<column datatype='string' name='[Region]' role='dimension' type='nominal' />\
+             <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' \
+             pivot='key' type='nominal' /></datasource-dependencies>",
+        ),
+        (
+            "<aggregation value='true' />",
+            "<filter class='categorical' column='[federated.golden].[none:Region:nk]'>\
+             <groupfilter function='level-members' level='[none:Region:nk]' /></filter>\
+             <aggregation value='true' />",
+        ),
+    ];
+    // The filter can also stand on a field an action made, with the region as its level: left over
+    // from an action it does not name, or the live action's own, which the title then follows.
+    let own = " user:ui-action-filter='[Action1_Region]'";
+    for (target, made_by, saved_field, want) in [
+        ("Totals", None, "Region", "For  here"),
+        ("Totals", Some(""), "Region", "For  here"),
+        ("Totals", Some(own), "Region", "For All here"),
+        ("Monthly Sales", None, "Region", "For All here"),
+        ("Monthly Sales", Some(""), "Region", "For All here"),
+        ("Totals", None, "Segment", "For All here"),
+    ] {
+        let twb = String::from_utf8(read("golden-orders.twb"))
+            .unwrap()
+            .replace("name='Totals' show-title='false'", "name='Totals'")
+            .replace(
+                "name='target' value='Totals'",
+                &format!("name='target' value='{target}'"),
+            );
+        let twb = twb.replacen(
+            "<extract count='-1'",
+            "<group name='[Action (Region)]' user:auto-column='sheet_link'>\
+             <groupfilter function='crossjoin'>\
+             <groupfilter function='level-members' level='[Region]' />\
+             </groupfilter></group><extract count='-1'",
+            1,
+        );
+        let at = twb.find("<worksheet name='Totals'>").unwrap();
+        let mut sheet = twb[at..].to_owned();
+        for (old, new) in edits {
+            sheet = sheet.replacen(old, &new.replace("Region", saved_field), 1);
+        }
+        if let Some(names) = made_by {
+            sheet = sheet
+                .replacen(
+                    "<filter class='categorical' column='[federated.golden].[none:Region:nk]'>",
+                    "<filter class='categorical' column='[federated.golden].[Action (Region)]'>",
+                    1,
+                )
+                .replacen(
+                    "level='[none:Region:nk]' /></filter>",
+                    &format!("level='[none:Region:nk]'{names} /></filter>"),
+                    1,
+                );
+        }
+        let (prepared, capture) = prepare_twb(format!("{}{sheet}", &twb[..at]));
+        let data = data(&prepared);
+        let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+        let title = input
+            .sheets
+            .iter()
+            .find(|s| s.name == "Totals")
+            .and_then(|s| s.chart.as_ref()?.title.as_ref())
+            .unwrap();
+        let drawn: String = title[0].runs.iter().map(|r| r.text.as_str()).collect();
+        assert_eq!(drawn, want, "{target}, {made_by:?}, {saved_field}");
+        assert_eq!(
+            title[0].runs.iter().any(|r| r.input.is_some()),
+            made_by == Some(own)
+        );
+        assert_eq!(
+            input
+                .diagnostics
+                .iter()
+                .any(|d| d.code.as_str() == "ASM0202"),
+            want == "For  here"
+        );
+    }
+}
+
+#[test]
+fn a_filter_title_shows_its_input_or_only_a_proved_saved_all() {
+    use rfm_ir::layout::ZoneContent;
+    use rfm_ir::plan::{
+        FilterPredicate, FilterShape, FilterSource, Literal, PlanInput, ScalarType, ValueSpan,
+    };
+    use rfm_ir::workbook::text::{TextReference, TextReferenceTarget, TextRun};
+    use rfm_ir::workbook::{FieldRef, FormattedText, GroupFilterFunction};
+
+    let aliases_off = std::cell::Cell::new(false);
+    let chart = |selection: &str,
+                 make_inputs: &dyn Fn(&rfm_ir::workbook::Worksheet) -> Vec<PlanInput>,
+                 field: &str| {
+        let twb = String::from_utf8(read("golden-orders.twb"))
+            .unwrap()
+            .replace(
+                "<alias key='&quot;Corporate&quot;' value='Business' />",
+                "<alias key='&quot;Corporate&quot;' value='Business' />\
+                 <alias key='&quot;Home Office&quot;' value='Home' />\
+                 <alias key='2021' value='Last year' />\
+                 <alias key='%null%' value='No segment' />",
+            );
+        let twb = twb.replacen(
+            "<extract count='-1'",
+            "<group name='[Action (MONTH(Order Date))]' user:auto-column='sheet_link'>\
+             <groupfilter function='crossjoin'>\
+             <groupfilter function='level-members' level='[mn:Order Date:ok]' />\
+             </groupfilter></group><extract count='-1'",
+            1,
+        );
+        // A column of the same name in another data source has aliases of its own.
+        let twb = twb.replacen(
+            "<datasources>",
+            "<datasources><datasource caption='Other' name='federated.other' version='18.1'>\
+             <column datatype='string' name='[Segment]' role='dimension' type='nominal'><aliases>\
+             <alias key='&quot;Consumer&quot;' value='Elsewhere' /></aliases></column></datasource>",
+            1,
+        );
+        let golden = "name='federated.golden' version='18.1'>";
+        let twb = if aliases_off.get() {
+            twb.replacen(golden, &format!("{golden}<aliases enabled='no' />"), 1)
+        } else {
+            twb
+        };
+        let at = twb.find("<worksheet name='Sales by Region'>").unwrap();
+        let end = at + twb[at..].find("<aggregation value='true' />").unwrap();
+        let segment = "\
+            <column name='[Segment]' datatype='string' role='dimension' type='nominal' />\
+            <column-instance column='[Segment]' derivation='None' name='[none:Segment:nk]' pivot='key' type='nominal' />\
+            <column name='[Order Date]' datatype='date' role='dimension' type='ordinal' />\
+            <column-instance column='[Order Date]' derivation='Month' name='[mn:Order Date:ok]' pivot='key' type='ordinal' />\
+            <column-instance column='[Order Date]' derivation='Quarter' name='[qr:Order Date:ok]' pivot='key' type='ordinal' />\
+            <column-instance column='[Order Date]' derivation='Weekday' name='[wd:Order Date:ok]' pivot='key' type='ordinal' />\
+            <column-instance column='[Order Date]' derivation='Day' name='[dy:Order Date:ok]' pivot='key' type='ordinal' />\
+            <column-instance column='[Order Date]' derivation='Week' name='[wk:Order Date:ok]' pivot='key' type='ordinal' />\
+            <column-instance column='[Order Date]' derivation='MY' name='[my:Order Date:ok]' pivot='key' type='ordinal' />\
+            <column-instance column='[Order Date]' derivation='Year' name='[yr:Order Date:ok]' pivot='key' type='ordinal' />";
+        let head = format!(
+            "{}{}",
+            &twb[..at],
+            twb[at..end].replace(
+                "</datasource-dependencies>",
+                &format!("{segment}</datasource-dependencies>")
+            )
+        );
+        let twb = format!("{head}{selection}{}", &twb[end..]);
+        let (mut prepared, capture) = prepare_twb(twb);
+        let sheet = prepared
+            .workbook
+            .worksheets
+            .iter()
+            .find(|s| s.name == "Sales by Region")
+            .unwrap();
+        let mut data = data(&prepared);
+        data.set_inputs(make_inputs(sheet));
+        let title = prepared.layout.dashboards[0].zones.iter_mut().find_map(|zone| {
+            matches!(&zone.content, Some(ZoneContent::Worksheet { worksheet }) if *worksheet == sheet.id)
+                .then_some(zone.title.as_mut())
+                .flatten()
+        }).unwrap();
+        let reference = format!("<[federated.golden].{field}>");
+        title.shown = true;
+        title.text = Some(FormattedText {
+            runs: vec![TextRun {
+                text: format!("For {reference} here"),
+                ..TextRun::default()
+            }],
+            references: vec![TextReference {
+                target: TextReferenceTarget::Field {
+                    field: FieldRef::new(Some("federated.golden"), field),
+                },
+                start: 4,
+                end: 4 + reference.len(),
+                first_run: 0,
+                last_run: 0,
+            }],
+        });
+        let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+        let chart = input
+            .sheets
+            .iter()
+            .find(|s| s.id == sheet.id)
+            .unwrap()
+            .chart
+            .as_ref()
+            .unwrap();
+        let runs = chart.title.as_ref().unwrap()[0].runs.clone();
+        let omitted = input.diagnostics.iter().any(|d| {
+            d.code.as_str() == "ASM0202"
+                && d.message.contains(
+                    "title of worksheet `Sales by Region` shows values the app does not have: \
+                     a field is left out, anything else is drawn as written",
+                )
+        });
+        (runs, omitted)
+    };
+    let control =
+        |sheet: &rfm_ir::workbook::Worksheet, shape, value_type, default| PlanInput::Filter {
+            id: "control:segment".to_owned(),
+            caption: "Segment choice".to_owned(),
+            shape,
+            value_types: vec![value_type],
+            source: FilterSource::Control {
+                group: None,
+                filters: vec![sheet.filters[0].id.clone()],
+                worksheets: vec![sheet.id.clone()],
+            },
+            default,
+        };
+    let member = |value: &str| Literal::String {
+        value: value.to_owned(),
+    };
+    let members = |xs: &[&str]| FilterPredicate::In {
+        values: xs.iter().map(|x| member(x)).collect(),
+        ranges: Vec::new(),
+    };
+    let field = "[none:Segment:nk]";
+    let filter = |selection: &str| {
+        format!(
+            "<filter class='categorical' column='[federated.golden].{field}'>{selection}</filter>"
+        )
+    };
+    let all = filter("<groupfilter function='level-members' level='[none:Segment:nk]' />");
+    for (predicate, kind, want) in [
+        (members(&["Consumer"]), ScalarType::String, "Consumer"),
+        (members(&["Corporate"]), ScalarType::String, "Business"),
+        (
+            FilterPredicate::In {
+                values: vec![Literal::Integer { value: 2020 }],
+                ranges: Vec::new(),
+            },
+            ScalarType::Integer,
+            "2020",
+        ),
+        (
+            FilterPredicate::In {
+                values: vec![Literal::Integer { value: 2021 }],
+                ranges: Vec::new(),
+            },
+            ScalarType::Integer,
+            "Last year",
+        ),
+        (
+            FilterPredicate::In {
+                values: vec![Literal::Null],
+                ranges: Vec::new(),
+            },
+            ScalarType::String,
+            "No segment",
+        ),
+        (FilterPredicate::All, ScalarType::String, "All"),
+        (FilterPredicate::Empty, ScalarType::String, "None"),
+        (members(&["A", "B"]), ScalarType::String, "A & B"),
+        (members(&["A", "B", "C"]), ScalarType::String, "A, B, C"),
+        (
+            members(&["A", "B", "C", "D"]),
+            ScalarType::String,
+            "A, B, C and 1 more",
+        ),
+        (
+            members(&["A", "B", "C", "D", "E"]),
+            ScalarType::String,
+            "A, B, C and 2 more",
+        ),
+    ] {
+        let (runs, omitted) = chart(
+            &all,
+            &|s| vec![control(s, FilterShape::Members, kind, predicate.clone())],
+            field,
+        );
+        assert!(!omitted, "{want}");
+        let run = runs
+            .iter()
+            .find(|r| r.input.as_deref() == Some("segmentChoice"))
+            .unwrap();
+        assert_eq!(run.text, want);
+        for (value, label) in [("Corporate", "Business"), ("Home Office", "Home")] {
+            assert!(
+                run.aliases
+                    .iter()
+                    .any(|a| a.value == member(value) && a.label == label)
+            );
+        }
+    }
+    // Aliases the workbook switches off are not used.
+    aliases_off.set(true);
+    for (value, want) in [(member("Corporate"), "Corporate"), (Literal::Null, "Null")] {
+        let default = FilterPredicate::In {
+            values: vec![value],
+            ranges: Vec::new(),
+        };
+        let (runs, _) = chart(
+            &all,
+            &|s| {
+                vec![control(
+                    s,
+                    FilterShape::Members,
+                    ScalarType::String,
+                    default.clone(),
+                )]
+            },
+            field,
+        );
+        let run = runs.iter().find(|r| r.input.is_some()).unwrap();
+        assert_eq!(run.text, want);
+        assert!(run.aliases.is_empty());
+    }
+    aliases_off.set(false);
+    // A state that is not a plain list of members has no known text.
+    for default in [
+        FilterPredicate::NotIn {
+            values: vec![member("Consumer")],
+            ranges: Vec::new(),
+        },
+        FilterPredicate::In {
+            values: vec![Literal::Integer { value: 2020 }],
+            ranges: vec![ValueSpan {
+                min: Literal::Integer { value: 2022 },
+                max: Literal::Integer { value: 2024 },
+            }],
+        },
+    ] {
+        let (runs, omitted) = chart(
+            &all,
+            &|s| {
+                vec![control(
+                    s,
+                    FilterShape::Members,
+                    ScalarType::Integer,
+                    default.clone(),
+                )]
+            },
+            field,
+        );
+        assert!(omitted, "{default:?}");
+        assert!(runs.iter().all(|r| r.input.is_none()));
+    }
+    // A filter on another field, set by a control or by an action, is not this title's.
+    let region = filter(
+        "<groupfilter function='member' level='[none:Region:nk]' member='&quot;East&quot;' />",
+    )
+    .replace(
+        "column='[federated.golden].[none:Segment:nk]'",
+        "column='[federated.golden].[none:Region:nk]'",
+    );
+    let both = format!("{all}{region}");
+    for action in [false, true] {
+        let on_region = |s: &rfm_ir::workbook::Worksheet| {
+            let held = s
+                .filters
+                .iter()
+                .find(|f| f.field.name == "[none:Region:nk]");
+            let filter = held.unwrap().id.clone();
+            let (id, source) = if action {
+                let source = FilterSource::Action {
+                    actions: vec![],
+                    worksheet: s.id.clone(),
+                };
+                (format!("action:{filter}"), source)
+            } else {
+                let source = FilterSource::Control {
+                    group: None,
+                    filters: vec![filter],
+                    worksheets: vec![s.id.clone()],
+                };
+                ("control:region".to_owned(), source)
+            };
+            vec![PlanInput::Filter {
+                id,
+                caption: "Region choice".to_owned(),
+                shape: FilterShape::Members,
+                value_types: vec![ScalarType::String],
+                source,
+                default: members(&["East"]),
+            }]
+        };
+        let (runs, omitted) = chart(&both, &on_region, field);
+        assert!(!omitted);
+        assert!(runs.iter().all(|r| r.input.is_none()));
+        assert_eq!(
+            runs.iter().map(|r| r.text.as_str()).collect::<String>(),
+            "For All here"
+        );
+        // A field the query holds shows its value, not the state of its filter.
+        let (runs, omitted) = chart(&both, &on_region, "[none:Region:nk]");
+        assert!(!omitted);
+        assert!(runs.iter().any(|r| r.field.is_some()));
+        assert!(runs.iter().all(|r| r.input.is_none()));
+    }
+    let (runs, omitted) = chart(&all, &|_| vec![], field);
+    assert!(!omitted);
+    assert!(runs.iter().all(|r| r.input.is_none()));
+    assert_eq!(
+        runs.iter().map(|r| r.text.as_str()).collect::<String>(),
+        "For All here"
+    );
+    let selected = filter(
+        "<groupfilter function='member' level='[none:Segment:nk]' member='&quot;Consumer&quot;' />",
+    );
+    let emptied = format!("{all}{}", filter(
+        "<groupfilter function='union'><groupfilter function='empty-level' level='[none:Segment:nk]' /></groupfilter>",
+    ).replace("column='[federated.golden].[none:Segment:nk]'", "column='[federated.golden].[none:Region:nk]'"));
+    // A second filter on the field that keeps one member: the state is not `All`.
+    let narrowed = format!(
+        "{all}{}",
+        selected.replace(
+            "column='[federated.golden].[none:Segment:nk]'",
+            "column='[federated.golden].[Segment]'",
+        )
+    );
+    // The field of the same name in another data source is another field.
+    let elsewhere = all.replace("[federated.golden]", "[federated.other]");
+    for (selection, inputs) in [
+        (&selected[..], Vec::new()),
+        (&narrowed, Vec::new()),
+        (&elsewhere, Vec::new()),
+        (&emptied, Vec::new()),
+        ("", Vec::new()),
+        (&all, vec![(FilterShape::Members, ScalarType::Date)]),
+        (&all, vec![(FilterShape::Range, ScalarType::Integer)]),
+        (&all, vec![(FilterShape::Members, ScalarType::String); 2]),
+    ] {
+        let (runs, omitted) = chart(
+            selection,
+            &|s| {
+                inputs
+                    .iter()
+                    .map(|&(shape, kind)| control(s, shape, kind, FilterPredicate::All))
+                    .collect()
+            },
+            field,
+        );
+        assert!(omitted, "{selection}, {inputs:?}");
+        assert_eq!(
+            runs.iter().map(|r| r.text.as_str()).collect::<String>(),
+            "For  here"
+        );
+    }
+    let action_filter = all.replace(
+        "column='[federated.golden].[none:Segment:nk]'",
+        "column='[federated.golden].[Segment]'",
+    );
+    // An action's filter stands on a column of its own; the title names the level it selects.
+    let action_column = all
+        .replace(
+            "column='[federated.golden].[none:Segment:nk]'",
+            "column='[federated.golden].[Action (Segment)]'",
+        )
+        .replace("level='[none:Segment:nk]'", "level='[Segment]'");
+    for (selection, field) in [(&action_filter, field), (&action_column, "[Segment]")] {
+        let (runs, omitted) = chart(
+            selection,
+            &|s| {
+                vec![PlanInput::Filter {
+                    id: format!("action:{}", s.filters[0].id),
+                    caption: "Segment selection".to_owned(),
+                    source: FilterSource::Action {
+                        actions: vec![],
+                        worksheet: s.id.clone(),
+                    },
+                    shape: FilterShape::Members,
+                    value_types: vec![ScalarType::String],
+                    default: members(&["Corporate"]),
+                }]
+            },
+            field,
+        );
+        assert!(!omitted, "{selection}");
+        assert!(
+            runs.iter()
+                .any(|r| r.text == "Business" && r.input.as_deref() == Some("segmentSelection"))
+        );
+    }
+    let (runs, omitted) = chart("", &|_| vec![], "[none:Region:nk]");
+    assert!(!omitted);
+    assert!(runs.iter().any(|r| r.field.is_some() && r.input.is_none()));
+
+    let context = selected.replace(
+        "<filter class='categorical'",
+        "<filter class='categorical' context='true'",
+    );
+    let (runs, omitted) = chart(
+        &context,
+        &|s| {
+            assert!(s.filters[0].context);
+            vec![control(
+                s,
+                FilterShape::Members,
+                ScalarType::String,
+                members(&["Consumer"]),
+            )]
+        },
+        field,
+    );
+    assert!(!omitted);
+    assert!(
+        runs.iter()
+            .any(|r| r.input.is_some() && r.text == "Consumer")
+    );
+    let wildcard = filter(
+        "<groupfilter expression='CONTAINS(LOWER([Segment]),&quot;c&quot;)' function='filter' \
+         user:ui-marker='filter-by' user:ui-pattern_text='c' user:ui-pattern_type='contains'>\
+         <groupfilter function='level-members' level='[none:Segment:nk]' /></groupfilter>",
+    );
+    let (runs, omitted) = chart(
+        &wildcard,
+        &|s| {
+            assert_eq!(
+                s.filters[0].selection.as_ref().map(|s| &s.function),
+                Some(&GroupFilterFunction::Filter)
+            );
+            vec![]
+        },
+        field,
+    );
+    assert!(omitted);
+    assert_eq!(
+        runs.iter().map(|r| r.text.as_str()).collect::<String>(),
+        "For  here"
+    );
+
+    let date_members = |values: &[i64]| {
+        FilterPredicate::members(
+            values
+                .iter()
+                .map(|&value| Literal::Integer { value })
+                .collect(),
+        )
+    };
+    for (part, value) in [
+        ("mn", 5),
+        ("qr", 2),
+        ("wd", 2),
+        ("dy", 7),
+        ("wk", 12),
+        ("my", 202405),
+        ("yr", 2024),
+    ] {
+        let field = format!("[{part}:Order Date:ok]");
+        let filter = |selection: &str| {
+            format!(
+                "<filter class='categorical' column='[federated.golden].{field}'>{selection}</filter>"
+            )
+        };
+        let selected = filter(&format!(
+            "<groupfilter function='member' level='{field}' member='{value}' />"
+        ));
+        let all = filter(&format!(
+            "<groupfilter function='level-members' level='{field}' />"
+        ));
+        let mut cases = vec![
+            (&selected, date_members(&[value]), value.to_string()),
+            (&all, FilterPredicate::All, "All".to_owned()),
+        ];
+        if part == "mn" {
+            cases.push((&selected, date_members(&[5, 6]), "5 & 6".to_owned()));
+        }
+        for (selection, state, want) in cases {
+            let (runs, omitted) = chart(
+                selection,
+                &|s| {
+                    vec![control(
+                        s,
+                        FilterShape::Members,
+                        ScalarType::Integer,
+                        state.clone(),
+                    )]
+                },
+                &field,
+            );
+            assert_eq!(omitted, part != "yr", "{field}: {state:?}");
+            if part == "yr" {
+                assert!(runs.iter().any(|r| r.input.is_some() && r.text == want));
+            } else {
+                assert!(runs.iter().all(|r| r.input.is_none()));
+                assert_eq!(
+                    runs.iter().map(|r| r.text.as_str()).collect::<String>(),
+                    "For  here"
+                );
+            }
+        }
+        let (runs, omitted) = chart(&all, &|_| vec![], &field);
+        assert!(!omitted);
+        assert_eq!(
+            runs.iter().map(|r| r.text.as_str()).collect::<String>(),
+            "For All here"
+        );
+        let (runs, omitted) = chart(&selected, &|_| vec![], &field);
+        assert!(omitted);
+        assert!(runs.iter().all(|r| r.input.is_none()));
+    }
+    let action = "<filter class='categorical' column='[federated.golden].[Action (MONTH(Order Date))]'>\
+                  <groupfilter function='level-members' level='[mn:Order Date:ok]' \
+                   user:ui-action-filter='[Action8_PAIR]' user:ui-enumeration='all' \
+                   user:ui-marker='enumerate' /></filter>";
+    for default in [date_members(&[5]), FilterPredicate::All] {
+        let (runs, omitted) = chart(
+            action,
+            &|s| {
+                vec![PlanInput::Filter {
+                    id: format!("action:{}", s.filters[0].id),
+                    caption: "Month selection".to_owned(),
+                    source: FilterSource::Action {
+                        actions: vec![],
+                        worksheet: s.id.clone(),
+                    },
+                    shape: FilterShape::Members,
+                    value_types: vec![ScalarType::Integer],
+                    default: default.clone(),
+                }]
+            },
+            "[mn:Order Date:ok]",
+        );
+        assert!(
+            omitted,
+            "the action's month must not be written: {default:?}"
+        );
+        assert!(runs.iter().all(|r| r.input.is_none()));
+    }
+}
+
+#[test]
+fn a_lost_text_mark_label_leaves_the_marks_without_placeholder_text() {
+    let twb = String::from_utf8(read("golden-orders.twb"))
+        .unwrap()
+        .replacen(
+            "<mark class='Bar' />",
+            "<mark class='Text' />\
+         <customized-label><formatted-text>\
+         <run>&lt;[federated.golden].[none:Lost:nk]&gt;</run>\
+         </formatted-text></customized-label>",
+            1,
+        );
+    let (prepared, capture) = prepare_twb(twb);
+    assert!(prepared.visual.diagnostics.iter().any(|diagnostic| {
+        diagnostic.code.as_str() == "VIS0701"
+            && diagnostic.message.contains("none:Lost:nk")
+            && diagnostic.message.ends_with(
+                "does not resolve and is left out, in a label or tooltip with its whole line",
+            )
+    }));
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    assert!(
+        !input
+            .diagnostics
+            .iter()
+            .any(|d| d.code.as_str() == "ASM0104")
+    );
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|sheet| sheet.name == "Sales by Region")
+        .unwrap();
+    let chart = sheet.chart.as_ref().expect("the sheet must still draw");
+    assert_eq!(chart.layers.len(), 1, "the text marks must stay");
+    let layer = &chart.layers[0];
+    assert!(layer.label.is_empty());
+    assert!(
+        layer.label_text.as_ref().is_some_and(Vec::is_empty),
+        "a lost field is not a default label: {:?}",
+        layer.label_text
+    );
+}
+
+#[test]
+fn a_text_mark_with_nothing_on_text_still_draws_abc() {
+    use rfm_ir::app::MarkTextPart;
+
+    let twb = String::from_utf8(read("golden-orders.twb"))
+        .unwrap()
+        .replacen("<mark class='Bar' />", "<mark class='Text' />", 1);
+    let (prepared, capture) = prepare_twb(twb);
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let chart = input
+        .sheets
+        .iter()
+        .find(|sheet| sheet.name == "Sales by Region")
+        .and_then(|sheet| sheet.chart.as_ref())
+        .expect("the sheet must still draw");
+    assert_eq!(
+        chart.layers[0].label_text,
+        Some(vec![MarkTextPart::text("Abc")])
+    );
+}
+
+#[test]
+fn a_tooltip_drops_the_whole_line_of_a_lost_field() {
+    let twb = String::from_utf8(read("golden-orders.twb"))
+        .unwrap()
+        .replacen(
+            "<mark class='Bar' />",
+            "<mark class='Bar' />\
+         <customized-tooltip><formatted-text>\
+         <run>Before&#10;Not available: &lt;[federated.golden].[none:Lost:nk]&gt;&#10;After</run>\
+         </formatted-text></customized-tooltip>",
+            1,
+        );
+    let (prepared, capture) = prepare_twb(twb);
+    let app = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let layer = &app
+        .sheets
+        .iter()
+        .find(|s| s.name == "Sales by Region")
+        .unwrap()
+        .chart
+        .as_ref()
+        .unwrap()
+        .layers[0];
+    let parts = serde_json::to_value(&layer.tooltip_text).unwrap();
+    assert_eq!(
+        parts
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|p| p["text"].as_str())
+            .collect::<String>(),
+        "Before\nAfter"
+    );
+}
+
+#[test]
+fn label_and_tooltip_lines_with_a_lost_field_go_whole() {
+    const LOST: &str = "&lt;[federated.golden].[none:Lost:nk]&gt;";
+    const SALES: &str = "&lt;[federated.golden].[sum:Sales:qk]&gt;";
+    for kind in ["label", "tooltip"] {
+        let after = "<run fontname='Georgia' fontsize='13' bold='true'>B</run>";
+        let lost = format!("<run fontname='Verdana' fontsize='18'>Now {SALES} of {LOST}</run>");
+        let first = format!("{lost}<run>&#10;A&#10;</run>{after}");
+        let middle = format!("<run>A&#10;</run>{lost}<run>&#10;</run>{after}");
+        let last = format!("<run>A&#10;</run>{after}<run>&#10;</run>{lost}");
+        let lost_twice = format!("{lost}<run>&#10;</run>{lost}");
+        for (body, expected) in [
+            (&first, "A\nB"),
+            (&middle, "A\nB"),
+            (&last, "A\nB"),
+            (&lost, ""),
+            (&lost_twice, ""),
+        ] {
+            let encoding = if kind == "label" { "text" } else { "tooltip" };
+            let xml = format!(
+                "<mark class='Text' />\
+                 <encodings><{encoding} column='[federated.golden].[sum:Sales:qk]' /></encodings>\
+                 <customized-{kind}><formatted-text>{body}</formatted-text></customized-{kind}>"
+            );
+            let twb = String::from_utf8(read("golden-orders.twb"))
+                .unwrap()
+                .replacen("<mark class='Bar' />", &xml, 1);
+            let (prepared, capture) = prepare_twb(twb);
+            let data = data(&prepared);
+            let app = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+            let chart = app
+                .sheets
+                .iter()
+                .find(|s| s.name == "Sales by Region")
+                .and_then(|s| s.chart.as_ref())
+                .expect("the marks must stay");
+            assert_eq!(chart.layers.len(), 1);
+            let layer = &chart.layers[0];
+            let parts = if kind == "label" {
+                assert_eq!(layer.label.len(), 1, "the shelf field must stay");
+                &layer.label_text
+            } else {
+                &layer.tooltip_text
+            };
+            let parts = parts
+                .as_ref()
+                .expect("an empty template must not fall back");
+            let drawn: String = parts
+                .iter()
+                .map(|p| match p {
+                    rfm_ir::app::MarkTextPart::Text { text, .. } => text.as_str(),
+                    _ => panic!("{kind} retained a field from its lost line: {p:?}"),
+                })
+                .collect();
+            assert_eq!(drawn, expected, "{kind}: {body}");
+            if kind == "tooltip" && !expected.is_empty() {
+                assert!(parts.iter().any(|p| matches!(
+                    p,
+                    rfm_ir::app::MarkTextPart::Text { text, style, .. }
+                        if text == "B"
+                            && style.as_ref().and_then(|s| s.font_family.as_deref()) == Some("Georgia")
+                )));
+            }
+        }
+    }
+
+    let twb = String::from_utf8(read("golden-orders.twb"))
+        .unwrap()
+        .replacen(
+            "<mark class='Bar' />",
+            &format!(
+                "<mark class='Text' /><customized-label><formatted-text>\
+                 <run fontname='Verdana' fontsize='18'>Now {SALES} of {LOST}</run>\
+                 <run>&#10;</run><run fontname='Georgia' fontsize='13' bold='true'>Kept {SALES}</run>\
+                 </formatted-text></customized-label>"
+            ),
+            1,
+        );
+    let (prepared, capture) = prepare_twb(twb);
+    let app = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let layer = &app
+        .sheets
+        .iter()
+        .find(|s| s.name == "Sales by Region")
+        .and_then(|s| s.chart.as_ref())
+        .unwrap()
+        .layers[0];
+    assert_eq!(layer.label_font_size, Some(13.0));
+    assert_eq!(layer.label_font_family.as_deref(), Some("Georgia"));
+    assert_eq!(layer.label_bold, Some(true));
+    assert!(matches!(
+        layer.label_text.as_deref(),
+        Some([rfm_ir::app::MarkTextPart::Text { text, .. }, _]) if text == "Kept "
+    ));
+}
+
 fn aliased_fields(source: &str, dependency: &str) -> AppInput {
     let columns = |name: &str| {
         format!(

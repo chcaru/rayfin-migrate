@@ -39,6 +39,19 @@ impl Literal {
             Self::Date(d) => format!("{d}.000Z"),
         }
     }
+
+    /// The member as a plan's literal: text, a whole number or null, the members a title's
+    /// filter can have.
+    #[must_use]
+    pub fn plan_value(&self) -> Option<rfm_ir::plan::Literal> {
+        use rfm_ir::plan::Literal as Plan;
+        match self {
+            Self::Value(Value::Null) => Some(Plan::Null),
+            Self::Value(Value::String(s)) => Some(Plan::String { value: s.clone() }),
+            Self::Value(v) => v.as_i64().map(|value| Plan::Integer { value }),
+            Self::Date(_) => None,
+        }
+    }
 }
 
 /// Parses a member as Tableau writes it: `"text"` (quotes doubled inside), a number, `true` or

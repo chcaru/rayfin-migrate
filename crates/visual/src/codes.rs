@@ -73,7 +73,7 @@ pub const DROP_LINES: DiagnosticCode = DiagnosticCode::from_static("VIS0603");
 pub const FORECAST: DiagnosticCode = DiagnosticCode::from_static("VIS0604");
 /// Grand totals and subtotals are not planned.
 pub const TOTALS: DiagnosticCode = DiagnosticCode::from_static("VIS0605");
-/// A field reference in a title, label or tooltip does not resolve; it is kept as text.
+/// A field reference in a title, label or tooltip does not resolve; it is left out.
 pub const UNRESOLVED_TEMPLATE_FIELD: DiagnosticCode = DiagnosticCode::from_static("VIS0701");
 
 /// Every code, sorted.
@@ -184,7 +184,7 @@ pub const CODES: &[CodeInfo] = &[
     },
     CodeInfo {
         code: UNRESOLVED_TEMPLATE_FIELD,
-        meaning: "a field reference in text does not resolve and is kept as text",
+        meaning: "a field reference in text does not resolve and is left out, in a label or tooltip with its line",
     },
 ];
 

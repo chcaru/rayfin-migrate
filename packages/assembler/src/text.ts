@@ -1,9 +1,10 @@
 // Formatted text as literals: the paragraphs of text zones and chart titles. A run that shows a
-// parameter's value reads it from the component's `<key>Label`, which `labelHooks` declares.
+// parameter's value or a filter's state reads it from the component's `<key>Label`, which
+// `labelHooks` declares.
 
 import { type Imports, num, relative, str } from './code.js';
 import type { AppParameter, Paragraph, Run } from './input.js';
-import { parameterInputs, valueCode } from './module.js';
+import { filterInputs, literalCode, parameterInputs, valueCode } from './module.js';
 
 const KIT = '@rayfin-migrate/kit';
 
@@ -39,37 +40,43 @@ function run(value: Run, field?: (fieldKey: string) => string): string {
   return `{ ${[`text: ${text}`, ...runStyle(value)].join(', ')} }`;
 }
 
-/** The local name of a parameter's value as text shows it. */
+/** The local name of a parameter's value or a filter's state as text shows it. */
 export function labelName(input: string): string {
   return `${input}Label`;
 }
 
-/** The names of the parameter values the paragraphs show, in order of first use. */
+/** The names of the inputs' values the paragraphs show, in order of first use. */
 export function labelNames(texts: readonly (readonly Paragraph[])[]): string[] {
   return [...new Set(inputRuns(texts).map((r) => labelName(r.input)))];
 }
 
 /**
- * The lines of a component's body declaring the parameter values its paragraphs show, each with
- * `useParameterLabel`, so that the text follows the parameter; empty when they show none.
+ * The lines of a component's body declaring the inputs' values its paragraphs show, each with
+ * `useParameterLabel` or `useFilterLabel`, so that the text follows them; empty when they show none.
  */
 export function labelHooks(inputs: readonly AppParameter[], texts: readonly (readonly Paragraph[])[], from: string, imports: Imports): string {
   const first = new Map<string, Run & { input: string }>();
   for (const r of inputRuns(texts)) if (!first.has(r.input)) first.set(r.input, r);
   const lines = [...first.values()].map((r) => {
-    imports.value(KIT, 'useParameterLabel');
-    imports.value(relative(from, 'state/parameters'), 'parameters');
-    return `  const ${labelName(r.input)} = useParameterLabel(${labelArgs(inputs, r)});\n`;
+    const [hook, state] = isFilter(inputs, r.input) ? ['useFilterLabel', 'filters'] : ['useParameterLabel', 'parameters'];
+    imports.value(KIT, hook);
+    imports.value(relative(from, `state/${state}`), state);
+    return `  const ${labelName(r.input)} = ${hook}(${labelArgs(inputs, r)});\n`;
   });
   return lines.join('');
 }
 
-/** The arguments that label the parameter a run shows: its input, and the run's aliases when it has any. */
+function isFilter(inputs: readonly AppParameter[], key: string): boolean {
+  return filterInputs(inputs).some((f) => f.key === key);
+}
+
+/** The arguments that label the input a run shows: the input, and the run's aliases when it has any. */
 export function labelArgs(inputs: readonly AppParameter[], r: Run & { input: string }): string {
+  const filter = isFilter(inputs, r.input);
   const parameter = parameterInputs(inputs).find((p) => p.key === r.input);
-  if (parameter === undefined) throw new Error(`a run shows the value of ${r.input}, which is no parameter`);
-  const aliases = (r.aliases ?? []).map((a) => `[${valueCode(parameter.input.valueType, a.value)}, ${str(a.label)}]`);
-  return [`parameters.${r.input}`, ...(aliases.length > 0 ? [`[${aliases.join(', ')}]`] : [])].join(', ');
+  if (parameter === undefined && !filter) throw new Error(`a run shows the value of ${r.input}, which is no parameter and no filter`);
+  const aliases = (r.aliases ?? []).map((a) => `[${parameter === undefined ? literalCode(a.value) : valueCode(parameter.input.valueType, a.value)}, ${str(a.label)}]`);
+  return [`${filter ? 'filters' : 'parameters'}.${r.input}`, ...(aliases.length > 0 ? [`[${aliases.join(', ')}]`] : [])].join(', ');
 }
 
 function inputRuns(texts: readonly (readonly Paragraph[])[]): (Run & { input: string })[] {

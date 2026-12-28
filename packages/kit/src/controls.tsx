@@ -484,6 +484,18 @@ export function useParameterLabel<T extends InputType>(input: Input<T>, aliases:
   return parameterLabel(input, aliases, value);
 }
 
+/**
+ * The state of a filter over members, in a title that names the filtered field: `All`, `None`,
+ * one member, two joined by ` & `, three by commas (the app's own form), else the first three
+ * and how many more. A member is its alias, else its value ungrouped. Re-renders when it changes.
+ */
+export function useFilterLabel(filter: Filter, aliases: readonly (readonly [Literal, string])[] = []): string {
+  const [state] = useInput(filter);
+  if (state.kind !== 'in') return state.kind === 'all' ? 'All' : state.kind === 'empty' ? 'None' : '';
+  const labels = state.values.map((v) => aliases.find(([a]) => sameLiteral(a, v))?.[1] ?? (v.kind === 'null' ? 'Null' : String(v.value)));
+  return labels.length > 3 ? `${labels.slice(0, 3).join(', ')} and ${labels.length - 3} more` : labels.join(labels.length === 3 ? ', ' : ' & ');
+}
+
 /** The value a viewer typed, in the input's type; `undefined` when it is not one. */
 function parseTyped<T extends InputType>(type: T, text: string): InputValue<T> | undefined {
   const t = text.trim();

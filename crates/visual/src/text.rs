@@ -20,8 +20,8 @@ fn run_style(run: &TextRun) -> TextStyle {
     }
 }
 
-/// The template of formatted text. A field reference that does not resolve is kept as literal
-/// text and reported against `feature`.
+/// The template of formatted text. A field reference that does not resolve is a placeholder of
+/// that reference, a value the app does not have, and reported against `feature`.
 pub(crate) fn template(
     cx: &mut Cx<'_>,
     text: &FormattedText,
@@ -62,19 +62,16 @@ pub(crate) fn template(
                         Diagnostic::warning(
                             codes::UNRESOLVED_TEMPLATE_FIELD,
                             format!(
-                                "field {} in the text does not resolve and is kept as text",
+                                "field {} in the text does not resolve and is left out, in a label or tooltip with its whole line",
                                 field.to_xml()
                             ),
                         )
                         .with_node(node.clone()),
                     );
-                    push_text(
-                        &mut parts,
-                        plain
-                            .get(reference.start..reference.end)
-                            .unwrap_or_default(),
+                    parts.push(TemplatePart::Placeholder {
+                        name: field.to_xml(),
                         style,
-                    );
+                    });
                 }
             },
             TextReferenceTarget::Placeholder { name } => parts.push(TemplatePart::Placeholder {

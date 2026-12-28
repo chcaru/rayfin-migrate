@@ -1519,6 +1519,10 @@
     },
     {
       "bump": "minor",
+      "what": "useFilterLabel: added"
+    },
+    {
+      "bump": "minor",
       "what": "useHighlight: added"
     },
     {

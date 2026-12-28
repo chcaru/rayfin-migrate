@@ -32,7 +32,7 @@ use crate::visual::{AxisLines, Direction, LabelScope, ReferenceScope, ShelfKind,
 use crate::{Diagnostics, NodeId};
 
 /// Version of the assembly input's shape. Bump on any change a consumer could observe.
-pub const APP_INPUT_VERSION: u32 = 18;
+pub const APP_INPUT_VERSION: u32 = 19;
 
 /// The assembly input of one workbook.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -626,11 +626,13 @@ pub struct Run {
     /// Text color.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
-    /// The parameter whose current value the run shows (Tableau's `<[Parameters].[P]>`), a key
-    /// of [`AppInput::inputs`]; `text` is then the alias of its saved value, else the value as
-    /// the workbook writes it (a date as `YYYY-MM-DD`). The app draws neither: it draws the
-    /// library's label of the current value (its alias, else in the parameter's format), and its
-    /// tests expect that label.
+    /// The parameter whose current value the run shows (Tableau's `<[Parameters].[P]>`), or in a
+    /// worksheet's title the filter whose current members it shows (`All`, `None`, two joined
+    /// by ` & `, three by commas, else the first three and how many more), a key of
+    /// [`AppInput::inputs`]; `text` is then what the filter's saved state shows, or for a
+    /// parameter the alias of its saved value, else the value as the workbook writes it (a date
+    /// as `YYYY-MM-DD`), which the app does not draw: it draws the library's label of the current
+    /// value (its alias, else in the parameter's format), and its tests expect that label.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub input: Option<String>,
     /// The query field whose value the run shows (a field of the view in a worksheet's title,
@@ -638,8 +640,7 @@ pub struct Run {
     /// formatted; `text` is then the reference as written.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub field: Option<String>,
-    /// The labels Tableau shows for values of that parameter instead of the value, as its
-    /// control does.
+    /// The labels Tableau shows for values of that parameter or filter instead of the value.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub aliases: Vec<ValueAlias>,
 }
@@ -1381,8 +1382,8 @@ pub struct LayerSpec {
     /// The width of a line in pixels, from Tableau's mark size; absent for the library's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub line_width: Option<f64>,
-    /// The share of its band a bar fills, or a circle's diameter as a share of its band, from
-    /// Tableau's mark size.
+    /// The share of its band a bar or a Gantt tick fills, or a circle's diameter as a share of its
+    /// band, from Tableau's mark size.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub band: Option<f64>,
     /// A pie's diameter as a share of its cell's shorter side, from Tableau's mark size.

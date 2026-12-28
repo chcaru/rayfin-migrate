@@ -27,15 +27,16 @@ pub fn frame_draws(frame: &ZoneFrame) -> bool {
     frame.background.is_some() || frame.border.is_some()
 }
 
-/// A value shown in text: a parameter's (the app input that holds it, its saved value, and the
-/// labels Tableau shows instead of values), or a field of the view's.
+/// A value shown in text: a parameter's or a filter's (the app input that holds it, its saved
+/// value, and the labels Tableau shows instead of values), or a field of the view's.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InputText {
-    /// The input's key in the app, or the query field's key when `field`.
+    /// The input's key in the app, or the query field's key when `field`; empty for a value no
+    /// viewer can change, which is `text` as it stands.
     pub key: String,
     /// The saved value's alias, else the value as the workbook writes it ([`Run::input`]).
     pub text: String,
-    /// The aliases of the parameter's values.
+    /// The aliases of the input's values.
     pub aliases: Vec<ValueAlias>,
     /// Whether `key` is a field of the sheet's query: the run shows its value across the rows.
     pub field: bool,
@@ -49,9 +50,10 @@ pub struct InputText {
 /// paragraphs; a paragraph's alignment is that of its first run with text: the alignment of a
 /// run that only ends the paragraph is not the paragraph's (Tableau draws it as the next
 /// line's). Placeholders are replaced by `replace` when it knows them, and each field `input`
-/// knows (a parameter's `<[Parameters].[P]>`, or a field of the view in a worksheet's title) is a
-/// run that shows the current value of its app input or query field; anything else dynamic is
-/// kept as written, and the second value says whether there was any.
+/// knows (a parameter's `<[Parameters].[P]>`, or a field of the view or of a filter in a
+/// worksheet's title) is a run that shows the current value of its app input or query field. Any
+/// other field is left out, since Tableau never shows the reference; any other placeholder is
+/// kept as written; the second value says whether there was either.
 #[must_use]
 pub fn paragraphs(
     text: &FormattedText,
@@ -153,13 +155,14 @@ fn segments(
         if let Some((field, end)) = field_reference_at(rest, start) {
             current.push_str(&rest[..start]);
             match input(&field) {
+                Some(value) if value.key.is_empty() => current.push_str(&value.text),
                 Some(value) => {
                     if !current.is_empty() {
                         out.push(Segment::Text(std::mem::take(&mut current)));
                     }
                     out.push(Segment::Input(value));
                 }
-                None => current.push_str(&rest[start..end]),
+                None => {}
             }
             rest = &rest[end..];
             continue;
@@ -658,8 +661,16 @@ mod tests {
                 (".", None)
             ]
         );
-        let (_, dynamic) = paragraphs(&text, &|_| None, &|_| None);
+        let (shown, dynamic) = paragraphs(&text, &|_| None, &|_| None);
         assert!(dynamic);
+        assert_eq!(
+            shown[0]
+                .runs
+                .iter()
+                .map(|run| run.text.as_str())
+                .collect::<String>(),
+            "vs prior year, ."
+        );
     }
 
     #[test]

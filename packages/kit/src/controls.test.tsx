@@ -1,7 +1,7 @@
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FilterControl, NONE_LABEL, ParameterControl, RangeControl, SelectControl, displayValue, domainMembers, textOptions, useParameterLabel } from './controls.js';
+import { FilterControl, NONE_LABEL, ParameterControl, RangeControl, SelectControl, displayValue, domainMembers, textOptions, useFilterLabel, useParameterLabel } from './controls.js';
 import type { Literal } from './dax/contract.js';
 import { Dashboard, Zone } from './layout.js';
 import { formats } from './format.js';
@@ -171,6 +171,70 @@ describe('ParameterControl', () => {
 
 describe('filter controls', () => {
   const s = (value: string): Literal => ({ kind: 'string', value });
+
+  it('shows a newly ticked member after the saved members in a title', () => {
+    const filter = store.defineFilter('region', {
+      id: 'control:region',
+      caption: 'Region',
+      shape: 'members',
+      valueTypes: ['string'],
+      source: { kind: 'control' },
+      default: { kind: 'in', values: [...'ABCDE'].map(s) },
+    });
+    function Title(): ReactElement {
+      return <span data-title>{useFilterLabel(filter)}</span>;
+    }
+    show(<><Title /><FilterControl id="f" filter={filter} mode="list" multiple /></>);
+    const click = (member: string) => {
+      const box = [...host.querySelectorAll('label')].find((label) => label.textContent === member)?.querySelector('input');
+      if (box === undefined || box === null) throw new Error(`no checkbox for ${member}`);
+      act(() => box.click());
+    };
+    const title = () => host.querySelector('[data-title]')?.textContent;
+    click('A');
+    click('B');
+    click('D');
+    expect(title()).toBe('C & E');
+    click('B');
+    expect(title()).toBe('C, E, B');
+    click('A');
+    expect(title()).toBe('B, C, E and 1 more');
+  });
+
+  it('draws the saved selection and follows the filter as a title changes', () => {
+    const member = (value: number): Literal => ({ kind: 'integer', value });
+    // The text `2020` has an alias; the number does not.
+    const aliases = [[s('2020'), 'Text'] as const, ...[...'ABCDE'].map((label, i) => [member(i + 1), label] as const)];
+    const filter = store.defineFilter('year', {
+      id: 'control:year',
+      caption: 'Year',
+      shape: 'members',
+      valueTypes: ['integer'],
+      source: { kind: 'control' },
+      default: { kind: 'in', values: [member(1)] },
+    });
+    function Title(): ReactElement {
+      return <span>{`Year: ${useFilterLabel(filter, aliases)}`}</span>;
+    }
+    show(<Title />);
+    expect(host.textContent).toBe('Year: A');
+    const changing: [Parameters<typeof filter.set>[0], string][] = [
+      [{ kind: 'all' }, 'All'],
+      [{ kind: 'empty' }, 'None'],
+      [{ kind: 'in', values: [member(2020)] }, '2020'],
+      [{ kind: 'in', values: [member(2)] }, 'B'],
+      [{ kind: 'in', values: [member(1), member(2)] }, 'A & B'],
+      [{ kind: 'in', values: [member(1), member(2), member(3)] }, 'A, B, C'],
+      [{ kind: 'in', values: [1, 2, 3, 4].map(member) }, 'A, B, C and 1 more'],
+      [{ kind: 'in', values: [1, 2, 3, 4, 5].map(member) }, 'A, B, C and 2 more'],
+      [{ kind: 'in', values: [{ kind: 'null' }] }, 'Null'],
+      [{ kind: 'notIn', values: [member(1)] }, ''],
+    ];
+    for (const [state, text] of changing) {
+      act(() => filter.set(state));
+      expect(host.textContent).toBe(`Year: ${text}`);
+    }
+  });
 
   const searchFilter = () => store.defineFilter('region', {
     id: 'control:region',

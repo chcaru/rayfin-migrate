@@ -303,11 +303,13 @@ fn without_tooltip_sheets(parts: &[TemplatePart]) -> (Vec<TemplatePart>, Vec<Str
     (out, sheets)
 }
 
-/// A tooltip template without the lines that show a field `outside` the view, and those fields.
+/// A label or tooltip template without the lines that show a field `outside` the view, and those
+/// fields. A label loses only the lines of a field that no longer exists, by the same rule.
 /// Tableau's tooltip leaves out the whole line (its text included) of a field the view does not
-/// hold, where a field in the view with no value keeps its line with the value blank. Seen on five
-/// workbooks; one view shows exceptions (a line on its latest mark, and a line whose fields the
-/// view's own measure reads), which are not modelled.
+/// hold, or that no longer exists (a placeholder of its reference), where a field in the view
+/// with no value keeps its line with the value blank. Seen on seven workbooks; one view shows
+/// exceptions (a line on its latest mark, and a line whose fields the view's own measure reads),
+/// which are not modelled.
 fn without_lines_outside_the_view(
     parts: &[TemplatePart],
     outside: impl Fn(&FieldUse) -> bool,
@@ -363,6 +365,7 @@ fn without_lines_outside_the_view(
                 dropped = true;
                 fields.push(field.clone());
             }
+            TemplatePart::Placeholder { name, .. } if name.starts_with('[') => dropped = true,
             _ => line.push(part.clone()),
         }
     }
@@ -1598,7 +1601,11 @@ impl Lowering<'_, '_, '_> {
         }
         if layer.mark == MarkType::Text && spec.label.is_empty() && spec.label_text.is_none() {
             // Tableau writes "Abc" in every cell of a text table with nothing on Text.
-            spec.label_text = Some(vec![MarkTextPart::text("Abc")]);
+            // A text of its own that the app cannot show is empty, not absent: the kit needs a text.
+            spec.label_text = Some(match layer.label.template {
+                None => vec![MarkTextPart::text("Abc")],
+                Some(_) => Vec::new(),
+            });
         }
         let stacks_by_default =
             matches!(layer.mark, MarkType::Bar | MarkType::Area | MarkType::Pie);
@@ -2106,6 +2113,7 @@ impl Lowering<'_, '_, '_> {
         self.report_unread_mark_styles(layer.index, "label", unread);
         if let Some(template) = &layer.label.template {
             let (parts, _) = without_tooltip_sheets(&template.parts);
+            let (parts, _) = without_lines_outside_the_view(&parts, |_| false);
             let mut scratch = Vec::new();
             let mut styles = parts
                 .iter()
@@ -2248,7 +2256,7 @@ impl Lowering<'_, '_, '_> {
                     )
             })
         } else {
-            (template_parts, Vec::new())
+            without_lines_outside_the_view(&template_parts, |_| false)
         };
         let (template_parts, other_axis) = if tooltip && !cx.other_axis.is_empty() {
             without_lines_outside_the_view(&template_parts, |field| {

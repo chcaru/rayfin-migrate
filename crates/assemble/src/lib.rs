@@ -26,8 +26,8 @@ use rfm_ir::app::{
 use rfm_ir::layout::{DashboardPlan, LayoutPlan, ZoneContent, ZoneKind, ZonePlan};
 use rfm_ir::oracle::{EvidenceCapture, OracleCapture};
 use rfm_ir::plan::{
-    FilterSource, FusedVariant, Literal, ParameterDomain, PlanInput, RequestIssuer, ScalarType,
-    TotalKind,
+    FilterPredicate, FilterShape, FilterSource, FusedVariant, Literal, ParameterDomain, PlanInput,
+    RequestIssuer, ScalarType, TotalKind,
 };
 use rfm_ir::semantic::{
     ControlDomain, DatePart, FilterInfo, FilterKind, FilterScope, InstanceDerivation, MemberMode,
@@ -39,7 +39,8 @@ use rfm_ir::visual::{
 use rfm_ir::workbook::text::{TextReferenceTarget, TextRun};
 use rfm_ir::workbook::{EncodingChannel, FieldRef};
 use rfm_ir::workbook::{
-    FilterClass, FormattedText, Parameter, ViewZoom, WindowClass, Workbook, Worksheet,
+    FilterClass, FormattedText, GroupFilterFunction, Parameter, ViewZoom, WindowClass, Workbook,
+    Worksheet,
 };
 use rfm_ir::{Diagnostic, Diagnostics, NodeId, SupportLevel};
 
@@ -1606,8 +1607,8 @@ impl<'a> Builder<'a> {
 
     /// The title a worksheet zone draws above the chart, when it shows one: the zone's title
     /// text, else the worksheet's title, else its name; paragraphs of runs in the workbook's
-    /// styles. A field of the sheet's query in it is a run showing the field's value. A title of
-    /// only blank lines is none.
+    /// styles. A field of the sheet's query in it is a run showing the field's value; any other
+    /// shows the state of the sheet's filter on it. A title of only blank lines is none.
     fn chart_title(
         &mut self,
         zone: &ZonePlan,
@@ -1634,7 +1635,7 @@ impl<'a> Builder<'a> {
             &text,
             &|p| (p == "Sheet Name").then(|| name.clone()),
             &|field| {
-                self.text_inputs.get(field).cloned().or_else(|| {
+                let shown = || {
                     let reference = field.to_xml();
                     let shown = fields
                         .as_slice()
@@ -1646,7 +1647,11 @@ impl<'a> Builder<'a> {
                         aliases: Vec::new(),
                         field: true,
                     })
-                })
+                };
+                let input = self.text_inputs.get(field).cloned();
+                input
+                    .or_else(shown)
+                    .or_else(|| self.filter_text(&plan.id, field))
             },
         );
         if dynamic || fields_unshown {
@@ -2661,6 +2666,138 @@ impl<'a> Builder<'a> {
         })
     }
 
+    /// What a title shows of a field its sheet's query does not hold: the state of the sheet's
+    /// filter on it (an action's filter: on the level it selects), as Tableau prints it, but for
+    /// three members, whose form is the app's own. Without an app input the state is the saved
+    /// one, printed only when it keeps every member and no action has emptied the sheet. `None`:
+    /// no filter, two inputs, an action that sets the field in an input of its own, a date part
+    /// other than a year, or a state whose text is not known.
+    fn filter_text(&self, sheet: &NodeId, field: &FieldRef) -> Option<InputText> {
+        let Inputs {
+            workbook, model, ..
+        } = self.inputs;
+        let sheet = workbook.worksheets.iter().find(|w| w.id == *sheet)?;
+        let held: Vec<_> = sheet
+            .filters
+            .iter()
+            .filter(|f| {
+                let level = f.selection.as_ref().and_then(|s| s.level.as_ref());
+                f.field.datasource == field.datasource
+                    && [Some(&f.field.name), level].contains(&Some(&field.name))
+            })
+            .collect();
+        // An action sets the field too in an input that names no filter the sheet saved on it.
+        let fields: Vec<_> = held
+            .iter()
+            .filter_map(|f| model.field(model.filter(&f.id)?.field.field.as_ref()?))
+            .flat_map(|f| f.levels.iter().map(|l| &l.field).chain([&f.id]))
+            .collect();
+        let actions = self.inputs.data.map_or(&[][..], DataQueries::actions);
+        if actions.iter().flat_map(|a| &a.writes).any(|w| {
+            w.target == sheet.id
+                && w.fields.iter().any(|f| fields.contains(&f))
+                && !held.iter().any(|f| w.input == format!("action:{}", f.id))
+        }) {
+            return None;
+        }
+        let mut inputs = self.app_inputs.iter().filter(|i| match &i.input {
+            PlanInput::Filter { id, source, .. } => held.iter().any(|f| match source {
+                FilterSource::Control { filters, .. } => filters.contains(&f.id),
+                FilterSource::Action { .. } => *id == format!("action:{}", f.id),
+            }),
+            _ => false,
+        });
+        let Some(input) = inputs.next() else {
+            let selections = || sheet.filters.iter().filter_map(|f| f.selection.as_ref());
+            let emptied = selections()
+                .flat_map(|s| &s.children)
+                .any(|c| c.function == GroupFilterFunction::EmptyLevel);
+            let all = held.iter().all(|f| {
+                f.selection
+                    .as_ref()
+                    .is_some_and(|s| s.function == GroupFilterFunction::LevelMembers)
+            });
+            return (all && !held.is_empty() && !emptied).then(|| InputText {
+                key: String::new(),
+                text: "All".to_owned(),
+                aliases: Vec::new(),
+                field: false,
+            });
+        };
+        let PlanInput::Filter {
+            shape: FilterShape::Members,
+            value_types,
+            default,
+            ..
+        } = &input.input
+        else {
+            return None;
+        };
+        // The members of a date part are its numbers; only a year is printed as one.
+        let numbered = |derivation: &InstanceDerivation| match derivation {
+            InstanceDerivation::DatePart { part } => *part != DatePart::Year,
+            _ => false,
+        };
+        let numbered = held.iter().filter_map(|f| model.filter(&f.id)).any(|f| {
+            let own = f.field.instance.as_ref().and_then(|i| model.instance(i));
+            let action = f.field.field.as_ref().and_then(|id| model.field(id));
+            own.is_some_and(|i| numbered(&i.derivation))
+                || action.is_some_and(|a| a.levels.iter().any(|l| numbered(&l.derivation)))
+        });
+        if inputs.next().is_some()
+            || numbered
+            || !matches!(value_types[..], [ScalarType::String | ScalarType::Integer])
+        {
+            return None;
+        }
+        let names: BTreeSet<&String> = held
+            .iter()
+            .filter_map(|f| model.field(model.filter(&f.id)?.field.field.as_ref()?))
+            .map(|f| &f.name)
+            .chain([&field.name])
+            .collect();
+        let aliases: Vec<ValueAlias> = workbook
+            .datasources
+            .iter()
+            .filter(|d| {
+                Some(&d.name) == field.datasource.as_ref() && d.aliases_enabled != Some(false)
+            })
+            .flat_map(|d| &d.columns)
+            .filter(|c| names.contains(&c.name))
+            .flat_map(|c| &c.aliases)
+            .filter_map(|a| {
+                Some(ValueAlias {
+                    value: literal::member(&a.key)?.plan_value()?,
+                    label: a.value.clone(),
+                })
+            })
+            .collect();
+        let label = |value: &Literal| match aliases.iter().find(|a| a.value == *value) {
+            Some(alias) => alias.label.clone(),
+            None if *value == Literal::Null => "Null".to_owned(),
+            None => literal_text(value),
+        };
+        let text = match default {
+            FilterPredicate::All => "All".to_owned(),
+            FilterPredicate::Empty => "None".to_owned(),
+            FilterPredicate::In { values, ranges } if ranges.is_empty() => {
+                let labels: Vec<String> = values.iter().map(label).collect();
+                match labels.len() {
+                    0..=2 => labels.join(" & "),
+                    3 => labels.join(", "),
+                    n => format!("{} and {} more", labels[..3].join(", "), n - 3),
+                }
+            }
+            _ => return None,
+        };
+        Some(InputText {
+            key: input.key.clone(),
+            text,
+            aliases,
+            field: false,
+        })
+    }
+
     /// The query that lists the members of a worksheet filter's control, named once per
     /// worksheet and filter: the data plan's domain query with its fixture, or `None` (the
     /// control lists the members its states name) when the plan has none the app can send, which
@@ -3364,7 +3501,9 @@ fn constant_text(value: &str) -> Option<String> {
 fn dynamic_text(node: &NodeId, what: &str, name: &str) -> Diagnostic {
     Diagnostic::warning(
         codes::DYNAMIC_TEXT,
-        format!("{what} `{name}` shows field values; they are drawn as written"),
+        format!(
+            "{what} `{name}` shows values the app does not have: a field is left out, anything else is drawn as written"
+        ),
     )
     .with_support(SupportLevel::Approximate)
     .with_node(node.clone())

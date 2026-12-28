@@ -10,6 +10,35 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-28: Show filter state in Tableau worksheet titles
+
+On rerun, a worksheet title can show the state of the filter saved on the field it names,
+following the control or action that sets that filter. A title leaves out a field value the app
+does not have; a mark label and a tooltip leave out the whole line of a field the workbook no
+longer has. The text and drawing checks may therefore change even when planning and query results
+do not.
+
+Across 300 public workbooks, emitted chart text changes in 53 places on 46 worksheets in
+30 workbooks (18 planned, 28 refused). With experimental maps on, it changes in 55 places on
+48 worksheets in 30 workbooks (20 planned, 28 refused). Another 23 worksheets without maps
+and 22 with maps change only in the copied visual plan; none changes whether it plans.
+
+A title that gets shorter takes fewer lines, and its chart gets the room. In one workbook two
+horizontal bar charts that passed the mark thickness check now fail it: their bars are 19.5 px
+thick where Tableau's are 10.0 px, because the app gives the axis and the row field label less
+height than Tableau does. The long title had hidden this; two other charts of that workbook
+already failed the same check for the same reason. In the 15 workbooks rendered before and after,
+seven title checks, three tooltip checks and one drawing check that failed now pass, and these two
+mark thickness checks that passed now fail. No worksheet or workbook among the 15 goes from pass
+to fail.
+
+**Regenerate old assembly input.** The app input format moves from version 18 to 19, and this
+assembler accepts only version 19. `run` writes the new input and builds the app again by itself;
+regenerate an `app-input.json` kept for later from the workbook, then assemble and build the app
+with the matching kit. The version check applies to assembly input, not to a built app. Query
+texts and both rule prints are unchanged, so kept query results stay valid. The new app is judged
+again; on live data its pages send their queries again.
+
 ## 2026-12-28: Hide Tableau mark labels reserved for selection or highlight
 
 On a rerun, a non-text marks card that Tableau labels only on selection or highlight no

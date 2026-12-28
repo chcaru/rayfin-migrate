@@ -81,7 +81,7 @@ pub const MAP_SHAPE_IMAGE: DiagnosticCode = DiagnosticCode::from_static("ASM0191
 
 /// A dashboard object the app cannot render yet: the zone is a placeholder.
 pub const ZONE_PLACEHOLDER: DiagnosticCode = DiagnosticCode::from_static("ASM0201");
-/// A text zone holds dynamic references (fields, parameters): they are emitted as written.
+/// A text or title shows values the app lacks: a field is left out, others stay as written.
 pub const DYNAMIC_TEXT: DiagnosticCode = DiagnosticCode::from_static("ASM0202");
 /// A setting of a zone the app does not carry (the link of an image, a text or a chart title; a
 /// text alignment or font size it cannot read): the zone is drawn without it.
@@ -254,7 +254,7 @@ pub const CODES: &[CodeInfo] = &[
     },
     CodeInfo {
         code: DYNAMIC_TEXT,
-        meaning: "a text zone's dynamic references are emitted as written",
+        meaning: "a text or title shows values the app lacks: a field is left out, others stay as written",
     },
     CodeInfo {
         code: ZONE_SETTING,

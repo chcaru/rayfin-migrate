@@ -1,9 +1,9 @@
-// The assembly input (`rfm_ir::app::AppInput`, version 18), as far as the assembler reads it. The JSON
+// The assembly input (`rfm_ir::app::AppInput`, version 19), as far as the assembler reads it. The JSON
 // Schema snapshot in `crates/ir/tests/snapshots/app_schema__app_input.snap` is the full contract; the
 // plans it embeds are carried through untyped except for the parts read here.
 
 /** Version of the assembly input this assembler reads. */
-export const APP_INPUT_VERSION = 18;
+export const APP_INPUT_VERSION = 19;
 
 export interface AppInput {
   readonly version: number;
