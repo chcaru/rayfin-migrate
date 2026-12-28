@@ -454,6 +454,9 @@ pub struct BoundColumn {
     /// Its distinct non-null values, when staging counted them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub distinct_count: Option<u64>,
+    /// Tableau's saved estimate of them: it names a many side, and counts nothing.
+    #[serde(skip)]
+    pub(crate) approx_count: Option<u64>,
     /// For text, its distinct non-null values after lower-casing, when the statistics program
     /// counted them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -862,6 +865,7 @@ impl NameMap {
                                 value_type: scalar_type(&column.delta_type),
                                 nullable: column.nullable,
                                 distinct_count: column.distinct_count,
+                                approx_count: record.approx_count,
                                 case_folded_distinct_count: column.case_folded_distinct_count,
                                 null_count: column.null_count,
                                 trailing_space_count: column.trailing_space_count,
@@ -1348,6 +1352,7 @@ struct ColumnRecord {
     remote: String,
     parent: String,
     local_type: String,
+    approx_count: Option<u64>,
     /// The OLE DB type number of the column in the source (134 is `DBTYPE_DBTIME`).
     remote_type: Option<String>,
     collation: Option<String>,
@@ -1365,6 +1370,7 @@ fn column_records(connection: &Connection) -> Vec<ColumnRecord> {
                 remote: get("remote-name")?,
                 parent: unbracket(&get("parent-name")?),
                 local_type: get("local-type").unwrap_or_default(),
+                approx_count: get("approx-count").and_then(|n| n.parse().ok()),
                 remote_type: get("remote-type"),
                 collation: record
                     .elements

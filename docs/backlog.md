@@ -5,7 +5,8 @@ Follow progress in the issues, by their area labels, and in [CHANGELOG.md](../CH
 What is left to do, ordered by how much each item frees, so that you can pick the one that
 matters most. How to contribute: [CONTRIBUTING.md](../CONTRIBUTING.md).
 
-**Date and tree.** 2026-12-19, the tree of that merge, for the census tables; see [CHANGELOG.md](../CHANGELOG.md).
+**Date and tree.** The census tables start from the 2026-12-19 tree. The worksheet-blocking
+table includes the 2026-12-26 planner changes; see [CHANGELOG.md](../CHANGELOG.md).
 
 **How the numbers were produced.**
 
@@ -94,7 +95,7 @@ against Tableau.", as 74 of the function table's rows do today.
 
 ## Constructs that block worksheets
 
-In the census with maps off, 3,842 of 6,190 worksheets are planned without the data and 2,348
+In the census with maps off, 3,861 of 6,190 worksheets are planned without the data and 2,329
 are blocked. A run with the data can refuse some of the planned worksheets when a key repeats
 or text differs only in case. A worksheet can be blocked by several constructs.
 **Alone** is the number of worksheets this construct is the only one to block:
@@ -107,12 +108,12 @@ Tableau terms.
 | 1 | `multipleDatasources` | Data blending: a worksheet reads more than one data source. | model | 28 | 127 | 127 | `planner/worksheet.rs` | capture | open |
 | 2 | `unstagedSource:tde` | An extract in the older `.tde` format, which its owner can upgrade by refreshing it in Tableau 10.5 or later. It stops planning before any other check, so "alone" is an upper bound. | model | 22 | 112 | 112 | `names.rs`, `planner/worksheet.rs` |  | not planned (the user upgrades the extract) |
 | 3 | `measureNames` | Measure Names is used. | view | 99 | 347 | 89 | `expr/mod.rs` (field), `planner/result.rs` | capture | open |
-| 4 | `multipleTables` | Related logical tables outside the supported tree (relationship rules R2 and R2.11). Each relationship can use one or more equalities between matching types; a calculated key part must be non-text and on the many side. A table calculation ordered by a related table's text also blocks. | model | 37 | 332 | 86 | `planner/worksheet.rs`, `planner/relationships.rs`, `planner/design.rs` | capture | open |
-| 5 | `layerCopies` | Several layers at one grain, where it is not established whether Tableau lists each mark once or once per layer. | view | 77 | 248 | 81 | `planner/grain.rs` | capture of worksheets with several layers at one grain | in progress: established listings and specific refusals take precedence; the bounded shared-row rule adds two different single axes at one grain when supported shelves, cards, and Names/Values permit it (see [evidence](evidence.md#layercopies)). Other shapes need a controlled workbook (see [Needs a Tableau site](#needs-a-tableau-site)) |
+| 4 | `layerCopies` | Several layers at one grain, where it is not established whether Tableau lists each mark once or once per layer. | view | 77 | 248 | 81 | `planner/grain.rs` | capture of worksheets with several layers at one grain | in progress: established listings and specific refusals take precedence; the bounded shared-row rule adds two different single axes at one grain when supported shelves, cards, and Names/Values permit it (see [evidence](evidence.md#layercopies)). Other shapes need a controlled workbook (see [Needs a Tableau site](#needs-a-tableau-site)) |
+| 5 | `multipleTables` | Related logical tables outside the supported tree (relationship rules R2 and R2.11). Each relationship can use one or more equalities between matching types; a calculated key part must be non-text and on the many side. One pane without measures can group by many-side fields or literals when one physical-key relationship supplies only filters. A table calculation ordered by a related table's text still blocks. | model | 37 | 313 | 67 | `planner/worksheet.rs`, `planner/relationships.rs`, `planner/design.rs` | capture | open |
 | 6 | `actionFilter` | A filter set by an action whose state is not read (a saved selection, an unknown or conflicting clearing option, a field built from several fields, a selected mark with a null). | filters | 22 | 89 | 65 | `planner/filters.rs` | scenario | open |
 | 7 | `paneGrains` | The panes of one worksheet are at different grains. This includes a sort directly by a constant such as `AVG(0)` that only some panes draw. Constants written indirectly or through arithmetic and sorts through another calculation are not covered by this check. | view | 72 | 187 | 61 | `planner/grain.rs` | capture | open |
-| 8 | `parameter:computedDimension` | The same, as a dimension. One name for seven shapes; see [Computed dimensions, by shape](#computed-dimensions-by-shape). | parameters | 29 | 115 | 43 | `expr/params.rs` | capture; scenario | open |
-| 9 | `dynamicFixed` | A FIXED value that a context filter changes, in a form rule L5 does not cover. | model | 24 | 168 | 44 | `planner/lod.rs`, `expr/lod.rs` | scenario | open |
+| 8 | `dynamicFixed` | A FIXED value that a context filter changes, in a form rule L5 does not cover. | model | 24 | 168 | 44 | `planner/lod.rs`, `expr/lod.rs` | scenario | open |
+| 9 | `parameter:computedDimension` | A computed dimension over a parameter. One name for seven shapes; see [Computed dimensions, by shape](#computed-dimensions-by-shape). | parameters | 29 | 115 | 43 | `expr/params.rs` | capture; scenario | open |
 | 10 | `noDatasource` | The worksheet uses no data source. | model | 21 | 35 | 35 | `planner/worksheet.rs` | capture | open |
 | 11 | `parameter:lodPlacement` | An aggregate argument over a large-domain parameter is computed inside a FIXED window or another level-of-detail expression, or reads a level-of-detail value. | parameters | 13 | 51 | 32 | `expr/params.rs` | capture; scenario | open |
 | 12 | `clock:rowExpressionInAggregate` | A row-level expression over TODAY() or NOW() inside an aggregate, where the query-time forms do not apply (a staged column cannot hold the clock, rule D5). | parameters | 19 | 86 | 31 | `expr/params.rs`, `planner/params.rs` | capture | open |
@@ -158,7 +159,7 @@ Tableau runs a table calculation along a field in its explicit alphabetic sort o
 a descending sort. The planner reads the sort but refuses as `tableCalcSort` rather than run
 the calculation in collation order.
 
-**The rest.** 119 more constructs block 272 worksheets alone between them; 74 of them block at
+**The rest.** 119 more constructs block 273 worksheets alone between them; 74 of them block at
 least one worksheet alone. The table after this paragraph keeps rows for constructs outside the
 25 above. Other constructs (workbooks / worksheets / alone):
 `memberFilterStage:FixedAndTopN` 5 / 18 / 11; `topNFilter:by` (a top-N filter in a form the planner
@@ -203,7 +204,7 @@ alias, so the query cannot use the stored order without checking.
 
 ### Computed dimensions, by shape
 
-`parameter:computedDimension` (row 8) is one name for seven messages, each a separate item.
+`parameter:computedDimension` (row 9) is one name for seven messages, each a separate item.
 Sites are the computed dimensions that block; alone counts the sites on worksheets that this
 construct alone blocks. Counted on the census of 2026-12-20, by the blocker's message.
 

@@ -27,7 +27,9 @@
 //!   calculations of one table's fields (constants, inequalities), or two relationships
 //!   between one pair of tables;
 //! - a measure that reads a table other than the root, or no measure reading the root (a view
-//!   of dimensions alone, which Tableau resolves as an inner join);
+//!   of dimensions alone, which Tableau resolves as an inner join), except in a view of one
+//!   pane whose related table, over one relationship of single fields, only filters it: its
+//!   root is the end whose key repeats (`Across::root_is_many_side`);
 //! - a calculation of several tables outside the lookup forms, or a level-of-detail value
 //!   over a related table except for the one-side inputs of those forms;
 //! - a data source filter on a related table;
@@ -888,6 +890,36 @@ impl Across<'_> {
             return Ok(None);
         }
         key.counts.map(Some).ok_or_else(|| self.not_counted(key))
+    }
+
+    /// Whether only the key of `edge`'s near end repeats: by the staged copy's exact counts,
+    /// or without a copy by the saved estimates, below half of the table's largest.
+    fn root_is_many_side(&self, edge: &Edge) -> Result<(), &'static str> {
+        let live = self.binding.statistics_command.is_some();
+        let repeats = |key: &RelationshipKey| {
+            let column = self.binding.fields.get(key.single()?.0)?;
+            if live {
+                let filled = column.distinct_count?.saturating_add(column.null_count?);
+                return Some(filled < self.rows(key)?);
+            }
+            let fields = self.binding.fields.values();
+            let own = fields.filter(|c| c.relation == key.relation);
+            let largest = own.filter_map(|c| c.approx_count).max()?;
+            Some(column.approx_count?.saturating_mul(2) < largest)
+        };
+        match (repeats(edge.many), repeats(edge.one)) {
+            (Some(true), Some(false)) => match edge.many.counts {
+                None if live => Err("missing staged key counts"),
+                Some(c) if c.unmatched > 0 || c.null_keys > 0 => {
+                    Err("root rows have no related row")
+                }
+                _ => Ok(()),
+            },
+            (Some(false), Some(true)) => Err("the root is not the many side"),
+            (Some(_), Some(_)) => Err("no single many side"),
+            _ if live => Err("missing staged key counts"),
+            _ => Err("missing saved key counts"),
+        }
     }
 
     fn check_settings(&self, edge: &Edge) -> Result<(), Refusal> {
@@ -1801,7 +1833,11 @@ impl Across<'_> {
                 .into());
             }
         }
-        if !reads_root {
+        let dimensions_only = query.measures.is_empty()
+            && query.grains.is_empty()
+            && self.ws.grain.panes.len() < 2
+            && matches!(tree.edges.as_slice(), [edge] if edge.many.single().is_some());
+        if !reads_root && !dimensions_only {
             return Err(format!("no measure reads `{}`", root.table).into());
         }
         let reads_moved = |value: &serde_json::Value| {
@@ -1811,6 +1847,16 @@ impl Across<'_> {
             });
             found
         };
+        if !reads_root {
+            let refused = |why: &str| format!("no measure reads `{}`: {why}", root.table);
+            let mut unfiltered = query.clone();
+            unfiltered.filters.clear();
+            unfiltered.computed_filters.clear();
+            if reads_moved(&serde_json::to_value(&unfiltered).map_err(|e| e.to_string())?) {
+                return Err(refused("a related table is read outside the filters").into());
+            }
+            self.root_is_many_side(&tree.edges[0]).map_err(refused)?;
+        }
         for lod in &query.lods {
             if reads_moved(&serde_json::to_value(lod).map_err(|e| e.to_string())?) {
                 return Err(format!(

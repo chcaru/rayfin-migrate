@@ -10,6 +10,29 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-27: Plan dimension-only Tableau worksheets on the many side
+
+On a rerun, a one-pane worksheet without measures that reads a related table only in
+filters can now plan; before, it was refused with `multipleTables`. It must group by fields
+of the many-side table or by literals, and the relationship must use one physical field at
+each end.
+The same rule applies to a viewer's selections: a sheet that already planned can now also
+answer a combination of selections that was refused because it filters both tables.
+
+Without the data, saved column estimates determine whether one end qualifies as the
+many side. A stale estimate can mislead that check; with the data, exact counts decide.
+With the data, the planner refuses the worksheet unless the counts show that every row
+of the many-side table has a related row. Without the data, rows that have no related row
+are not counted, and the worksheet can show a group that Tableau leaves out.
+
+Of 6,190 worksheets in 300 public workbooks, 3,861 are planned without the data with
+maps off (3,842 before), and 3,995 with maps on (3,976 before). All 19 are in one workbook.
+Six buttons and one month switcher are drawn when their two dashboards open. The six buttons
+target panels that Tableau shows or hides by a parameter. In the app, three set a parameter
+and three have no action; none opens a panel. The other 12 worksheets plan but are not shown:
+their panels are closed at opening and the app keeps them closed. Assembly names those panels
+under `zoneVisibility`.
+
 ## 2026-12-27: Report chart panes drawn outside their zone
 
 The drawing check (G4a) now fails a worksheet when the plot area of its chart runs more than 2 px

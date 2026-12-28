@@ -58,7 +58,7 @@ Every module starts with a doc comment that says what it owns; this is the summa
 
 Relationship notation used in the planner (separate from the `layerCopies` rules of [evidence](../../docs/evidence.md#layercopies), which also use R numbers):
 
-- **R2:** Plan a worksheet over a tree of logical tables rooted at the table all its measures read; each edge is a single-direction many-to-one model relationship with a unique key on the one side.
+- **R2:** Plan a worksheet over a tree of logical tables rooted at the table all its measures read; each edge is a single-direction many-to-one model relationship with a unique key on the one side. A one-pane view without measures can also group on the many-side root or literals across one physical-key edge, if the related table only filters it.
 - **R2.11:** For several equalities or a calculated key part (non-text, on the many side only), use one integer key per edge: number the one side's distinct non-null combinations and look up the number for the many side's parts.
 - **J:** Aggregate at the join grain without duplicating root rows in the model: look up the other side's per-key FIXED values and use its match count where multiplicity matters.
 - **A → U ← B:** A is the root many side and B is the opposite many side. Both reach the unique bridge U, so a row of A can match multiple rows of B through U.

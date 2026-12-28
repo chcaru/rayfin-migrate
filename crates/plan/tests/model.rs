@@ -32,6 +32,8 @@ use serde_json::{Value, json};
 
 #[path = "model/join_grain.rs"]
 mod join_grain;
+#[path = "model/logical_root.rs"]
+mod logical_root;
 
 const FIXTURE: &str = include_str!("fixtures/model_variants.twb");
 
