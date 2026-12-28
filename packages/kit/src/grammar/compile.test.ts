@@ -6,13 +6,13 @@ import { PT_TO_PX } from '../fonts.js';
 import { aliasFormat, automaticTickCount, automaticTickStep, formats } from '../format.js';
 import { KEEPER_MARK, ORDER_CAP } from '../probe.js';
 import { createChartView, type ChartView, type Row } from '../render.js';
-import { surfaceOrigin } from '../surface.js';
+import { shownBox, surfaceOrigin } from '../surface.js';
 import { Layer, compileToFit, describeChart, describeChartWithKeptMeasureNames, type ChartProps } from './Chart.js';
 import { DATASET, DEFAULT_MARK_COLOR, DIM_FACTOR, PLACEHOLDER_FIELD, ROW_FIELD, SELECTED_SIGNAL, compileGrammar, type CompiledGrammar } from './compile.js';
 import { average, inputReference, maximum, median, minimum, sum } from './reference.js';
 import { colorAt, colorScale, DEFAULT_NULL_COLOR, resolveScale, shapeScale, sizeScale, TABLEAU_10 } from './scales.js';
 import { baseStyle, renderLines, renderTemplate, text, textStyle, viewValue, type Template } from './template.js';
-import { drawAllTooltips } from './tooltip.js';
+import { drawAllTooltips, focusTooltip } from './tooltip.js';
 import { totalRows, type ChartTotal } from './totals.js';
 import { rowHeaders, type RowWindow } from './window.js';
 import type { AxisDescription, ChartDescription, HeaderDescription, LayerDescription, MarkType } from './types.js';
@@ -2249,6 +2249,88 @@ describe('axes', () => {
         axes: [{ ...fixed, field: secondary ? f.revenue : f.units }],
       });
       expect(['circle', 'square'].map((mark) => markProps(firstMarkUnit(c, mark))['clip'] === true)).toEqual(clips);
+    });
+
+    /** The centres the evidence states of a chart's marks, as fractions of the pane that draws each, along one axis. */
+    async function stated(desc: Omit<ChartDescription, 'id'>, data: readonly Row[], horizontal = true): Promise<number[]> {
+      let out: number[] = [];
+      await fitted(desc, data, (c, view) => {
+        const drawn = drawAllTooltips(c, view, document.createElement('div'));
+        drawn.dispose();
+        const origin = surfaceOrigin(view)[horizontal ? 0 : 1];
+        const { pane } = layerMarks(view)[0]!;
+        out = drawn.marks.map((m) => ((horizontal ? m.x : m.y) - origin) / (horizontal ? pane.width : pane.height));
+      });
+      return out;
+    }
+
+    it.each([true, false])('states the centre of the part of a mark its pane shows (horizontal=$0)', async (horizontal) => {
+      const bars = (values: readonly number[], axis: Partial<typeof fixed> = {}): Promise<number[]> =>
+        stated(
+          {
+            columns: [horizontal ? f.units.continuous : f.region.discrete],
+            rows: [horizontal ? f.region.discrete : f.units.continuous],
+            layers: [{ mark: 'bar', tooltip: [f.units.continuous] }],
+            axes: [{ ...fixed, ...axis, reversed: !horizontal }],
+            headers,
+          },
+          values.map((units, i) => ({ region: `Region ${i}`, units })),
+          horizontal,
+        );
+      // Cut at the low end, at both ends, and wholly outside: the last has no shown part and keeps its own centre.
+      const centres = await bars([75, 120, 40]);
+      expect(centres.map((v, i) => v - [0.25, 0.5, -0.6][i]!).every((d) => Math.abs(d) < 0.01)).toBe(true);
+      // A range that holds zero clips nothing: the box runs past the pane and its centre is the whole box's.
+      expect((await bars([120], { min: 0 }))[0]).toBeCloseTo(0.6, 2);
+    });
+
+    it('cuts a box only to a pane that clips it, and never makes one up', () => {
+      const group = { width: 100, height: 100 };
+      const cut = { x1: -50, y1: 10, x2: 50, y2: 20 };
+      const outside = { x1: -50, y1: 10, x2: -1, y2: 20 };
+      expect(shownBox({ clip: true, group }, cut)).toEqual({ ...cut, x1: 0 });
+      // Past each side of the pane, and touching each side: nothing of the box is shown.
+      for (const whole of [
+        outside,
+        { x1: 101, y1: 10, x2: 150, y2: 20 },
+        { x1: 10, y1: -50, x2: 20, y2: -1 },
+        { x1: 10, y1: 101, x2: 20, y2: 150 },
+        { ...outside, x2: 0 },
+        { x1: 100, y1: 10, x2: 150, y2: 20 },
+        { x1: 10, y1: -50, x2: 20, y2: 0 },
+        { x1: 10, y1: 100, x2: 20, y2: 150 },
+      ])
+        expect(shownBox({ clip: true, group }, whole)).toEqual(whole);
+      expect(shownBox({ clip: true, group }, undefined)).toBeUndefined();
+      for (const mark of [{ group }, { clip: () => 'M0,0', group }, { clip: true }, { clip: true, group: {} }]) expect(shownBox(mark, cut)).toEqual(cut);
+    });
+
+    it('cuts a mark to its own pane, not to the chart, and leaves the keyboard tooltip where it was', async () => {
+      const data = ['East', 'West'].flatMap((region) => [75, 120].map((units, i) => ({ region, fruit: `Fruit ${i}`, units })));
+      await fitted(
+        { columns: [f.region.discrete, f.units.continuous], rows: [f.fruit.discrete], axes: [fixed], layers: [{ mark: 'bar', tooltip: [f.units.continuous] }] },
+        data,
+        (c, view) => {
+          const { width } = layerMarks(view).find(({ mark }) => mark.marktype === 'rect')!.pane;
+          const drawn = drawAllTooltips(c, view, document.createElement('div'));
+          drawn.dispose();
+          const [a, b, second] = [0, 1, 2].map((i) => drawn.marks[i]!.x) as [number, number, number];
+          expect((b - a) / width).toBeCloseTo(0.25, 2);
+          expect((drawn.marks[3]!.x - second) / width).toBeCloseTo(0.25, 2);
+          const svg = document.createElement('div');
+          expect((focusTooltip(c, view, svg, 1)!.x - focusTooltip(c, view, svg, 0)!.x) / width).toBeCloseTo(0.9, 2);
+        },
+      );
+    });
+
+    it('states the centre of a label drawn as runs from the shown part of all its runs', async () => {
+      const [big, small] = [textStyle({ fontSize: 20 }), textStyle({ fontSize: 9 })];
+      const [centre] = await stated(
+        { columns: [f.units.continuous], axes: [fixed], layers: [{ mark: 'text', labelText: text`${big}wide run ${small}x`, tooltipText: text`Units: ${f.units}` }] },
+        [{ units: 100 }],
+      );
+      expect(centre).toBeLessThan(1);
+      expect(centre).toBeGreaterThan(0.8);
     });
 
     it('keeps a negative unstacked bar uncut but clips a negative stack', async () => {

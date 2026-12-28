@@ -184,8 +184,8 @@
 //            // renders no text on any mark); marks: each mark drawn, its row's values
 //            // in the order of fields, the index of its tooltip (null: none), and whether the page's
 //            // element at its centre is the chart's (null: not tried), for tying a tooltip to a mark;
-//            // x, y its centre relative to the origin; on a map, r a point's radius without its stroke
-//            // and lat, lon where a point was placed
+//            // x, y that centre, of the part its pane shows, relative to the origin; on a map, r a
+//            // point's radius without its stroke and lat, lon where a point was placed
 //     plots: [{ zone, chart, rect }],    // each chart's data area (its panes, without axes or headers)
 //     omissions: [{ zone, text }] }
 //            // what the app says it leaves out (`data-rfm-omission`, a map's `data-rfm-map-note`): its own
@@ -224,7 +224,7 @@ import { surfaceOrigin } from './surface.js';
 export type { ProbeHidden } from './seen.js';
 export type { ProbeForm, ProbeFormCell, ProbeFormControl, ProbeFormDriver, ProbeFormOpenOptions } from './forms/probe.js';
 
-/** Version of the snapshot shape. Bump on any change a consumer could observe. */
+/** Version of the probe's shape. Bump when a reader must read it differently: `access form-gates` refuses any other. A truer value keeps it. */
 export const PROBE_VERSION = 19;
 
 /** Name prefix of helper marks that are not data marks (the grammar's facet placeholders, which draw nothing; a map's halos); not reported. */

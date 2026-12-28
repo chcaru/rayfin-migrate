@@ -11,7 +11,7 @@
 import type { View } from 'vega';
 import type { DrawnMark, DrawnTooltipsEmpty } from './grammar/tooltip.js';
 import type { GrammarOrderSide, ProbeRect } from './probe.js';
-import { surfaceOrigin } from './surface.js';
+import { shownBox, surfaceOrigin } from './surface.js';
 
 /** A run of text as displayed: Tableau's `TextRun`. */
 export interface EvidenceRun {
@@ -105,7 +105,8 @@ export interface EvidenceTooltips {
    * the index in `tooltips` of the tooltip a pointer on it shows (`null` for none), and whether the
    * page's element at its centre is the chart's (`null` when its centre is outside the viewport or
    * past the marks tried), so that a tooltip can be tied to the mark Tableau hovered by its values.
-   * Its centre (`x`, `y`, relative to the origin as `plots[].rect` is) when the chart has a surface;
+   * The centre is that of the part its pane shows, or of its whole box when it shows none; it is
+   * stated (`x`, `y`, relative to the origin as `plots[].rect` is) when the chart has a surface;
    * on a map, a point's radius without its stroke (`r`, symbols) and the latitude and longitude it
    * was placed at (`lat`, `lon`, points; absent for filled areas, which are placed by outline).
    */
@@ -478,6 +479,8 @@ interface SgMark {
   marktype: string;
   role?: string;
   name?: string;
+  clip?: boolean;
+  group?: SgItem;
   items?: SgItem[];
 }
 
@@ -693,12 +696,12 @@ function readMap(element: Element | null): EvidenceAxes['map'] | null {
   };
 }
 
-/** Centres of the marks a view draws (not its guides), in the view's coordinates. */
+/** Centres of the marks a view draws (not its guides), each of the part its pane shows, in the view's coordinates. */
 function markCentres(view: View): { x: number; y: number }[] {
   const out: { x: number; y: number }[] = [];
   const visit = (mark: SgMark, dx: number, dy: number): void => {
     for (const item of mark.items ?? []) {
-      const b = item.bounds;
+      const b = shownBox(mark, item.bounds);
       if (mark.role === 'mark' && mark.marktype !== 'group' && b) out.push({ x: dx + (b.x1 + b.x2) / 2, y: dy + (b.y1 + b.y2) / 2 });
       if (mark.marktype === 'group') for (const m of item.items ?? []) visit(m, dx + (item.x ?? 0), dy + (item.y ?? 0));
     }

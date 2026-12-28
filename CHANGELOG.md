@@ -10,6 +10,37 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-28: Test the part of a clipped mark that its pane shows
+
+On a rerun, the tooltip and cover checks can change on charts with a fixed range on one side of
+zero. The tooltip check tests the centre of the part of a mark's box that the pane shows; the
+cover check tests nine points over that part. A mark wholly outside its pane still counts as
+drawn. Drawings, app inputs and queries do not change. An app generated before this change keeps
+the earlier reader. To check it with the new one, run the workbook again in the same output
+directory; on live data the app's pages send their queries again. In a fleet that holds a copy of
+the library, updating that copy gives every app the new reader. No rule print changes, so earlier
+verdicts are not listed as stale and are judged again only when the workbook is run again.
+
+Of the 376 pages of 26 apps, generated again from inputs kept from earlier runs, the 66 with a clipped pane were
+compared in a browser window of 1,700 by 1,200 px, with the same inputs before and after. The others have no clipped
+pane; for all but five of them that was read from their inputs, not seen in the browser. The 66 pages hold 381 charts.
+The tooltip test point moved on
+2,301 marks in 16 charts, including 605 marks in 11 query-planned ones. No tooltip list changed, and no mark went from
+reached by a pointer to not reached, or back. In one chart, 29 marks whose old point lay outside the window were not
+tried before and are now tried and not reached (309 marks at the window size of the checks). The tooltip check leaves
+such a mark out, where it kept one that was not tried; this chart's tooltips are blank before and after. No mark was
+covered before or after, so the cover check's change is shown by the library's tests and not by these pages. No kept
+result was corrected. In the same chart 56 marks lie wholly outside the pane: the earlier drawing check passed at 389
+of 389, the new evidence holds the same 389 marks, and the check was not run on it again. Of the 44 pages of ten
+samples two have a clipped pane; on them the test point moved on ten marks in two charts, by about 1.4 px, with no other
+change in the evidence. Across the eight pinned samples, no fixture gate or check outcome changed.
+
+The probe stays at version 19: no field is added, removed or renamed, and no app has to be
+generated again for `access form-gates`. A run made with the earlier reader is told from a
+later one by the kit's source hash in its scorecard (`packages.kit`); `packages.commit` beside it
+names the revision the library was read from. A workbook's scorecard without `packages` was
+written before this change. An evidence file on its own has no version.
+
 ## 2026-12-28: Show filter state in Tableau worksheet titles
 
 On rerun, a worksheet title can show the state of the filter saved on the field it names,

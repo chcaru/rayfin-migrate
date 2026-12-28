@@ -9,7 +9,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { View } from 'vega';
 import { LAYER_MARK } from '../probe.js';
-import { surfaceOrigin } from '../surface.js';
+import { shownBox, surfaceOrigin } from '../surface.js';
 import { StyledLines, type StyledLine } from '../text.js';
 import { DATASET, ROW_FIELD, type CompiledGrammar } from './compile.js';
 import { renderLines } from './template.js';
@@ -80,12 +80,15 @@ interface SgItem {
   defined?: boolean;
   x?: number;
   y?: number;
+  width?: number;
+  height?: number;
   bounds?: { x1: number; y1: number; x2: number; y2: number };
   datum?: Record<string, unknown>;
   items?: SgMark[];
 }
 interface SgMark {
   group?: SgItem;
+  clip?: boolean;
   marktype: string;
   name?: string;
   items?: SgItem[];
@@ -137,9 +140,10 @@ export function focusTooltip(c: CompiledGrammar, view: View, svg: Element, row: 
 /**
  * A mark the view drew, for the evidence reader: its layer, its row's values by field (the chart's
  * own fields, not the library's), the index of its tooltip among those drawn (`null` when it has
- * none), and its centre in the view's surface, in CSS pixels from the surface's corner. A map's
- * marks may also state a point's radius in CSS pixels without its stroke (`r`, symbols only) and the
- * latitude and longitude it was placed at (`lat`, `lon`, points only).
+ * none), and the centre of the part its pane shows ({@link shownBox}) in the view's surface, in CSS
+ * pixels from the surface's corner. A map's marks may also state a point's radius in CSS pixels
+ * without its stroke (`r`, symbols only) and the latitude and longitude it was placed at (`lat`,
+ * `lon`, points only).
  */
 export interface DrawnMark {
   readonly layer: number;
@@ -198,7 +202,8 @@ export function drawAllTooltips(
     const layer = layerOfMark(mark.name);
     if (mark.marktype !== 'group') {
       if (layer === null) return;
-      for (const [row, b] of rowsOfMark(mark)) {
+      for (const [row, box] of rowsOfMark(mark)) {
+        const b = shownBox(mark, box);
         // Tableau's hovers reach total cells too ("Region: All"), so a total's tooltip is drawn; its mark is
         // not listed, its values being the total's sentinel and no mark Tableau records.
         const total = isTotalRow(c.data[DATASET][row] ?? {});

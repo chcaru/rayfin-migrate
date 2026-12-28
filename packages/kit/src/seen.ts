@@ -11,8 +11,9 @@
 // fill and a stroke that each are none, of alpha 0, of opacity 0 (a stroke also: of width 0). A
 // text counts its tspans too. Read from computed style, so a style sheet counts as an attribute does.
 //
-// Covered: the item's box is hit-tested on a 3 × 3 grid with pointer events forced on everywhere
-// (hit-testing skips `pointer-events: none`, which Vega sets on non-interactive marks). A point is
+// Covered: the item's box, cut to the frame its mark is clipped to, is hit-tested on a 3 × 3 grid
+// with pointer events forced on everywhere (hit-testing skips `pointer-events: none`, which Vega
+// sets on non-interactive marks). An item wholly outside that frame is not tested. A point is
 // tested only where the item itself is hit: a point outside the viewport, clipped away, or outside
 // a non-rectangular shape says nothing. At a tested point the item is covered when the topmost
 // element above it that paints there is not attributed to the kit (inside a registered chart or
@@ -106,7 +107,7 @@ class PageSeer implements Seer {
   }
 
   private covered(node: Element): boolean {
-    const r = node.getBoundingClientRect();
+    const r = shownRect(node);
     if (!(r.width > 0) || !(r.height > 0)) return false;
     const at = (fx: number, fy: number): Point => this.point(node, r.left + fx * r.width, r.top + fy * r.height);
     // Most items are seen at their centre: one hit test.
@@ -164,6 +165,23 @@ class PageSeer implements Seer {
 }
 
 type Point = 'seen' | 'covered' | 'untested';
+
+/**
+ * An element's box on the page, cut to the rectangle that clips its mark (Vega's: from the origin of
+ * the clipped element). Wholly outside it, the width or the height is negative.
+ */
+function shownRect(node: Element): { left: number; top: number; width: number; height: number } {
+  const r = node.getBoundingClientRect();
+  const clipped = node.closest('[clip-path]');
+  const id = /#([^")]+)/.exec(clipped?.getAttribute('clip-path') ?? '')?.[1];
+  const frame = id === undefined ? null : document.getElementById(id)?.querySelector('rect');
+  const at = frame && clipped instanceof SVGGraphicsElement ? clipped.getScreenCTM() : null;
+  if (!frame || !at) return r;
+  const [left, top] = [Math.max(r.left, at.e), Math.max(r.top, at.f)];
+  const right = Math.min(r.right, at.e + at.a * Number(frame.getAttribute('width')));
+  const bottom = Math.min(r.bottom, at.f + at.d * Number(frame.getAttribute('height')));
+  return { left, top, width: right - left, height: bottom - top };
+}
 
 /** Whether a shape's own fill or stroke shows (opacity and visibility aside). */
 function shapeInks(el: Element): boolean {

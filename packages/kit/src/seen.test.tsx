@@ -206,6 +206,56 @@ describe('openSeer', () => {
     for (const el of Object.values(shapes)) el.remove();
   });
 
+  it('tests a clipped item where its pane shows it', () => {
+    const root = svg('svg');
+    const pane = svg('clipPath', root);
+    pane.id = 'pane';
+    const frame = svg('rect', pane);
+    frame.setAttribute('width', '50');
+    frame.setAttribute('height', '30');
+    const outline = svg('clipPath', root);
+    outline.id = 'outline';
+    const shape = svg('path', outline);
+    shape.setAttribute('width', '100');
+    shape.setAttribute('height', '100');
+    const item = (clip: string | null, x: number, y: number, width: number, height: number): Element => {
+      const mark = svg('g', root);
+      if (clip !== null) mark.setAttribute('clip-path', `url(#${clip})`);
+      // The pane stands at (200, 50) on the page, drawn at twice its size: 100 by 60.
+      Object.assign(mark, { getScreenCTM: () => ({ a: 2, d: 2, e: 200, f: 50 }) });
+      const node = svg('path', mark);
+      vi.spyOn(node, 'getBoundingClientRect').mockReturnValue(new DOMRect(x, y, width, height));
+      return node;
+    };
+    const items = {
+      cutLeft: item('pane', -400, 60, 610, 20),
+      cutTop: item('pane', 210, -400, 20, 460),
+      cutRight: item('pane', 290, 60, 610, 20),
+      cutBottom: item('pane', 210, 100, 20, 460),
+      outside: item('pane', 0, 60, 150, 20),
+      unclipped: item(null, -400, 60, 610, 20),
+      byOutline: item('outline', -400, 60, 610, 20),
+    };
+    const card = document.createElement('div');
+    card.style.backgroundColor = 'rgb(255, 255, 255)';
+    document.body.append(card);
+    paint(new Map(Object.values(items).map((el) => [el, { fill: 'rgb(0, 0, 0)', stroke: 'none' }])));
+    const said = Object.fromEntries(
+      Object.entries(items).map(([name, node]) => {
+        // The card lies over the pane, and an item is hit in the pane only.
+        const hit = (x: number, y: number): Element[] => (x >= 200 && x < 300 && y >= 50 && y < 110 ? [card, node] : [document.body]);
+        Object.defineProperty(document, 'elementsFromPoint', { value: hit, configurable: true });
+        const seer = openSeer([]);
+        const hidden = seer.hidden(node);
+        seer.dispose();
+        return [name, hidden];
+      }),
+    );
+    expect(said).toEqual({ cutLeft: 'covered', cutTop: 'covered', cutRight: 'covered', cutBottom: 'covered', outside: null, unclipped: null, byOutline: null });
+    root.remove();
+    card.remove();
+  });
+
   it('states nothing of what is not an element on the page', () => {
     const seer = openSeer([]);
     expect(seer.hidden(undefined)).toBeNull();

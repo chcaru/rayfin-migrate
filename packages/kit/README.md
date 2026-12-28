@@ -661,12 +661,14 @@ the header of `src/probe.ts`; in short:
 - `snapshot({ seen: true })` (version 12): also says of every drawn item whether a viewer can see
   it. Each item gets `hidden`: `"transparent"` when it paints nothing (opacity 0 on it or an
   ancestor, display none, hidden, a text of font size 0, or a fill and stroke that are none, clear
-  or of opacity 0), `"covered"` when every point of it that hit-testing reaches lies under an element
-  that paints and is not the kit's (not inside a chart or component, nor a dashboard, zone or zone
-  box), else `null`. A floating kit zone over a chart is layout, not a cover; an app's own element
-  drawn over a kit label is. The gates read it once, after the page settles, and do not count a
-  hidden item as drawn. G4a also reads the existing item bounds: a bar or Gantt mark with no
-  thickness, or no length for a nonzero value, is not counted as drawn. This does not change
+  or of opacity 0), `"covered"` when, of nine points spread over the part its pane shows, every one
+  that hit-testing reaches lies under an element that paints and is not the kit's (not inside a
+  chart or component, nor a dashboard, zone or zone box), else `null`. A mark with no part in the
+  pane is never `"covered"`. A floating kit zone over a chart is layout, not a
+  cover; an app's own element drawn over a kit label is. The gates read it once, after the page
+  settles, and do not count a hidden item as drawn. G4a also reads the existing item bounds: a
+  bar or Gantt mark with no thickness, or no length for a nonzero value, is not counted as
+  drawn. This does not change
   the `hidden` values in the probe or a plain `snapshot()`. A fixed range can clip a mark's paint
   without removing its item or changing its bounds: G4a can still count that mark as drawn.
   See `src/seen.ts`.

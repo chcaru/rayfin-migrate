@@ -2232,6 +2232,56 @@ describe('rendered-view evidence', () => {
     above.remove();
   });
 
+  it('reaches a bar cut by a fixed range at the part its pane shows', async () => {
+    const data = [12, 14, 16, 4].map((units, i) => ({ region: `Region ${i}`, units }));
+    await render(
+      <Dashboard id="d" width={400} height={300}>
+        <Zone id="z" rect={[0, 0, 400, 300]}>
+          <Chart id="cut" data={data} rows={[f.region.discrete]} columns={[f.units.continuous]}>
+            <Axis field={f.units} min={10} max={100} />
+            <Layer mark="bar" tooltipText={text`Units: ${f.units}`} />
+          </Chart>
+        </Zone>
+      </Dashboard>,
+    );
+    const pane = evidence().plots[0]!.rect;
+    const marks = host.querySelector('[data-rfm-zone="z"] svg.marks')!;
+    // Beside the pane lies another zone: a pointer there is not on the chart.
+    document.elementFromPoint = (x: number) => (x >= pane.x && x <= pane.x + pane.width ? marks : document.body);
+    try {
+      const [tooltips] = evidence().tooltips;
+      expect(tooltips?.empty).toBeUndefined();
+      expect(tooltips?.tooltips).toHaveLength(4);
+      expect(tooltips?.marks?.map((m) => m.reach)).toEqual([true, true, true, false]);
+      expect(tooltips?.marks?.map((m) => m.tooltip)).toEqual([0, 1, 2, 3]);
+    } finally {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
+  it.each(['on', 'off'] as const)('reports no tooltips for a chart whose marks all lie outside the pane that clips them, beside another zone (stack=%s)', async (stack) => {
+    await render(
+      <Dashboard id="d" width={400} height={300}>
+        <Zone id="z" rect={[0, 0, 400, 300]}>
+          <Chart id="outside" data={[4, 6].map((units, i) => ({ region: `Region ${i}`, units }))} rows={[f.region.discrete]} columns={[f.units.continuous]}>
+            <Axis field={f.units} min={10} max={100} />
+            <Layer mark="bar" stack={stack} tooltipText={text`Units: ${f.units}`} />
+          </Chart>
+        </Zone>
+      </Dashboard>,
+    );
+    const pane = evidence().plots[0]!.rect;
+    const marks = host.querySelector('[data-rfm-zone="z"] svg.marks')!;
+    // The chart ends where its pane does, so what lies past the pane is another zone (on a page these
+    // centres fall on the chart's own axis). A pixel more for rounding: a point on the edge is on the chart.
+    document.elementFromPoint = (x: number) => (x > pane.x - 1 && x < pane.x + pane.width + 1 ? marks : document.body);
+    try {
+      expect(evidence().tooltips[0]).toEqual({ zone: 'z', chart: 'outside', rows: 0, tooltips: [], empty: 'unreachable' });
+    } finally {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
   it('says why a reachable chart shows no tooltip: no marks, no template, or a template with no text', async () => {
     await render(
       <Dashboard id="d" width={400} height={300}>
