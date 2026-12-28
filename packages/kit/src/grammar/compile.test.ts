@@ -73,6 +73,85 @@ const firstMarkUnit = (c: CompiledGrammar, type?: string): J => {
 
 const regionByUnits = { rows: [f.region.discrete], columns: [f.units.continuous] };
 
+describe('tile mark', () => {
+  const tile = { mark: 'tile', size: f.units.continuous, label: f.fruit.discrete, tooltip: [f.fruit.discrete, f.units.continuous] } as const;
+
+  it('draws rects with four quantitative edges, no axes, and the origin at the top left', () => {
+    const unit = firstMarkUnit(compile({ layers: [tile] }, [{ units: 1, fruit: 'apple' }]), 'rect');
+    for (const ch of ['x', 'y']) {
+      expect(enc(unit, ch)).toEqual({
+        field: `__rfm_tile_${ch}_0`, type: 'quantitative', scale: { domain: [0, 1], reverse: ch === 'y' }, axis: null,
+      });
+      expect(enc(unit, `${ch}2`)).toEqual({ field: `__rfm_tile_${ch}2_0` });
+    }
+    expect((unit['encoding'] as J)['size']).toBeUndefined();
+  });
+
+  it('warns that zero and negative rows have no tile', () => {
+    const c = compile({ layers: [tile] }, [{ units: 4 }, { units: 0 }, { units: -1 }]);
+    expect(c.warnings).toEqual(['layer 0 (tile): 2 rows have no positive finite size and no tile']);
+    expect(rowsOf(c).map((row) => row['__rfm_tile_x2_0'])).toEqual([1, null, null]);
+  });
+
+  it('counts missing and non-finite sizes as undrawn', () => {
+    const c = compile({ layers: [tile] }, [{ units: 4 }, {}, { units: null }, { units: NaN }, { units: Infinity }, { units: '4' }]);
+    expect(c.warnings).toEqual(['layer 0 (tile): 5 rows have no positive finite size and no tile']);
+    expect(rowsOf(c).map((row) => row['__rfm_tile_x2_0'])).toEqual([1, null, null, null, null, null]);
+  });
+
+  it('draws the large label but leaves the small tiles unlabelled, with tooltips', async () => {
+    const c = compile({ layers: [tile] }, [
+      { fruit: 'Large', units: 10000 }, { fruit: 'Tiny apple', units: 1 }, { fruit: 'Tiny pear', units: 2 },
+    ]);
+    const unit = firstMarkUnit(c, 'rect');
+    const tooltip = enc(unit, 'tooltip')['field'] as string;
+    expect(rowsOf(c)[1]?.[tooltip]).toBe('Fruit:\tTiny apple\nUnits:\t1');
+    expect(rowsOf(c)[2]?.[tooltip]).toBe('Fruit:\tTiny pear\nUnits:\t2');
+    const { view } = await createChartView({ spec: c.spec, data: c.data });
+    try {
+      const svg = new DOMParser().parseFromString(await view.toSVG(), 'image/svg+xml');
+      expect(Array.from(svg.querySelectorAll('text'), (label) => label.textContent)).toEqual(['Large']);
+    } finally {
+      view.finalize();
+    }
+  });
+
+  it('cuts a label of two fields at its tile and leaves a low tile unlabelled', async () => {
+    const c = compile({ layers: [{ ...tile, label: [f.fruit.discrete, f.units.continuous] }] }, [
+      { fruit: 'Large', units: 50 }, { fruit: 'A name longer than the tile it is written in, by far', units: 48 }, { fruit: 'Low', units: 2 },
+    ]);
+    const { view } = await createChartView({ spec: c.spec, data: c.data });
+    try {
+      const svg = new DOMParser().parseFromString(await view.toSVG(), 'image/svg+xml');
+      expect(Array.from(svg.querySelectorAll('text'), (label) => label.textContent)).toEqual(['Large\n50', expect.stringMatching(/^A name.*…$/)]);
+    } finally {
+      view.finalize();
+    }
+  });
+
+  it('shares the pane between the rows of its own grain, and names its size field', () => {
+    const c = compile({ grain: field('level', 'number'), layers: [{ ...tile, grain: 1 }] }, [{ units: 3, level: 1 }, { units: 1, level: 1 }, { units: 4, level: 2 }]);
+    expect(rowsOf(c).map((row) => row['__rfm_tile_x2_0'])).toEqual([0.75, 1, null]);
+    expect(c.warnings).toEqual([]);
+    expect(c.structure.layers[0]?.encodings).toContainEqual({ channel: 'size', field: 'units', kind: 'continuous' });
+  });
+
+  const refused: ReadonlyArray<readonly [string, Omit<ChartDescription, 'id'>]> = [
+    ['no size field', { layers: [{ mark: 'tile' }] }],
+    ['a fixed size', { layers: [{ ...tile, size: 1 }] }],
+    ['a discrete size', { layers: [{ ...tile, size: f.fruit.discrete }] }],
+    ['a size scale', { layers: [{ ...tile, size: sizeScale.continuous(f.units.continuous, { range: [1, 8] }) }] }],
+    ['a field on rows', { rows: [f.fruit.discrete], layers: [tile] }],
+    ['a field on columns', { columns: [f.units.continuous], layers: [tile] }],
+    ['a second layer', { layers: [tile, { mark: 'text', label: f.fruit.discrete }] }],
+    ['a label template', { layers: [{ ...tile, labelText: text`${f.fruit} ${f.units}` }] }],
+    ['a template as its label', { layers: [{ ...tile, label: text`${f.fruit}` }] }],
+  ];
+  it.each(refused)('refuses %s', (_case, desc) => {
+    expect(() => compile(desc)).toThrow('tiles need a continuous size field, no other layer and nothing on rows or columns, and take no label template');
+  });
+});
+
 describe('Tableau 10', () => {
   it('is the palette as Tableau writes its colors into workbooks', () => {
     expect(TABLEAU_10.join(' ')).toBe('#4e79a7 #f28e2b #e15759 #76b7b2 #59a14f #edc948 #b07aa1 #ff9da7 #9c755f #bab0ac');

@@ -10,6 +10,15 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-28: Add a tile mark to the component library
+
+A `tile` layer fills the pane with rectangles. Each rectangle's area is its row's share of the
+sum of the finite sizes above zero. The layer refuses a missing, fixed, scaled or discrete size,
+a field on rows or columns, a second layer, or a label template. A row with a size of zero or
+below, or a size that is not a finite number, has no tile and is counted in a warning. A label is
+one line, cut at its tile's right edge, and left out where the tile's width or height less 8 px is
+below the label's font size. No source produces the mark.
+
 ## 2026-12-28: Test the part of a clipped mark that its pane shows
 
 On a rerun, the tooltip and cover checks can change on charts with a fixed range on one side of

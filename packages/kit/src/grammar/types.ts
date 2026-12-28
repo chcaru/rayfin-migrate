@@ -15,11 +15,12 @@ import type { Template } from './template.js';
  * channel; `pie` draws wedges sized by `angle`; `gantt` draws a bar from the position along the
  * continuous axis to position + `size`; `polygon` fills the shape through its points, joined in
  * `path` order (in row order without one), one shape per cell and member of the detail fields; it
- * takes no size and draws nothing where it has fewer than three distinct points.
+ * takes no size and draws nothing where it has fewer than three distinct points; `tile` fills the pane
+ * with a rectangle for each finite `size` above zero, its area in proportion, and takes no shelf field.
  */
-export type MarkType = 'bar' | 'line' | 'area' | 'circle' | 'square' | 'text' | 'pie' | 'gantt' | 'shape' | 'polygon';
+export type MarkType = 'bar' | 'line' | 'area' | 'circle' | 'square' | 'text' | 'pie' | 'gantt' | 'shape' | 'polygon' | 'tile';
 
-export const MARK_TYPES: readonly MarkType[] = ['bar', 'line', 'area', 'circle', 'square', 'text', 'pie', 'gantt', 'shape', 'polygon'];
+export const MARK_TYPES: readonly MarkType[] = ['bar', 'line', 'area', 'circle', 'square', 'text', 'pie', 'gantt', 'shape', 'polygon', 'tile'];
 
 /** Stacking of marks that share a position: `on` (from zero), `off` (overlap), `percent` (normalized to 100%). */
 export type StackMode = 'on' | 'off' | 'percent';
@@ -75,7 +76,7 @@ export interface LayerDescription {
   readonly size?: FieldUse | SizeScale | number | undefined;
   /** A field (default shapes), a scale, or one fixed shape. */
   readonly shape?: FieldUse | ShapeScale | string | undefined;
-  /** Mark label fields (Tableau's Label/Text shelf). Several fields go on separate lines unless `labelText` says otherwise. */
+  /** Mark label fields (Tableau's Label/Text shelf). Several fields go on separate lines unless `labelText` says otherwise, and on one line in a `tile`. */
   readonly label?: FieldUse | readonly FieldUse[] | Template | undefined;
   /** What the label says (Tableau's "Edit Label" text). It may show any field of the data, not only those on `label`. */
   readonly labelText?: Template | undefined;

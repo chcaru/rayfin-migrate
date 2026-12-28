@@ -264,6 +264,21 @@ export const chartCases: readonly GalleryCase[] = [
     ),
   },
   {
+    name: 'tile',
+    element: (
+      <Chart id="tile" data={[
+        { fruit: 'Apple', units: 60 },
+        { fruit: 'Pear', units: 28 },
+        { fruit: 'A very long name for a small patch of plums', units: 18 },
+        { fruit: 'Peach', units: 10 },
+        { fruit: 'Cherry', units: 0.45 },
+      ]}>
+        <Layer mark="tile" size={f.units.continuous} label={f.fruit.discrete} tooltip={[f.fruit.discrete, f.units.continuous]}
+          border="#ffffff" labelStyle={{ color: '#ffffff' }} />
+      </Chart>
+    ),
+  },
+  {
     name: 'shape',
     element: (
       <Chart id="shape" data={firstMonth} columns={[f.revenue.continuous]} rows={[f.units.continuous]}>

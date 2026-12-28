@@ -104,6 +104,7 @@ import type {
   RulerStyle,
   StackMode,
 } from './types.js';
+import { tilesOf } from './tiles.js';
 
 type Json = Record<string, unknown>;
 
@@ -132,8 +133,9 @@ export const DEFAULT_SIZE_RANGES: Readonly<Record<MarkType, readonly [number, nu
   gantt: [4, 24],
   line: [1, 8],
   area: [1, 8],
-  // Only to fill the Record type: a polygon has no size.
+  // Only to fill the Record type: a polygon has no size, and a tile's size is its area.
   polygon: [1, 8],
+  tile: [1, 8],
   text: [9, 24],
   pie: [12, 60],
   circle: [16, 400],
@@ -1042,6 +1044,14 @@ class Compiler {
       } else if (l.mark === 'polygon') {
         this.derive(`__rfm_path_${i}`, (_r, k) => k);
       }
+      if (l.mark === 'tile' && isFieldUse(l.size)) {
+        const size = l.size.field.name;
+        const members = new Set(real);
+        const tiles = tilesOf(this.rows.map((r) => members.has(r) ? r[size] : null), this.options.width, this.options.height);
+        ['x', 'x2', 'y', 'y2'].forEach((edge, k) => this.derive(`__rfm_tile_${edge}_${i}`, (_r, row) => tiles[row]?.[k] ?? null));
+        const left = tiles.filter((tile) => tile === null).length - (this.rows.length - real.length);
+        if (left > 0) this.warnings.push(`layer ${i} (tile): ${left} rows have no positive finite size and no tile`);
+      }
     });
   }
 
@@ -1084,7 +1094,7 @@ class Compiler {
 
   sizeScaleOf(l: LayerDescription): SizeScale | null {
     const s = l.size;
-    if (s === undefined || typeof s === 'number' || l.mark === 'gantt') return null;
+    if (s === undefined || typeof s === 'number' || l.mark === 'gantt' || l.mark === 'tile') return null;
     return isFieldUse(s) ? sizeScaleFor(s, l.mark, this.rows) : s;
   }
 
@@ -1259,6 +1269,9 @@ class Compiler {
         this.fail(`${where}: a Gantt bar's size is the continuous field giving its length, not a scale`);
       }
       if (l.mark === 'gantt' && isFieldUse(l.size) && l.size.kind !== 'continuous') this.fail(`${where}: a Gantt bar's size must be continuous`);
+      if (l.mark === 'tile' && !(isFieldUse(l.size) && l.size.kind === 'continuous' && this.desc.layers.length === 1 && !this.desc.rows?.length && !this.desc.columns?.length && l.labelText === undefined && !isTemplate(l.label))) {
+        this.fail(`${where}: tiles need a continuous size field, no other layer and nothing on rows or columns, and take no label template`);
+      }
       if (l.opacity !== undefined && (l.opacity < 0 || l.opacity > 1)) this.fail(`${where}: opacity must be between 0 and 1`);
       if (this.desc.grain && l.grain === undefined) this.fail(`${where}: the chart's rows say their grain, so each layer names the grain it draws`);
       if (!this.desc.grain && l.grain !== undefined) this.fail(`${where}: a layer's grain needs the chart's grain column`);
@@ -1789,6 +1802,11 @@ class Compiler {
         mark['orient'] = v === 'x' ? 'vertical' : 'horizontal';
         mark['thickness'] = 2;
       }
+    } else if (l.mark === 'tile') {
+      for (const ch of ['x', 'y']) {
+        enc[ch] = { field: `__rfm_tile_${ch}_${i}`, type: 'quantitative', scale: { domain: [0, 1], reverse: ch === 'y' }, axis: null };
+        enc[`${ch}2`] = { field: `__rfm_tile_${ch}2_${i}` };
+      }
     } else if (valueEnc && v) {
       // Tableau never stacks a polygon: stacking would move its points.
       valueEnc['stack'] = l.mark === 'polygon' ? null : stackValue;
@@ -2063,6 +2081,7 @@ class Compiler {
     const splits = [l.color, l.size, l.shape].some((c) => (isFieldUse(c) ? c.kind === 'discrete' : typeof c === 'object' && 'use' in c && c.use.kind === 'discrete')) || asArray(l.detail).some((u) => !isAggregated(u));
     const stacked = stack !== 'off' && splits && (l.mark === 'bar' || l.mark === 'area');
     const pieLabel: Json[] = [];
+    const filters = this.unitFilters(l);
     if (l.mark === 'pie' && pie) {
       // At the middle of its wedge, 72% of the way out: of the largest pie where the pies are sized.
       const center = `__rfm_pie_center_${i}`;
@@ -2072,6 +2091,18 @@ class Compiler {
       mark['radius'] = typeof outer === 'number' ? outer * PIE_LABEL_RADIUS : { expr: `(${String((outer as Json)['expr'])}) * ${PIE_LABEL_RADIUS}` };
     } else if (l.mark === 'pie') {
       mark['radius'] = { expr: `min(width, height) / 2 * ${PIE_LABEL_RADIUS}` };
+    } else if (l.mark === 'tile') {
+      delete enc['x2'];
+      delete enc['y2'];
+      // One line, cut at the tile's edge, and left out of a tile with no room for a letter.
+      delete mark['lineBreak'];
+      const span = (r: Record<string, unknown>, ch: string, side: number): number => (Number(r[`__rfm_tile_${ch}2_${i}`]) - Number(r[`__rfm_tile_${ch}_${i}`])) * side - 8;
+      const room = this.derive(`__rfm_tile_room_${i}`, (r) => {
+        const across = span(r, 'x', this.options.width);
+        return Math.min(across, span(r, 'y', this.options.height)) < (mark['fontSize'] as number) ? null : across;
+      });
+      filters.push(`isValid(datum.${room})`);
+      Object.assign(mark, { align: 'left', baseline: 'top', dx: 4, dy: 4, limit: { expr: `datum.${room}` } });
     } else if (l.mark === 'gantt') {
       delete enc[`${v ?? 'x'}2`];
       Object.assign(mark, v === 'y' ? { baseline: 'bottom', dy: -3 } : { align: 'left', baseline: 'middle', dx: 3 });
@@ -2087,7 +2118,7 @@ class Compiler {
     } else {
       Object.assign(mark, { align: 'center', baseline: 'middle' });
     }
-    const labelled = withFilters({ name: `${this.layerUnitName(i)}_label`, mark, encoding: stripAxes(enc) }, this.unitFilters(l));
+    const labelled = withFilters({ name: `${this.layerUnitName(i)}_label`, mark, encoding: stripAxes(enc) }, filters);
     if (pieLabel.length > 0) labelled['transform'] = [...((labelled['transform'] as Json[] | undefined) ?? []), ...pieLabel];
     const unit = this.labelTextUnit(labelled, l, i);
     const keep = this.labelKeep(l, i, slot);
@@ -3135,6 +3166,8 @@ function vlMark(m: MarkType): string {
       return 'bar';
     case 'shape':
       return 'point';
+    case 'tile':
+      return 'rect';
     case 'polygon':
       // Vega-Lite fills a line with no stroke when the mark is filled: the polygon through its points.
       return 'line';
