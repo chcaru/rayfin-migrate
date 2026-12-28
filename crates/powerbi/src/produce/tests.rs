@@ -407,15 +407,30 @@ fn refused_constructs_become_named_placeholders_not_partial_queries() {
 }
 
 fn render_bar(kind: &str, edit: impl FnOnce(&mut Value)) -> Production {
+    render_bar_with_filter(kind, None, edit)
+}
+
+fn render_bar_with_filter(
+    kind: &str,
+    filter: Option<&Value>,
+    edit: impl FnOnce(&mut Value),
+) -> Production {
     use rfm_testkit::powerbi::{MODEL_SALES, base_card_model, card, column, put_visual};
 
     let tree = base_card_model();
     tree.bytes(
         MODEL_SALES,
-        b"table Sales\n\tcolumn Quantity\n\t\tdataType: int64\n\tcolumn Batch\n\t\tdataType: string\n\tmeasure Total = SUM(Sales[Quantity])\n\tmeasure Peak = MAX(Sales[Quantity])\n",
+        b"table Sales\n\tcolumn Quantity\n\t\tdataType: int64\n\t\tsortByColumn: Unique\n\tcolumn Batch\n\t\tdataType: string\n\tcolumn Unique\n\t\tdataType: int64\n\t\tkeepUniqueRows\n\tcolumn Choice\n\t\tdataType: string\n\t\textendedProperty ParameterMetadata = {\"version\":3,\"kind\":2}\n\tmeasure Total = SUM(Sales[Quantity])\n\tmeasure Peak = MAX(Sales[Quantity])\n",
+    );
+    tree.bytes(
+        "Example.SemanticModel/definition/tables/Cycle.tmdl",
+        b"table Cycle\n\tcalculationGroup\n\t\tcalculationItem Plain = SELECTEDMEASURE()\n\tcolumn Name\n\t\tdataType: string\n",
     );
     let mut visual = card();
     visual["name"] = json!("bar");
+    if let Some(filter) = filter {
+        visual["filterConfig"] = json!({"filters": [filter]});
+    }
     let body = &mut visual["visual"];
     body["visualType"] = json!(kind);
     let wells = &mut body["query"]["queryState"];
@@ -515,6 +530,266 @@ fn stacked_bar_boundary_reports_true_reasons() {
         assert!(output.app_input.sheets.is_empty(), "{case}");
         assert!(output.app_input.queries.is_empty(), "{case}");
     }
+}
+
+fn close_level(body: &mut Value) {
+    use rfm_testkit::powerbi::column;
+
+    let levels = &mut body["query"]["queryState"]["Category"]["projections"];
+    levels[0]["active"] = json!(true);
+    levels.as_array_mut().unwrap().push(json!({
+        "field": column("Batch"), "queryRef": "batch", "displayName": "Closed", "active": false,
+        "format": "0.0%"
+    }));
+}
+
+#[test]
+fn a_bar_with_a_closed_level_is_the_bar_of_its_first_level() {
+    use rfm_testkit::powerbi::{column, saved_filter};
+
+    fn by_value(body: &mut Value) {
+        let field = body["query"]["queryState"]["Y"]["projections"][0]["field"].clone();
+        body["query"]["sortDefinition"] =
+            json!({"sort": [{"field": field, "direction": "Descending"}]});
+    }
+
+    let mut filter = saved_filter();
+    filter["field"] = column("Batch");
+    let predicate = &mut filter["filter"]["Where"][0]["Condition"]["In"];
+    predicate["Expressions"][0]["Column"]["Property"] = json!("Batch");
+    predicate["Values"] = json!([[{"Literal":{"Value":"'One'"}}]]);
+    for (kind, filtered_aggregate) in [
+        ("barChart", false),
+        ("clusteredBarChart", false),
+        ("barChart", true),
+    ] {
+        let prepare = |body: &mut Value| {
+            if filtered_aggregate {
+                body["query"]["queryState"]["Y"]["projections"][0]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("active");
+                body["query"]["queryState"]["Y"]["projections"][0]["field"] = json!({
+                    "Aggregation": {"Expression": column("Quantity"), "Function": 0}
+                });
+            }
+            by_value(body);
+        };
+        let filter = filtered_aggregate.then_some(&filter);
+        let closed = render_bar_with_filter(kind, filter, |body| {
+            close_level(body);
+            prepare(body);
+        });
+        let single = render_bar_with_filter(kind, filter, |body| {
+            body["drillFilterOtherVisuals"] = json!(true);
+            prepare(body);
+        });
+        let record = bar_record(&closed);
+        assert_eq!(
+            record["content"]["omissions"],
+            json!(["filterPane", "drillInteraction"]),
+            "{kind}, filtered aggregate={filtered_aggregate}: {record}"
+        );
+        assert_eq!(record, bar_record(&single), "{kind}");
+        assert_eq!(closed.app_input.dashboards, single.app_input.dashboards);
+        assert_eq!(
+            serde_json::to_value(&closed.app_input.sheets).unwrap(),
+            serde_json::to_value(&single.app_input.sheets).unwrap(),
+            "{kind}"
+        );
+        assert_eq!(
+            serde_json::to_value(&closed.app_input.queries).unwrap(),
+            serde_json::to_value(&single.app_input.queries).unwrap(),
+            "{kind}"
+        );
+        let binding = closed.bindings.iter().next().unwrap();
+        let fields: Vec<_> = binding.columns.iter().map(|c| c.field.as_str()).collect();
+        if filtered_aggregate {
+            assert_eq!(fields, ["Quantity", "Quantity", "Unique"]);
+            let query = serde_json::to_value(&closed.app_input.queries[0]).unwrap();
+            assert!(
+                query["dax"]
+                    .to_string()
+                    .contains("FILTER(ALL('Sales'[Batch])")
+            );
+        } else {
+            assert_eq!(fields, ["Quantity", "Total", "Unique"], "{kind}");
+        }
+    }
+}
+
+#[test]
+fn a_bar_outside_the_closed_level_rule_is_still_refused() {
+    use rfm_testkit::powerbi::column;
+
+    fn measure(name: &str) -> Value {
+        json!({"Measure": {"Expression": {"SourceRef": {"Entity": "Sales"}}, "Property": name}})
+    }
+
+    let drill = ("drillState", Some("Category"));
+    let mut failures = Vec::new();
+    for (case, (reason, detail)) in [
+        ("second level shown", drill),
+        ("both levels shown", drill),
+        ("neither level shown", drill),
+        ("first flag missing", drill),
+        ("second flag missing", drill),
+        ("third level", drill),
+        ("hidden level", drill),
+        (
+            "first level hidden",
+            (
+                "member",
+                Some("query.queryState.Category.projections.hidden"),
+            ),
+        ),
+        (
+            "value hidden",
+            ("member", Some("query.queryState.Y.projections.hidden")),
+        ),
+        ("repeated level", drill),
+        ("same resolved column", drill),
+        ("aggregated level", drill),
+        ("measure level", drill),
+        ("first level aggregated", drill),
+        ("first level a measure", drill),
+        ("levels in Series", ("drillState", Some("Series"))),
+        ("tooltip for the value", drill),
+        ("saved expansion", ("visualRefused", Some("PBI0103"))),
+        ("tooltip", drill),
+        ("empty series", drill),
+        ("small multiples", drill),
+        ("column chart", drill),
+        ("line chart", drill),
+        ("value not shown", drill),
+        ("two values", drill),
+        ("plain column value", ("noValue", None)),
+        (
+            "sort by the level not shown",
+            ("orderField", Some("'Sales'[Batch]")),
+        ),
+        (
+            "then sort by the level not shown",
+            ("orderField", Some("'Sales'[Batch]")),
+        ),
+        (
+            "first level keeps unique rows",
+            ("keepUniqueRows", Some("'Sales'[Unique]")),
+        ),
+        ("unbound level not shown", ("queryBlocked", Some("PBI0401"))),
+        (
+            "calculation group not shown",
+            ("calculationGroup", Some("'Cycle'")),
+        ),
+        (
+            "field parameter not shown",
+            ("fieldParameter", Some("'Sales'[Choice]")),
+        ),
+        ("items with no data", ("itemsWithNoData", Some("Category"))),
+    ] {
+        let kind = match case {
+            "column chart" => "clusteredColumnChart",
+            "line chart" => "lineChart",
+            _ => "barChart",
+        };
+        let output = render_bar(kind, |body| {
+            close_level(body);
+            let query = &mut body["query"];
+            let wells = &mut query["queryState"];
+            let levels = &mut wells["Category"]["projections"];
+            match case {
+                "second level shown" => {
+                    levels[0]["active"] = json!(false);
+                    levels[1]["active"] = json!(true);
+                    levels[1].as_object_mut().unwrap().remove("format");
+                }
+                "both levels shown" => levels[1]["active"] = json!(true),
+                "neither level shown" => levels[0]["active"] = json!(false),
+                "first level keeps unique rows" => levels[0]["field"] = column("Unique"),
+                "first flag missing" => {
+                    levels[0].as_object_mut().unwrap().remove("active");
+                }
+                "second flag missing" => {
+                    levels[1].as_object_mut().unwrap().remove("active");
+                }
+                "third level" => {
+                    let third = levels[1].clone();
+                    levels.as_array_mut().unwrap().push(third);
+                }
+                "hidden level" => levels[1]["hidden"] = json!(true),
+                "first level hidden" => levels[0]["hidden"] = json!(true),
+                "value hidden" => wells["Y"]["projections"][0]["hidden"] = json!(true),
+                "repeated level" => levels[1]["field"] = column("Quantity"),
+                "same resolved column" => levels[1]["field"] = column("quantity"),
+                "aggregated level" => {
+                    levels[1]["field"] = json!({
+                        "Aggregation": {"Expression": column("Batch"), "Function": 2}
+                    });
+                }
+                "measure level" => levels[1]["field"] = measure("Peak"),
+                "first level aggregated" => {
+                    levels[0]["field"] = json!({
+                        "Aggregation": {"Expression": column("Quantity"), "Function": 0}
+                    });
+                }
+                "first level a measure" => levels[0]["field"] = measure("Peak"),
+                "levels in Series" => {
+                    let wells = wells.as_object_mut().unwrap();
+                    let levels = wells.remove("Category").unwrap();
+                    wells.insert("Series".into(), levels);
+                }
+                "tooltip for the value" => {
+                    let wells = wells.as_object_mut().unwrap();
+                    let value = wells.remove("Y").unwrap();
+                    wells.insert("Tooltips".into(), value);
+                }
+                "saved expansion" => body["expansionStates"] = json!([]),
+                "calculation group not shown" => {
+                    levels[1]["field"] = json!({
+                        "Column": {"Expression": {"SourceRef": {"Entity": "Cycle"}}, "Property": "Name"}
+                    });
+                }
+                "field parameter not shown" => levels[1]["field"] = column("Choice"),
+                "tooltip" => {
+                    wells["Tooltips"] = json!({
+                        "projections": [{"field": column("Batch"), "queryRef": "tip"}]
+                    });
+                }
+                "empty series" => wells["Series"] = json!({"projections": []}),
+                "small multiples" => {
+                    wells["SmallMultiples"] = json!({
+                        "projections": [{"field": column("Batch"), "queryRef": "multiple"}]
+                    });
+                }
+                "value not shown" => wells["Y"]["projections"][0]["active"] = json!(false),
+                "two values" => wells["Y"]["projections"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(json!({"field": measure("Peak"), "queryRef": "peak"})),
+                "plain column value" => wells["Y"]["projections"][0]["field"] = column("Quantity"),
+                "sort by the level not shown" => {
+                    query["sortDefinition"] = json!({
+                        "sort": [{"field": column("Batch"), "direction": "Ascending"}]
+                    });
+                }
+                "then sort by the level not shown" => {
+                    query["sortDefinition"] = json!({"sort": [
+                        {"field": measure("Total"), "direction": "Descending"},
+                        {"field": column("Batch"), "direction": "Ascending"}
+                    ]});
+                }
+                "unbound level not shown" => levels[1]["field"] = column("Absent"),
+                "items with no data" => wells["Category"]["showAll"] = json!(true),
+                _ => {}
+            }
+        });
+        let actual = &bar_record(&output)["content"];
+        let expected = json!({"kind": "placeholder", "reason": reason, "detail": detail});
+        if *actual != expected || !output.app_input.queries.is_empty() {
+            failures.push(format!("{case}: expected {expected}, got {actual}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 fn assert_stacked_bar_omission(omission: &str, objects: &Value) {

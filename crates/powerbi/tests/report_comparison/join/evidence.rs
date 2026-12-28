@@ -58,7 +58,7 @@ fn closed_sibling(
     case: &str,
     change: impl FnOnce(&mut Value, &mut Value),
 ) -> (ReportComparison, Fake) {
-    let kind = if case == "stacked-neighbor" {
+    let kind = if case.starts_with("stacked-") {
         "barChart"
     } else {
         "clusteredBarChart"
@@ -132,6 +132,7 @@ fn closed_neighbor_does_not_hold_the_target() {
         ("refused-default", true),
     ] {
         let (out, fake) = closed_sibling(case, |sibling, _| {
+            sibling["query"]["queryState"]["Category"]["showAll"] = json!(true);
             if default_sort {
                 set_bar_sort(sibling, true);
             }
@@ -150,6 +151,68 @@ fn closed_neighbor_does_not_hold_the_target() {
 }
 
 #[test]
+fn a_produced_closed_level_is_judged_by_its_own_record() {
+    for (case, record, changed) in [
+        ("stacked-unread", false, false),
+        ("stacked-match", true, false),
+        ("closed-match", true, false),
+        ("stacked-changed", true, true),
+    ] {
+        let (out, fake) = closed_sibling(case, |sibling, page| {
+            set_bar_sort(sibling, true);
+            let query = &mut sibling["query"];
+            let value = query["queryState"]["Y"]["projections"][0]["field"].clone();
+            query["sortDefinition"]["sort"][0] = json!({"field": value, "direction": "Descending"});
+            let visuals = page["visuals"].as_array_mut().unwrap();
+            let mut line = visuals
+                .iter()
+                .find(|v| v["sdkVisualId"] == LINE)
+                .unwrap()
+                .clone();
+            let captured = visuals
+                .iter_mut()
+                .find(|v| v["sdkVisualId"] == TABLE)
+                .unwrap();
+            if record {
+                line["sdkVisualId"] = json!(TABLE);
+                line["kind"] = captured["kind"].clone();
+                line["window"]["requested"] = json!({"kind": "Window", "count": 1000});
+                if changed {
+                    line["rows"][1]["cells"][1] = json!("21");
+                }
+                *captured = line;
+            }
+        });
+        assert_eq!(
+            visual(&out, BAR).values.outcome,
+            Outcome::ProducedValuesMatched,
+            "{case}: target"
+        );
+        let closed = visual(&out, TABLE);
+        if record {
+            let expected = if changed {
+                Outcome::ProducedValuesFailed
+            } else {
+                Outcome::ProducedValuesMatched
+            };
+            assert_eq!(
+                closed.values.outcome, expected,
+                "{case}: {:?}",
+                closed.values.reasons
+            );
+        } else {
+            assert_eq!(closed.values.reasons, [Reason::UnknownShape], "{case}");
+        }
+        assert_eq!(
+            fake.calls.iter().filter(|(id, _, _)| id == TABLE).count(),
+            1,
+            "{case}"
+        );
+        assert_eq!(fake.counts.iter().any(|id| id == TABLE), record, "{case}");
+    }
+}
+
+#[test]
 fn an_explicit_sort_on_an_unbound_neighbor_stays_in_the_state_key() {
     for (case, direction) in [
         ("refused-explicit-matching", Some(Direction::Asc)),
@@ -157,6 +220,7 @@ fn an_explicit_sort_on_an_unbound_neighbor_stays_in_the_state_key() {
         ("refused-explicit-wrong", Some(Direction::Desc)),
     ] {
         let (out, fake) = closed_sibling(case, |sibling, page| {
+            sibling["query"]["queryState"]["Category"]["showAll"] = json!(true);
             set_bar_sort(sibling, false);
             sibling["query"]["sortDefinition"]
                 .as_object_mut()

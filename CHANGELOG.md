@@ -10,6 +10,38 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-28: Draw a Power BI bar at its first category level
+
+On a rerun, a one-value horizontal bar chart that saves two different category columns, the first
+explicitly shown and the second explicitly not shown and not hidden, can now be drawn at the first.
+Before, it was refused with `drillState`. The app has no drill, so the record names
+`drillInteraction`. If another rule still refuses such a bar, the record now names that rule. Bars
+with another saved level state, a third category field, tooltips or a series are still refused.
+
+On an offline scorecard, a bar that is now drawn moves from not produced to produced and not
+compared. A bar saved this way that another rule still refuses stays not produced, with that rule's
+reason. Both rule prints change. On an offline rerun, the scorecard of a report without a bar saved
+this way gets a new `rulesPrint` and build commit only.
+
+A hidden first level or value still prevents drawing. So do a plain column as the value, showing
+items with no data, and a saved sort on the closed column.
+
+In the public projects the tests read, 42 of 377 zones are drawn (40 before) and 335 are
+placeholders (337 before).
+Both new bars have the same design: stacked, with a measure as the value and no filter.
+No page and no report becomes complete. The values of these two bars have not been compared with
+Power BI. The published sample's result remains **1 of 7 visuals, not fully compared**.
+Power BI was not observed drawing such a bar when it is clustered, has an aggregate value or has a
+filter on the closed level.
+
+The live comparison of the published sample now also asks for the values of such a bar. With a
+capture that shows it this adds eight requests, four of them DAX queries. With an older capture that
+recorded it as an unknown shape, or without a capture, it adds four, two of them DAX queries, and the
+bar is held (`unknownShape` or `noRecord`).
+
+Only an opt-in live comparison sends requests; an offline `rayfin-migrate power-bi run` sends none.
+The request counts are estimates from the code, not counts from a run.
+
 ## 2026-12-28: Size worksheet tabs from whole-workbook views
 
 In a run, a worksheet's own tab is now planned at the size at which the rendered view read the

@@ -289,8 +289,9 @@ pub(super) fn compile<'a>(
     let project_count = projections.clone().count() as u64;
     ctx.b.reserve(project_count * 512)?;
     ctx.b.step(project_count)?;
+    let closed = closed_level(ctx, shape, &query.roles);
     for (role, p) in projections.clone() {
-        if p.active.is_some_and(|a| !a || role.projections.len() != 1) {
+        if !closed && p.active.is_some_and(|a| !a || role.projections.len() != 1) {
             return Ok(Err(R::DrillState.detail(&role.name)));
         }
     }
@@ -340,7 +341,8 @@ pub(super) fn compile<'a>(
     let mut bad_role = visual.facts.member.as_deref().map(owned);
     let mut failure = None;
     let mut series = None;
-    for (role, p) in projections {
+    let shown = projections.filter(|(_, p)| p.active != Some(false));
+    for (role, p) in shown.clone() {
         let name = role.name.as_str();
         let Some(field) = ctx.resolve(&p.field) else {
             return Err(Reason::CoverageInvariant.into());
@@ -462,7 +464,7 @@ pub(super) fn compile<'a>(
     if visual.facts.analytics_line {
         omissions.push(Omission::AnalyticsLine);
     }
-    if visual.drill_filter_other_visuals.is_some() || visual.facts.drill_disabled {
+    if closed || visual.drill_filter_other_visuals.is_some() || visual.facts.drill_disabled {
         omissions.push(Omission::DrillInteraction);
     }
     if shape == Shape::Line && groups.len() == 2 {
@@ -475,7 +477,7 @@ pub(super) fn compile<'a>(
     let mut unapplied = (visual.facts.element_format != ElementFormat::None)
         .then_some(Omission::UnappliedNumberFormat);
     let mut grouped = groups.iter_mut();
-    for projection in query.roles.iter().flat_map(|role| role.projections.iter()) {
+    for (_, projection) in shown {
         let (field, slot) =
             if projection.field.kind == FieldKind::Column && projection.field.aggregate.is_none() {
                 let group = grouped.next().ok_or(Reason::CoverageInvariant)?;
@@ -595,12 +597,34 @@ fn field_format<'a>(
     })
 }
 
+/// Whether a bar shows its first category level and saves the second as not shown.
+fn closed_level<'a>(ctx: &Context<'a>, shape: Shape, roles: &'a [Role]) -> bool {
+    let (Shape::Bar, [category, value]) = (shape, roles) else {
+        return false;
+    };
+    let ([first, second], [measure]) = (&*category.projections, &*value.projections) else {
+        return false;
+    };
+    category.name.as_str() == "Category"
+        && value.name.as_str() == "Y"
+        && first.active == Some(true)
+        && second.active == Some(false)
+        && second.hidden != Some(true)
+        && measure.active != Some(false)
+        && ctx.resolve(&first.field) != ctx.resolve(&second.field)
+        && [first, second]
+            .iter()
+            .all(|p| p.field.kind == FieldKind::Column && p.field.aggregate.is_none())
+}
+
 fn shape_roles(shape: Shape, roles: &[Role], groups: &[Group<'_>]) -> bool {
     let role_count = |name| {
         roles
             .iter()
-            .find(|role| role.name.as_str() == name)
-            .map_or(0, |role| role.projections.len())
+            .filter(|role| role.name.as_str() == name)
+            .flat_map(|role| role.projections.iter())
+            .filter(|p| p.active != Some(false))
+            .count()
     };
     match shape {
         Shape::Card => groups.is_empty() && role_count("Values") == 1,

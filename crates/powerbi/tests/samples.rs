@@ -142,9 +142,9 @@ const EXPECTED_PRODUCED: &[(&str, ProducerPins)] = &[
         (
             17,
             113,
-            &[("clusteredBar", 3), ("line", 2)],
+            &[("clusteredBar", 5), ("line", 2)],
             &[
-                ("drillState", 7),
+                ("drillState", 5),
                 ("queryBlocked", 7),
                 ("typeNotMapped", 91),
                 ("visualGroup", 1),

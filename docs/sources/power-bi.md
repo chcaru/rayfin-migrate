@@ -655,9 +655,23 @@ The producer draws `card`, `clusteredColumnChart`, `clusteredBarChart`, and `lin
 A stacked bar (`barChart`) with one value and no series can use the clustered bar path under the
 same query and formatting rules. The record names this substitution as `substitutedFrom: "barChart"`.
 The page and the scorecard do not. Appearance is not compared.
+A stacked or clustered bar can also save two different category columns, the first explicitly shown
+and the second explicitly not shown and not hidden, with one value and no other field wells. If the
+other rules allow it, it is drawn at the first. The app has no drill, so the record names
+`drillInteraction`. A bar that saves several category fields in any other way is still refused.
+A supported saved filter on the closed column still applies.
+
+A hidden first level or value still prevents drawing. So do a plain column as the value, showing
+items with no data, and a saved sort on the closed column.
+
+Captures of one report show that Power BI groups such a bar by its first field only.
+That bar was stacked, had a measure as its value and no filter. Other cases, such as a clustered
+bar, an aggregate value or a filter on the closed level, follow the saved settings and have not
+been observed.
+
 The new Card (`cardVisual`) is still read for inventory only and
 gets a placeholder for a type without a producer mapping.
-A card has one value, a chart one category and one value, and a line may also have
+A card has one value, a chart one shown category and one value, and a line may also have
 a series. Tables are a later slice because the app's component library does not yet
 keep a long table's values in line with its row labels. The citations below document
 the DAX forms the producer uses, not equivalence to the queries that Power BI sends.
@@ -694,6 +708,7 @@ than displaying a coerced value.
   a series in a clustered or stacked bar or a column chart, several values in a card or chart, and
   unsupported ordering. A projection's
   `active` flag is allowed only when it is true and that role contains just one projection.
+  The bar with one shown and one closed category field, described above, is the exception.
   The shape refusal for a missing chart category names `query.queryState.Category`.
   Native visual calculations that the reader refuses are reported with the reader's code.
   A chart that repeats a grouped column is also refused. A missing parent, a cycle in
@@ -711,7 +726,8 @@ than displaying a coerced value.
 - Drawn visuals list the filter pane, conditional formatting, analytics lines, and drill
   interaction as applicable omissions. A formatting value that is not a literal or a theme
   colour counts as conditional formatting, including in the visual container. A saved
-  `isDrillDisabled` or `drillFilterOtherVisuals` setting gives `drillInteraction`. A line
+  `isDrillDisabled` or `drillFilterOtherVisuals` setting, or a closed category level, gives
+  `drillInteraction`. A line
   with a series is drawn without a legend, so its colours are not named on the page.
 - A saved logarithmic category, value, or second axis names `logarithmicAxis`:
   the app draws a linear scale.
@@ -841,6 +857,13 @@ Both lines name `legend`; the one already drawn before also names `logarithmicAx
 On 2026-12-25, with stacked bars of one value and no series drawn as clustered bars, the same 377 zones gave
 40 drawn zones on 16 pages and 337 placeholders. Eight of the ten clustered bars are saved as `barChart`.
 
+On 2026-12-28, with bars drawn at their first category level, the same 377 zones gave 42 drawn zones
+on 16 pages and 335 placeholders. Ten of the twelve clustered bars are saved as `barChart`.
+On the offline scorecard a newly drawn bar moves from `notProduced` to `producedNotCompared`.
+A bar with a closed second level that another rule still refuses stays `notProduced`, with that
+rule's reason. Both rule prints change; the offline scorecard of a report with no bar that has a
+closed second level gets only a new `rulesPrint` and build commit.
+
 The usual page outcome is `producedNotCompared`: **produced, not compared with Power BI**.
 If any visual or group file in the report received `PBI0008`, every produced page of that
 report instead has `producedFromUnpublishedRevision`: **produced, not compared with Power BI;
@@ -891,7 +914,14 @@ The card gives a reason for each visual, also with exit 5. If every visual that 
 
 The command uses the account already signed in to Azure CLI. Azure CLI must be the Windows installer version and on `PATH`. The command does not sign in, switch accounts, refresh, rebind, publish or change anything in the service. The capacity must be running. A trial capacity has not been tried, and this guide gives no price. Reading definitions requires read and write permission on both items. Refresh history and full model metadata need Write on the dataset. One DAX query reads the model's own state with `INFO` functions, which may need more.
 
-Without repeats, a comparison of the invented project with a capture is expected to send 47 requests, 13 of them DAX queries. Without a capture it is 36, with 8 DAX queries. For the Revenue Opportunities sample it is 32 with 6, and 28 with 4 without a capture. Reading the definitions can add at most 16 status and result requests. One comparison repeats at most two metadata reads (after 429, 502, 503 or 504) and at most two reads of the model's own state (after 429 or a server error). It waits as long as `Retry-After` says. Without that header it waits one second, then two if the same request fails again. It repeats only if the wait fits the time left. If the header of a metadata read cannot be read, that read is not repeated. A chart query, a count of groups and a request for a definition are never repeated. The limit is 240 seconds before the cards are written, and 30 seconds for each query. These are limits and estimates, not measured times.
+Without repeats, a comparison of the invented project with a capture is expected to send 47 requests, 13 of them DAX queries. Without a capture it is 36, with 8 DAX queries. For the Revenue Opportunities sample it is 40 with 10 if the capture shows both bars, 36 with 8 if it recorded the second bar as an unknown shape, and 32 with 6 without a capture. Reading the definitions can add at most 16 status and result requests. One comparison repeats at most two metadata reads (after 429, 502, 503 or 504) and at most two reads of the model's own state (after 429 or a server error). It waits as long as `Retry-After` says. Without that header it waits one second, then two if the same request fails again. It repeats only if the wait fits the time left. If the header of a metadata read cannot be read, that read is not repeated. A chart query, a count of groups and a request for a definition are never repeated. The limit is 240 seconds before the cards are written, and 30 seconds for each query. These are limits and estimates, not measured times.
+
+Only an opt-in live comparison sends requests; an offline `rayfin-migrate power-bi run` sends none.
+The request counts are estimates from the code, not counts from a run.
+
+If no earlier check holds the new bar, it is held as follows: offline with `queryNotRun`; in a live
+comparison with `unknownShape` if an older capture recorded it as an unknown shape, or with
+`noRecord` if there is no capture.
 
 The command reads facts about the workspace, report and model, their definitions, the refresh history, the grouped rows of each supported chart, and counts of those groups. It reads the capture once and does not upload it. If the IDs belong to another report or model, up to 11 requests, any repeats and the status requests are sent, and its definition is read into memory, before the comparison stops. No DAX query is sent in that case. Cards can contain names from the local project and digests of the evidence, so treat them as sensitive. No raw reply is kept. Azure CLI may renew its token cache, and your tenant may log the reads.
 
@@ -908,6 +938,9 @@ On 27 December 2026 we compared one Power BI report once with rayfin-migrate (co
 **1 of 7, not fully compared.** Of the seven visuals we count, the tool cannot produce the other six yet, and one of the two pages was not captured. Two buttons, a slicer and a hidden tooltip page are not counted. This is not a pass of the report. We did not check the order of the bars, the look of the chart, the page as a whole or a migrated app.
 
 In the same session we changed one of the five captured numbers by 1. The tool reported that this chart did not agree.
+
+2026-12-28 update: The tool now also draws a second bar of this report from its files.
+Its values have not been compared. The published result remains **1 of 7 visuals, not fully compared**.
 
 #### 2026-12-25: Invented project
 
@@ -1169,8 +1202,9 @@ explicit sort. It also leaves a default sort out for a produced chart with one
 group and one value. A default sort on any other produced visual, such as a
 card, or on a visual with an ambiguous binding still holds the page.
 With observed empty drill, a readable bar can have one active category followed by
-one explicitly inactive category and one value, with no other field wells. The bar
-itself is still refused, but that closed level does not hold its neighbours. Any other
+one explicitly inactive category and one value, with no other field wells. That closed
+level does not hold its neighbours. The bar itself is drawn at its first level if the
+producer's other rules allow it. Any other
 bar with more than one category field holds the page, including two active categories,
 a level with no saved active state, a hierarchy, another field well or saved expansion.
 The comparison does not check every other visual this way. A matrix with a saved
