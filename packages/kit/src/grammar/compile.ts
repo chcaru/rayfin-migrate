@@ -782,6 +782,18 @@ class Compiler {
     return this.axis(dual && isDual(dual) ? dual.primary.field : f);
   }
 
+  /**
+   * Whether an axis is fixed to a range on one side of zero: its scale keeps the range and its pane clips
+   * what runs past it. Below zero an unstacked bar or area would stand on the range's low end, so an axis
+   * of a chart that has one keeps zero.
+   */
+  leavesOutZero(use: FieldUse | null): boolean {
+    if (use?.kind !== 'continuous' || use.field.type !== 'number' || this.isEmpty()) return false;
+    const a = this.scaleAxis(use.field);
+    if (a?.scale === 'log' || typeof a?.min !== 'number' || typeof a.max !== 'number' || a.min >= a.max) return false;
+    return a.min > 0 || (a.max < 0 && !this.desc.layers.some((l) => fromZero(l) && this.stackOf(l) === 'off'));
+  }
+
   /** Member order of a discrete field; null for the data order. Unpivoted Measure Names defaults to its members' order. */
   explicitOrder(f: Field): readonly Member[] | null {
     const order = this.header(f)?.order;
@@ -1383,6 +1395,7 @@ class Compiler {
       }
       units.push(...this.lineUnits(slot, showX, showY));
       if (units.length === 0) this.fail(`pane ${pane.row},${pane.column} has no layer to draw`);
+      if (this.leavesOutZero(slot.x) || this.leavesOutZero(slot.y)) for (const unit of units) (unit['mark'] as Json)['clip'] = true;
       return s === 0 ? [...this.dividerUnits(pane), ...units] : units;
     });
     const first = slots[0] as Slot;
@@ -1624,7 +1637,7 @@ class Compiler {
     if (f.type === 'date') scale['type'] = 'utc';
     if (s?.scale === 'log') scale['type'] = 'log';
     // A log scale never includes zero; Vega-Lite warns if `zero` is set on one at all.
-    if (f.type === 'number' && s?.scale !== 'log') scale['zero'] = s?.includeZero ?? true;
+    if (f.type === 'number' && s?.scale !== 'log') scale['zero'] = (s?.includeZero ?? true) && !this.leavesOutZero(use);
     const empty = this.isEmpty();
     const fixed = empty
       ? // No rows: Tableau draws a blank sheet. A fixed domain keeps Vega from deriving one from no values

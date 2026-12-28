@@ -10,6 +10,42 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-28: Keep fixed number ranges on one side of zero
+
+On a rerun, a linear number axis with both bounds above or both below zero keeps its
+fixed range. The chart clips marks, labels and reference lines at the pane's edges. With
+both bounds below zero, a chart whose bars or areas have stacking switched off and are split
+by a discrete field still draws from zero. An authored latitude or longitude range recognized
+as a saved map view is dropped with a finding when it would otherwise be applied to a chart:
+the saved bounds are in metres and the chart's coordinates are in degrees. Across 300
+workbooks per map mode, this changed the input of 13 worksheets with maps off and none with
+maps on; no query text changed. An app generated before this change keeps its drawing. To see
+the new one, run the workbook again in the same output directory; on live data the app's
+pages send their queries again.
+
+In paired browser replays of 91 opening chart drawings per map mode on the same
+fixture inputs, 85 drawings changed in each mode. Of the 90 with measurable panes,
+47 grew by more than 2 px (36 query-planned); one shrank by 1 px. Drawings more than
+2 px wider than their zone went from 23 to none; counting fractions of a pixel they
+went from 73 to 79, with the largest overrun 1.92 px. These are widths of the whole drawing;
+the drawing check (G4a) judges the plot area, and none of its results moved: 83 pass, 2 fail
+and 11 not evaluable before and after, in 96 opening worksheets per map mode. In a separate
+guarded chart replay with maps off, the pane grew from 605 to 622 px and all 3,292 marks fit.
+The configurations are not additive.
+
+A label at the edge of a fixed range can be cut, or not painted at all when it lies wholly past
+the edge. In the 91 drawings, the clip cut text by more than 1 px on 14 (9 query-planned),
+including four card titles that lost about half their width. On 2 of the 14, neither
+query-planned, some labels are not painted at all: 756 of 3,200 and 48 of 768. G4a still counts
+a bound mark that is wholly clipped as drawn: one query-planned drawing no longer shows 56 of
+its 389 marks, which were painted outside the pane before, and passes. G4a counts as hidden a
+bar without a border that a discrete field splits with stacking switched off and whose value is
+exactly the low end of a fixed range above zero, because it now has no length; no replayed
+result moved for this reason.
+Picture checks can change as marks and labels change size or move. The eight pinned browser
+fixtures kept the same drawing and picture check outcomes. Clipping of out-of-range marks was
+not compared with Tableau.
+
 ## 2026-12-27: Plan dimension-only Tableau worksheets on the many side
 
 On a rerun, a one-pane worksheet without measures that reads a related table only in

@@ -709,6 +709,11 @@ fn a_dual_axis_map_draws_its_second_axis_on_top() {
 #[test]
 fn the_saved_view_is_the_initial_extent() {
     let on = assemble(true);
+    assert!(on["diagnostics"].as_array().unwrap().iter().all(|finding| {
+        !finding["message"]
+            .as_str()
+            .is_some_and(|m| m.contains("the map view saved on the axis"))
+    }));
     let symbol = on["sheets"]
         .as_array()
         .unwrap()

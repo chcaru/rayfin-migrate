@@ -6801,3 +6801,198 @@ fn a_ruler_keeps_its_width_and_other_axis_lines_say_theirs_is_not_carried() {
         ["the width 2 px of a line of the axis of `Sales` is not carried: 1 px"]
     );
 }
+
+#[test]
+fn a_chart_axis_drops_a_saved_map_view_but_keeps_an_authored_number_range() {
+    use rfm_ir::SupportLevel;
+    use rfm_ir::app::AxisBound;
+    use rfm_ir::visual::AxisRange;
+
+    for (role, min, max, dropped, visible) in [
+        (Some("Latitude"), " 900000 ", "1100000", true, false),
+        (Some("Longitude"), "-1100000", "-900000", true, false),
+        (Some("Latitude"), "900000", "1100000", true, true),
+        (Some("Latitude"), " 900000 ", "300", true, false),
+        (Some("Latitude"), "900000", "", false, false),
+        (Some("Latitude"), "40", "inf", false, false),
+        (Some("Latitude"), "40", "60", false, false),
+        (Some("Longitude"), "-120", "-75", false, false),
+        (None, "1000", "2000", false, false),
+        (Some("Longitude"), "180", "1000", true, false),
+        (Some("Latitude"), "-600", "300", true, false),
+        (Some("Latitude"), "-360", "360", false, false),
+    ] {
+        let (mut prepared, capture) = prepare();
+        let sheet = prepared
+            .visual
+            .worksheets
+            .iter_mut()
+            .find(|w| w.name == "Sales by Region")
+            .unwrap();
+        let axis = sheet
+            .table
+            .rows
+            .slots
+            .iter_mut()
+            .chain(&mut sheet.table.columns.slots)
+            .find_map(|slot| slot.axes.first_mut())
+            .unwrap();
+        axis.visible = visible;
+        axis.title.authored = Some("Coordinate".into());
+        axis.range = if max.is_empty() {
+            AxisRange::FixedMin {
+                min: min.to_owned(),
+            }
+        } else {
+            AxisRange::Fixed {
+                min: min.to_owned(),
+                max: max.to_owned(),
+            }
+        };
+        let field = prepared
+            .model
+            .fields
+            .iter_mut()
+            .find(|field| field.id == axis.field.field)
+            .unwrap();
+        field.geographic_role = role.map(|role| format!("[Geographical].[{role}]"));
+
+        let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+        let sheet = input
+            .sheets
+            .iter()
+            .find(|s| s.name == "Sales by Region")
+            .unwrap();
+        let axis = sheet
+            .chart
+            .as_ref()
+            .unwrap()
+            .axes
+            .iter()
+            .find(|a| a.title.as_deref() == Some("Coordinate"))
+            .unwrap();
+        let findings: Vec<_> = input
+            .diagnostics
+            .iter()
+            .filter(|d| d.message.contains("the map view saved on the axis"))
+            .collect();
+        let case = format!("{role:?} [{min}, {max}], visible={visible}");
+        assert_eq!(axis.hidden, !visible, "{case}");
+        if max == "inf" {
+            assert!(axis.max.is_none() && findings.is_empty(), "{case}");
+            continue;
+        }
+        if dropped {
+            assert_eq!(
+                (&axis.min, &axis.max, axis.exclude_zero),
+                (&None, &None, false),
+                "{case}"
+            );
+            assert_eq!(findings.len(), 1, "{case}");
+            assert_eq!(findings[0].code.as_str(), "ASM0110", "{case}");
+            assert_eq!(
+                findings[0].support,
+                Some(SupportLevel::Approximate),
+                "{case}"
+            );
+        } else {
+            assert_eq!(
+                axis.min,
+                Some(AxisBound::Number(min.parse().unwrap())),
+                "{case}"
+            );
+            assert_eq!(axis.max, max.parse().ok().map(AxisBound::Number), "{case}");
+            assert!(findings.is_empty(), "{case}");
+        }
+    }
+}
+
+#[test]
+fn a_wholly_clipped_item_counts_as_drawn_but_a_removed_item_does_not() {
+    use rfm_ir::gates::GateOutcome;
+    use rfm_validate::gates::g4::{DashboardRender, Render, g4a};
+
+    let (prepared, capture) = prepare();
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let rows = [
+        ("Central", 501_240.25),
+        ("East", 678_781.5),
+        ("South", 391_721.75),
+        ("West", 725_458.0),
+    ];
+    let items: Vec<Value> = rows
+            .iter()
+            .enumerate()
+            .map(|(i, (region, sales))| {
+                json!({
+                    "datum": { "region": region, "sales": sales, "__rfm_row": i },
+                    "bounds": { "x": if i == 0 { -40 } else { 0 }, "y": i * 20, "width": 20, "height": 10 },
+                    "hidden": null,
+                })
+            })
+            .collect();
+    let x = json!({ "channel": "x", "field": "sales", "kind": "continuous" });
+    let y = json!({ "channel": "y", "field": "region", "kind": "discrete" });
+    let mut render = Render {
+        sheets: vec![SheetLayer {
+            sheet: "Sales by Region".into(),
+            component: String::new(),
+            layer: LibraryLayer::Grammar,
+            composite: None,
+            grammar: false,
+        }],
+        dashboards: vec![DashboardRender {
+            dashboard: "Overview".into(),
+            dom_id: "overview".into(),
+            settled: true,
+            snapshot: json!({
+                "charts": [{
+                    "id": "sales-by-region",
+                    "status": "rendered",
+                    "zone": "sales-by-region",
+                    "layers": [{ "name": "rfm_layer_0_2_marks", "markType": "rect", "items": items }],
+                    "grammar": {
+                        "rows": [{ "field": "region", "kind": "discrete", "role": "dimension" }],
+                        "columns": [{ "field": "sales", "kind": "continuous", "role": "measure" }],
+                        "layers": [{ "mark": "bar", "stack": "on", "encodings": [] }],
+                        "panes": [{
+                            "row": 0, "column": 0, "x": x, "y": y,
+                            "marks": [{ "layer": 0, "mark": "bar", "secondary": false, "encodings": [x, y] }],
+                        }],
+                    },
+                }],
+            }),
+            ..DashboardRender::default()
+        }],
+        ..Render::default()
+    };
+    let data = |render: &Render| {
+        g4a(&input, Some(&capture), render)
+            .worksheets
+            .into_iter()
+            .find(|s| s.worksheet == "Sales by Region")
+            .unwrap()
+            .data
+            .into_iter()
+            .next()
+            .unwrap()
+    };
+    let clipped = data(&render);
+    assert_eq!(
+        (clipped.outcome, clipped.expected, clipped.rendered),
+        (GateOutcome::Pass, 4, 4)
+    );
+    render.dashboards[0].snapshot["charts"][0]["layers"][0]["items"]
+        .as_array_mut()
+        .unwrap()
+        .remove(0);
+    let removed = data(&render);
+    assert_eq!(
+        (removed.outcome, removed.expected, removed.rendered),
+        (GateOutcome::Fail, 4, 3)
+    );
+    assert_eq!(
+        removed.missing,
+        vec![vec![json!("Central"), json!(501_240.25)]]
+    );
+}

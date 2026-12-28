@@ -7,7 +7,7 @@ import { aliasFormat, automaticTickCount, automaticTickStep, formats } from '../
 import { KEEPER_MARK, ORDER_CAP } from '../probe.js';
 import { createChartView, type ChartView, type Row } from '../render.js';
 import { surfaceOrigin } from '../surface.js';
-import { Layer, describeChart, describeChartWithKeptMeasureNames, type ChartProps } from './Chart.js';
+import { Layer, compileToFit, describeChart, describeChartWithKeptMeasureNames, type ChartProps } from './Chart.js';
 import { DATASET, DEFAULT_MARK_COLOR, DIM_FACTOR, PLACEHOLDER_FIELD, ROW_FIELD, SELECTED_SIGNAL, compileGrammar, type CompiledGrammar } from './compile.js';
 import { average, inputReference, maximum, median, minimum, sum } from './reference.js';
 import { colorAt, colorScale, DEFAULT_NULL_COLOR, resolveScale, shapeScale, sizeScale, TABLEAU_10 } from './scales.js';
@@ -1984,9 +1984,283 @@ describe('axes', () => {
     expect(axisOf({ max: 300 })['scale']).toMatchObject({ domainMax: 300 });
   });
 
+  it.each([
+    { bounds: {}, scale: { zero: true } },
+    { bounds: { min: 50 }, scale: { zero: true, domainMin: 50 } },
+    { bounds: { max: -50 }, scale: { zero: true, domainMax: -50 } },
+    { bounds: { min: -50, max: 100 }, scale: { zero: true, domain: [-50, 100] } },
+    { bounds: { min: 0, max: 100 }, scale: { zero: true, domain: [0, 100] } },
+    { bounds: { min: 100, max: 50 }, scale: { zero: true, domain: [100, 50] } },
+    { bounds: { min: 50, max: 50 }, scale: { zero: true, domain: [50, 50] } },
+    { bounds: { scale: 'log' as const, min: 50, max: 100 }, scale: { type: 'log', domain: [50, 100] } },
+  ])('does not clip an ineligible range ($bounds)', ({ bounds, scale }) => {
+    const c = compile({ ...regionByUnits, layers: [{ mark: 'bar' }], axes: [{ field: f.units, ...bounds }] });
+    expect(enc(firstMarkUnit(c), 'x')['scale']).toMatchObject(scale);
+    expect(unitsOf(c.spec).every((u) => !('clip' in markProps(u)))).toBe(true);
+  });
+
+  it('does not clip a complete date range or an empty chart', () => {
+    const date = compile({ columns: [t.start.continuous], rows: [t.task.discrete], layers: [{ mark: 'gantt', size: t.days.continuous }], axes: [{ field: t.start, min: 50, max: 100 }] }, tasks);
+    const empty = compile({ ...regionByUnits, layers: [{ mark: 'bar' }], axes: [{ field: f.units, min: 50, max: 100 }] }, []);
+    expect(enc(firstMarkUnit(date), 'x')['scale']).toEqual({ type: 'utc', domain: { expr: '[50, 100]' } });
+    expect(enc(firstMarkUnit(empty), 'x')['scale']).toEqual({ domain: [50, 100] });
+    for (const c of [date, empty]) expect(unitsOf(c.spec).every((u) => !('clip' in markProps(u)))).toBe(true);
+  });
+
   it('gives a fixed date range as an expression, which Vega-Lite does not rewrite', () => {
     const u = firstMarkUnit(compile({ rows: [t.task.discrete], columns: [t.start.continuous], layers: [{ mark: 'gantt', size: t.days.continuous }], axes: [{ field: t.start, min: 0, max: 86_400_000 }] }, tasks));
     expect(enc(u, 'x')['scale']).toEqual({ type: 'utc', domain: { expr: '[0, 86400000]' } });
+  });
+
+  describe('clipping a fixed number range', () => {
+    type Box = { x1: number; y1: number; x2: number; y2: number };
+    type Item = { datum?: Row; bounds: Box; width: number; height: number; items?: Mark[] };
+    type Mark = { name: string; marktype: string; bounds: Box; clip?: boolean; items: Item[] };
+
+    function layerMarks(view: ChartView['view']): { mark: Mark; pane: Item }[] {
+      const visit = (mark: Mark, pane?: Item): { mark: Mark; pane: Item }[] =>
+        mark.marktype === 'group'
+          ? mark.items.flatMap((item) => (item.items ?? []).flatMap((child) => visit(child, item)))
+          : pane && mark.name?.endsWith('_marks')
+            ? [{ mark, pane }]
+            : [];
+      return visit((view.scenegraph() as unknown as { root: Mark }).root);
+    }
+
+    async function fitted(desc: Omit<ChartDescription, 'id'>, data: readonly Row[], check: (c: CompiledGrammar, view: ChartView['view'], svg: string) => void) {
+      const c = await compileToFit({ id: 'fixed-range', ...desc }, data, SIZE.width, SIZE.height);
+      const { view, log } = await createChartView({ spec: c.spec, data: c.data });
+      try {
+        expect(log.warnings).toEqual([]);
+        check(c, view, await view.toSVG());
+      } finally {
+        view.finalize();
+      }
+    }
+
+    const fixed = { field: f.units, min: 50, max: 100, visible: false, grid: false };
+    const headers = [{ field: f.region, visible: false }];
+    const span = (box: Box, horizontal: boolean): [number, number] => (horizontal ? [box.x1, box.x2] : [box.y1, box.y2]);
+    const overlap = ([lo, hi]: [number, number], length: number): number => Math.max(0, Math.min(length, hi) - Math.max(0, lo));
+
+    it.each(
+      [true, false].flatMap((horizontal) => [true, false].flatMap((reversed) => (['on', 'off'] as const).map((stack) => ({ horizontal, reversed, stack })))),
+    )('keeps the bar baseline and clips the paint (horizontal=$horizontal, reverse=$reversed, stack=$stack)', async ({ horizontal, reversed, stack }) => {
+      const values = [75, 40, 120];
+      const data = values.map((units, i) => ({ region: `Region ${i}`, units }));
+      const channel = horizontal ? 'x' : 'y';
+      await fitted(
+        {
+          columns: [horizontal ? f.units.continuous : f.region.discrete],
+          rows: [horizontal ? f.region.discrete : f.units.continuous],
+          layers: [{ mark: 'bar', stack }],
+          axes: [{ ...fixed, reversed }],
+          headers,
+        },
+        data,
+        (c, view, svg) => {
+          const unit = firstMarkUnit(c);
+          expect(markProps(unit)['clip']).toBe(true);
+          expect((view.scale(channel) as { domain: () => number[] }).domain()).toEqual([50, 100]);
+          expect(svg).toMatch(/class="mark-rect role-mark rfm_layer_[^"]*"[^>]*clip-path="url\(#/);
+          const { mark, pane } = layerMarks(view).find(({ mark }) => mark.name === `${String(unit['name'])}_marks`)!;
+          const length = horizontal ? pane.width : pane.height;
+          expect(length).toBeGreaterThanOrEqual((horizontal ? SIZE.width : SIZE.height) - 3);
+          expect(mark.items.map((item) => item.datum?.['units'])).toEqual(values);
+          const bounds = mark.items.map((item) => span(item.bounds, horizontal));
+          expect(bounds.map((box) => overlap(box, length) / length)).toEqual([0.5, 0, 1]);
+          expect((bounds[1]![1] - bounds[1]![0]) / length).toBeCloseTo(stack === 'on' ? 0.8 : 0.2);
+          expect((bounds[2]![1] - bounds[2]![0]) / length).toBeCloseTo(stack === 'on' ? 2.4 : 1.4);
+          expect(span(mark.bounds, horizontal)).toEqual([0, length]);
+        },
+      );
+    });
+
+    it('clips a stack in row order without clamping or deleting its segments', async () => {
+      const values = [30, 30, 20, 40, 10];
+      await fitted(
+        { ...regionByUnits, headers, axes: [fixed], layers: [{ mark: 'bar', stack: 'on', stackOrder: 'data', color: f.fruit.discrete }] },
+        values.map((units, i) => ({ region: 'North', fruit: `Part ${i}`, units })),
+        (c, view, svg) => {
+          expect(markProps(firstMarkUnit(c))['clip']).toBe(true);
+          expect(svg).toContain('clip-path="url(#');
+          const { mark, pane } = layerMarks(view).find(({ mark }) => mark.marktype === 'rect')!;
+          expect(pane.width).toBeGreaterThanOrEqual(SIZE.width - 3);
+          expect(mark.items.map((i) => i.datum?.['units'])).toEqual(values);
+          mark.items.forEach((item, i) =>
+            expect(overlap(span(item.bounds, true), pane.width) / pane.width).toBeCloseTo([0, 0.2, 0.4, 0.4, 0][i]!),
+          );
+          expect(mark.items[0]!.bounds.x2).toBeLessThan(0);
+          expect(mark.items[4]!.bounds.x1).toBeGreaterThan(pane.width);
+        },
+      );
+    });
+
+    it('keeps a crossing line and its outlying markers in the scene items', async () => {
+      await fitted(
+        { columns: [f.units.continuous], rows: [f.revenue.continuous], axes: [fixed, { field: f.revenue, visible: false, grid: false }], layers: [{ mark: 'line', markers: true }] },
+        [{ units: 10, revenue: 20 }, { units: 150, revenue: 80 }],
+        (c, view, svg) => {
+          expect(unitsOf(c.spec).every((u) => markProps(u)['clip'] === true)).toBe(true);
+          expect(svg.match(/clip-path="url\(#/g)).toHaveLength(2);
+          const { mark, pane } = layerMarks(view).find(({ mark }) => mark.marktype === 'symbol')!;
+          expect(pane.width).toBeGreaterThanOrEqual(SIZE.width - 3);
+          expect(mark.items.map((i) => i.datum?.['units'])).toEqual([10, 150]);
+          expect(mark.items[0]!.bounds.x2).toBeLessThan(0);
+          expect(mark.items[1]!.bounds.x1).toBeGreaterThan(pane.width);
+        },
+      );
+    });
+
+    it('clips labels, zero lines and reference lines along with the mark', async () => {
+      await fitted(
+        {
+          ...regionByUnits,
+          headers,
+          axes: [{ ...fixed, zeroLine: true }],
+          layers: [{ mark: 'circle', label: f.fruit.discrete }],
+          referenceLines: [{ axis: f.units, value: 110 }],
+        },
+        [{ region: 'North', fruit: 'Label at the edge', units: 100 }],
+        (c, view, svg) => {
+          const units = unitsOf(c.spec);
+          expect(units.map(markOf)).toEqual(['circle', 'text', 'rule', 'rule']);
+          expect(units.every((u) => markProps(u)['clip'] === true)).toBe(true);
+          expect(svg.match(/clip-path="url\(#/g)).toHaveLength(units.length);
+          const { mark, pane } = layerMarks(view).find(({ mark }) => mark.marktype === 'text')!;
+          expect(pane.width).toBeGreaterThanOrEqual(SIZE.width - 3);
+          expect(mark.items[0]!.bounds.x2).toBeGreaterThan(pane.width);
+          expect(mark.bounds.x2).toBeCloseTo(pane.width);
+        },
+      );
+    });
+
+    it.each([
+      { bounds: { min: 50, max: 100 }, clips: true },
+      { bounds: { min: 50, max: 100, visible: false }, clips: true },
+      { bounds: { min: -100, max: -50 }, clips: true },
+      { bounds: { min: -100, max: 0 }, clips: false },
+      { bounds: { min: -50, max: 100, includeZero: false }, clips: false },
+    ])('clips a circle when its range leaves out zero, on a drawn axis and on a hidden one ($bounds)', ({ bounds, clips }) => {
+      const c = compile({ ...regionByUnits, layers: [{ mark: 'circle' }], axes: [{ field: f.units, ...bounds }] });
+      const unit = firstMarkUnit(c);
+      expect(markProps(unit)['clip']).toBe(clips ? true : undefined);
+      expect(enc(unit, 'x')['scale']).toMatchObject({ zero: !clips && !('includeZero' in bounds), domain: [bounds.min, bounds.max] });
+    });
+
+    it('keeps zero below zero for an unstacked area and for a bar beside another mark, not for a percent stack', async () => {
+      const below = [{ field: f.units, min: -100, max: -50 }];
+      const area = { columns: [f.month.continuous], rows: [f.units.continuous], layers: [{ mark: 'area', stack: 'off' }], axes: below } as const;
+      const beside = compile({ ...regionByUnits, layers: [{ mark: 'bar', stack: 'off' }, { mark: 'circle' }], axes: below });
+      const after = compile({ ...regionByUnits, layers: [{ mark: 'circle' }, { mark: 'bar', stack: 'off' }], axes: below });
+      const percent = compile({ ...regionByUnits, layers: [{ mark: 'bar', stack: 'percent' }], axes: [{ field: f.units, min: -1, max: -0.5 }] });
+      for (const c of [beside, after]) expect(unitsOf(c.spec).every((u) => !('clip' in markProps(u)))).toBe(true);
+      expect(markProps(firstMarkUnit(percent))['clip']).toBe(true);
+      await fitted(area, byMonthRegion, (c, view) => {
+        expect(unitsOf(c.spec).every((u) => !('clip' in markProps(u)))).toBe(true);
+        expect((view.scale('y') as { domain: () => number[] }).domain()).toEqual([-100, 0]);
+      });
+    });
+
+    it('keeps and clips a positive fixed range on a percent stack', async () => {
+      await fitted(
+        { ...regionByUnits, headers, axes: [{ ...fixed, min: 0.5, max: 1 }], layers: [{ mark: 'bar', stack: 'percent', color: f.fruit.discrete }] },
+        [{ region: 'North', fruit: 'A', units: 1 }, { region: 'North', fruit: 'B', units: 2 }],
+        (c, view) => {
+          expect(markProps(firstMarkUnit(c))['clip']).toBe(true);
+          expect((view.scale('x') as { domain: () => number[] }).domain()).toEqual([0.5, 1]);
+        },
+      );
+    });
+
+    it('clips an area on a positive fixed range', async () => {
+      await fitted(
+        { columns: [f.month.continuous], rows: [f.units.continuous], axes: [fixed], layers: [{ mark: 'area', stack: 'off' }] },
+        byMonthRegion,
+        (c, view, svg) => {
+          expect(markProps(firstMarkUnit(c))['clip']).toBe(true);
+          expect((view.scale('y') as { domain: () => number[] }).domain()).toEqual([50, 100]);
+          expect(svg).toMatch(/class="mark-area role-mark rfm_layer_[^"]*"[^>]*clip-path="url\(#/);
+        },
+      );
+    });
+
+    it.each([[10, 150], [30, 70]])('clips a reference band from %i to %i and its edges', (from, to) => {
+      const c = compile({ ...regionByUnits, layers: [{ mark: 'circle' }], axes: [{ field: f.units, min: 50, max: 100 }], referenceBands: [{ axis: f.units, from, to, edges: { color: '#000' } }] });
+      expect(unitsOf(c.spec).map(markOf)).toEqual(['rect', 'rule', 'rule', 'circle']);
+      expect(unitsOf(c.spec).every((u) => markProps(u)['clip'] === true)).toBe(true);
+    });
+
+    it('does not clip a pane for the bounds of a discrete number', () => {
+      const c = compile({ rows: [f.region.discrete], columns: [f.units.discrete], layers: [{ mark: 'circle' }], axes: [{ field: f.units, min: 50, max: 100 }] });
+      expect(unitsOf(c.spec).every((u) => !('clip' in markProps(u)))).toBe(true);
+    });
+
+    it('clips only the fixed panes in a faceted chart, not the pane dividers', async () => {
+      await fitted(
+        {
+          rows: [f.half.discrete, f.region.discrete],
+          columns: [f.units.continuous, f.revenue.continuous],
+          layers: [{ mark: 'bar' }],
+          axes: [fixed, { field: f.revenue, visible: false, grid: false }],
+          dividers: [{ shelf: 'columns', level: 1 }],
+        },
+        [
+          { half: 'H1', region: 'North', units: 40, revenue: 30 },
+          { half: 'H2', region: 'South', units: 120, revenue: 50 },
+        ],
+        (c, view, svg) => {
+          const units = unitsOf(c.spec);
+          const bars = units.filter((u) => markOf(u) === 'bar');
+          const dividers = units.filter((u) => String(u['name']).startsWith('rfm_divider_'));
+          expect(bars.map((u) => markProps(u)['clip'])).toEqual([true, undefined]);
+          expect(dividers).not.toHaveLength(0);
+          expect(dividers.every((u) => !('clip' in markProps(u)))).toBe(true);
+          expect(svg).not.toMatch(/class="[^"]*rfm_divider_[^"]*"[^>]*clip-path=/);
+          const names = bars.map((unit) => `${String(unit['name'])}_marks`);
+          const rectangles = layerMarks(view).filter(({ mark }) => names.includes(mark.name));
+          expect(rectangles).toHaveLength(4);
+          const fixedBars = rectangles.filter(({ mark }) => mark.clip);
+          expect(fixedBars).toHaveLength(2);
+          expect(fixedBars.every(({ pane }) => pane.width > 100)).toBe(true);
+          expect(fixedBars.some(({ mark }) => mark.items[0]!.bounds.x1 < 0)).toBe(true);
+          expect(fixedBars.some(({ mark, pane }) => mark.items[0]!.bounds.x2 > pane.width)).toBe(true);
+        },
+      );
+    });
+
+    it.each([
+      { synchronized: true, secondary: false, clips: [true, true] },
+      { synchronized: true, secondary: true, clips: [false, false] },
+      { synchronized: false, secondary: false, clips: [true, false] },
+    ])('clips only the slots governed by a fixed axis ($synchronized, secondary=$secondary)', ({ synchronized, secondary, clips }) => {
+      const c = compile({
+        rows: [f.region.discrete],
+        columns: [dualAxis(f.units.continuous, f.revenue.continuous, { synchronized })],
+        layers: [{ mark: 'circle', measure: f.units }, { mark: 'square', measure: f.revenue }],
+        axes: [{ ...fixed, field: secondary ? f.revenue : f.units }],
+      });
+      expect(['circle', 'square'].map((mark) => markProps(firstMarkUnit(c, mark))['clip'] === true)).toEqual(clips);
+    });
+
+    it('keeps a negative unstacked bar uncut but clips a negative stack', async () => {
+      for (const stack of ['on', 'off'] as const) {
+        await fitted(
+          { ...regionByUnits, axes: [{ ...fixed, min: -100, max: -50 }], headers, layers: [{ mark: 'bar', stack }] },
+          [{ region: 'North', units: -75 }],
+          (c, view, svg) => {
+            const clipped = stack === 'on';
+            expect(markProps(firstMarkUnit(c))['clip']).toBe(clipped ? true : undefined);
+            expect((view.scale('x') as { domain: () => number[] }).domain()).toEqual(clipped ? [-100, -50] : [-100, 0]);
+            expect(svg.includes('clip-path="url(#')).toBe(clipped);
+            const { mark, pane } = layerMarks(view).find(({ mark }) => mark.marktype === 'rect')!;
+            expect(pane.width).toBeGreaterThanOrEqual(SIZE.width - 3);
+            expect(mark.items[0]!.bounds.x1 / pane.width).toBeCloseTo(clipped ? 0.5 : 0.25);
+            expect(mark.items[0]!.bounds.x2 / pane.width).toBeCloseTo(clipped ? 2 : 1);
+          },
+        );
+      }
+    });
   });
 
   it('over no rows, fixes the domain (keeping a fixed end) and hides the axis', () => {

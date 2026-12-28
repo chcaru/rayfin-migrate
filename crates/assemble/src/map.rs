@@ -573,6 +573,21 @@ fn saved_extent(latitude: &AxisPlan, longitude: &AxisPlan) -> Option<[f64; 4]> {
     ])
 }
 
+/// Whether an axis on the author's latitude or longitude holds a map's saved view: bounds in Web
+/// Mercator metres, which are no range of the degrees the field holds.
+pub(crate) fn saved_view(model: &SemanticModel, axis: &AxisPlan) -> bool {
+    let AxisRange::Fixed { min, max } = &axis.range else {
+        return false;
+    };
+    let metres = |bound: &str| {
+        let bound = bound.trim().parse::<f64>();
+        bound.is_ok_and(|v| v.is_finite() && v.abs() > 360.0)
+    };
+    (metres(min) || metres(max))
+        && (authored(model, &axis.field, &Role::Latitude)
+            || authored(model, &axis.field, &Role::Longitude))
+}
+
 /// A saved view's west and east edges brought onto the one world the app draws, [-180, 180]: a
 /// view Tableau saved on a neighbouring copy of the world (its pane scrolls past the antimeridian)
 /// is moved by whole turns, and an edge still past it wraps, so the view crosses the antimeridian

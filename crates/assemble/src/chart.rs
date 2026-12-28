@@ -3341,6 +3341,16 @@ impl Lowering<'_, '_, '_> {
             Some(t) if t != field_title => (Some(t.to_owned()), false),
             _ => (None, false),
         };
+        let saved_view = crate::map::saved_view(self.sheet.model, axis);
+        if saved_view {
+            self.note(
+                Diagnostic::warning(
+                    codes::PLAN_SETTING,
+                    format!("the map view saved on the axis of `{field_title}` is not carried: its range is automatic"),
+                )
+                .with_support(SupportLevel::Approximate),
+            );
+        }
         let mut bound = |text: &str| {
             let parsed = literal::axis_bound(text);
             if parsed.is_none() {
@@ -3356,6 +3366,7 @@ impl Lowering<'_, '_, '_> {
         };
         let (min, max, exclude_zero) = match &axis.range {
             AxisRange::Automatic { include_zero } => (None, None, !include_zero),
+            AxisRange::Fixed { .. } if saved_view => (None, None, false),
             AxisRange::Fixed { min, max } => (bound(min), bound(max), false),
             AxisRange::FixedMin { min } => (bound(min), None, false),
             AxisRange::FixedMax { max } => (None, bound(max), false),

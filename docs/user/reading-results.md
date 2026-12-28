@@ -112,6 +112,9 @@ because nothing changed, has its strength **not recorded**.
 | Modules | Every query module is complete and answers as the plan's module does. A partial module fails one check for each interaction state it does not serve. |
 | Deployed connector | The deployed app's connector returns the same rows as the validation endpoint. |
 
+A G4a pass does not prove that every bound mark is visible: a fixed axis can clip a mark's paint
+without removing its scene item. G4c separately compares what the pictures show.
+
 Definitions: `GateId` in `crates/ir/src/gates/run.rs`. G3, G4a, G4b and G4c each run in two modes:
 
 - `fixture`: the app draws from Tableau's captured rows.

@@ -65,8 +65,23 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
   are not checked for extent. A border gives a bar a nonzero box even when its fill has collapsed,
   and a bar on a logarithmic axis with a fixed range can have a box and still be painted without
   length. A bar can also have no length in Tableau and still be counted as hidden: when its value
-  is exactly where a logarithmic axis starts, or is only rounding noise beside the range of its
-  axis (1e-11 on an axis that reaches 1,000,000).
+   is exactly where a logarithmic axis starts or, for a bar that a discrete field splits with
+   stacking switched off, where a fixed range above zero starts, or is only rounding noise beside
+   the range of its axis (1e-11 on an axis that reaches 1,000,000).
+- **Fixed chart ranges.** On a linear number axis fixed to a range entirely on one side of zero,
+  the chart hides what lies past its pane, in both directions. The drawing check still counts a
+   mark hidden this way as drawn. A label at the edge can be cut, or lost when it lies wholly
+   past the edge; even a card title can lose half its text. With both bounds below zero, a chart
+   whose bars or areas have stacking switched off and are split by a discrete field still draws
+   from zero. Equal, reversed and one-sided bounds, date and log axes and ranges that contain or
+   touch zero draw as before unless the pane's other axis hides what lies past it; on a range
+   containing zero, marks beyond the ends can still squeeze the pane. Hiding marks past a fixed
+   range was not compared with Tableau.
+- **Saved map views on charts.** Where a worksheet is drawn as a chart, an authored latitude or
+  longitude axis fixed at both ends with a bound beyond 360 is taken for a saved map view in
+  metres and drawn with an automatic range, also when the author typed that range. The test reads
+  one axis at a time: it misses a saved view if both bounds on that axis are at most 360 m from
+  the equator or zero meridian, or if only one end is fixed.
 - **Tooltips.** Tooltips are compared with Tableau's, worksheet by worksheet, on the marks
   Tableau's evidence capture hovered over, and a tooltip that differs fails the worksheet even when
   its numbers are right

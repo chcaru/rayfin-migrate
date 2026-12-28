@@ -92,6 +92,14 @@ a card authored transparent are not failures for this reason. This is a drawing 
 the rules print. Kept query results stay valid. To refresh a drawing verdict, run the workbook
 again in the same output directory; on live data the app's pages send their queries again.
 
+Clipping at a fixed-axis pane edge hides paint, not the bound item or its measured extent. G4a
+can count a mark wholly outside that pane as drawn; a passing G4a does not prove its paint is visible.
+A bar without a border that a discrete field splits with stacking switched off, and whose value is
+exactly the low end of a fixed range above zero, has no length and is counted as hidden. The tooltip
+check tests the centre of a mark's whole box, and the cover check nine points spread over it. For a
+bar that starts outside a fixed range these points can all lie outside the pane: G4c can then report
+no tooltip for a chart that shows them, and G4a can miss that the bar is covered.
+
 With `--experimental-maps`, live data and live G4a do not compare the two generated coordinate
 numbers of a single outline-only filled layer when this run's geographic report for that query
 and state passed entirely by outline, with actual area IDs. A fill with visible mark labels is

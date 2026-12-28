@@ -219,6 +219,12 @@ Formatting and range of a continuous axis (a continuous pill on rows or columns)
 | `zeroLine` | `boolean \| LineStyle` | none | A line at zero across the pane. |
 | `tickCount` | `number` | Vega's | |
 
+A linear number axis whose ordered bounds are entirely on one side of zero keeps both bounds
+and clips paint at the pane edge, including mark labels and reference lines but not dividers.
+The clip covers the pane in both directions, also past the ends of its other axis.
+Synchronized secondary axes use their primary's range. This rule does not suppress zero for
+unstacked bars or areas with a negative fixed range.
+
 ### Header
 
 Formatting and member order of a discrete pill's headers (or its band axis).
@@ -656,7 +662,9 @@ the header of `src/probe.ts`; in short:
   drawn over a kit label is. The gates read it once, after the page settles, and do not count a
   hidden item as drawn. G4a also reads the existing item bounds: a bar or Gantt mark with no
   thickness, or no length for a nonzero value, is not counted as drawn. This does not change
-  the `hidden` values in the probe or a plain `snapshot()`. See `src/seen.ts`.
+  the `hidden` values in the probe or a plain `snapshot()`. A fixed range can clip a mark's paint
+  without removing its item or changing its bounds: G4a can still count that mark as drawn.
+  See `src/seen.ts`.
 
 ## Not supported yet
 
