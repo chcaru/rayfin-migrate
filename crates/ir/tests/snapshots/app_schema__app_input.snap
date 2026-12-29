@@ -5084,6 +5084,10 @@ expression: "json_schema::<AppInput>()"
             "null"
           ]
         },
+        "blankShape": {
+          "description": "The marks are one custom image with no visible pixel: nothing is painted for them, and\ntheir labels, tooltips and selection stay. Never set on a map ([`MapSpec::shape`]).",
+          "type": "boolean"
+        },
         "border": {
           "description": "The colour of a border round each mark (Tableau's mark borders); not for text, lines or\nshapes, which Tableau draws without one.",
           "type": [

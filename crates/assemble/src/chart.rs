@@ -1459,6 +1459,7 @@ impl Lowering<'_, '_, '_> {
             angle: None,
             stack: None,
             opacity: None,
+            blank_shape: self.blank_shape(layer),
             grain: None,
             line_width: None,
             band: None,
@@ -1722,6 +1723,25 @@ impl Lowering<'_, '_, '_> {
         }
     }
 
+    /// Whether a chart's marks card draws every mark with one image of the workbook that has no
+    /// visible pixel (a common way to show only a label, or to give an action a place to click).
+    /// By the name the workbook holds it under, `:custom/` names too.
+    fn blank_shape(&self, layer: &Layer) -> bool {
+        !self.sheet.map
+            && layer.mark == MarkType::Shape
+            && layer
+                .shape
+                .as_ref()
+                .filter(|s| s.field.is_none())
+                .and_then(|s| s.default.as_ref())
+                .is_some_and(|name| {
+                    let facts = &self.sheet.workbook.shape_facts;
+                    facts
+                        .iter()
+                        .any(|f| f.name == *name && f.blank == Some(true))
+                })
+    }
+
     /// The marks-card settings: Tableau's mark size as a line's width, a bar's share of its band,
     /// a pie's or a circle's diameter, line markers; the settings the grammar has no place for,
     /// each as a diagnostic.
@@ -1729,7 +1749,7 @@ impl Lowering<'_, '_, '_> {
         let index = layer.index;
         let mut settings = Vec::new();
         if let Some(shape) = &layer.shape {
-            if let Some(default) = &shape.default {
+            if let Some(default) = shape.default.as_ref().filter(|_| !spec.blank_shape) {
                 settings.push(format!("the shape `{default}`"));
             }
             if !shape.assignments.is_empty() {
@@ -3979,6 +3999,67 @@ mod tests {
             color: None,
             pattern: None,
         }
+    }
+
+    #[test]
+    fn chart_lowering_does_not_use_the_blank_shape_flag_for_a_map() {
+        use rfm_ir::visual::{MarkType, ShapePlan};
+        use rfm_ir::workbook::ShapeFact;
+
+        let raw = rfm_tableau::read(
+            Cursor::new(include_bytes!("../tests/golden/golden-orders.twb")),
+            "golden-orders.twb",
+            &rfm_tableau::Limits::default(),
+        )
+        .unwrap();
+        let mut workbook = rfm_tableau::extract(&raw).unwrap().workbook;
+        let model = rfm_resolve::resolve(&workbook).model;
+        let mut visual = rfm_visual::plan(&workbook, &model, None);
+        let plan = visual
+            .worksheets
+            .iter_mut()
+            .find(|w| w.name == "Sales by Region")
+            .unwrap();
+        let name = String::from("Custom/nothing.png");
+        workbook.shape_facts.push(ShapeFact {
+            name: name.clone(),
+            blank: Some(true),
+        });
+        plan.layers[0].mark = MarkType::Shape;
+        plan.layers[0].shape = Some(ShapePlan {
+            default: Some(name),
+            field: None,
+            assignments: Vec::new(),
+        });
+        let fields = QueryFields::build(&model, plan);
+        let paint_nothing = |map| {
+            let sheet = Sheet {
+                model: &model,
+                plan,
+                fields: &fields,
+                query: "sales",
+                file: "sheets/Sales",
+                legends: &Default::default(),
+                palettes: &[],
+                workbook: &workbook,
+                grain: None,
+                measure_members: None,
+                order_values: &[],
+                parameters: &Default::default(),
+                constants: &Default::default(),
+                coordinates: None,
+                map,
+            };
+            let mut names = Names {
+                values: &mut Namespace::default(),
+                files: &mut Namespace::default(),
+            };
+            lower(&sheet, &mut names).chart.unwrap().layers[0].blank_shape
+        };
+        assert!(paint_nothing(false));
+        // Map preparation strips the shape before lowering. Exercise this guard with the
+        // same held Shape card in both paths.
+        assert!(!paint_nothing(true));
     }
 
     #[test]

@@ -1443,7 +1443,8 @@ fn a_custom_shape_draws_nothing_when_blank_and_is_named_when_an_image() {
             });
         },
     );
-    let (map, _) = symbol_map(&blank);
+    let (map, chart) = symbol_map(&blank);
+    assert!(!chart.layers[0].blank_shape);
     assert_eq!(
         (map.kind, map.shape),
         (MapKind::Symbol, Some(MapShape::None))

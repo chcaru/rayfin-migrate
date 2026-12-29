@@ -118,12 +118,31 @@ mod tests {
 
     #[test]
     fn one_visible_pixel_is_not_blank() {
-        let mut pixels = [0, 0, 0, 0].repeat(4);
-        pixels[15] = 1;
-        let text = encode(2, 2, png::ColorType::Rgba, &pixels);
-        assert_eq!(shape_blank(&text), Some(false));
+        for alpha in [3, 7, 11, 15] {
+            let mut pixels = [0, 0, 0, 0].repeat(4);
+            pixels[alpha] = 1;
+            let text = encode(2, 2, png::ColorType::Rgba, &pixels);
+            assert_eq!(shape_blank(&text), Some(false), "alpha at byte {alpha}");
+        }
         let text = encode(1, 1, png::ColorType::Rgb, &[0, 0, 0]);
         assert_eq!(shape_blank(&text), Some(false));
+    }
+
+    #[test]
+    fn a_sixteen_bit_alpha_counts_both_bytes() {
+        for (high, low) in [(0, 1), (1, 0)] {
+            let mut bytes = Vec::new();
+            {
+                let mut encoder = png::Encoder::new(&mut bytes, 1, 1);
+                encoder.set_color(png::ColorType::Rgba);
+                encoder.set_depth(png::BitDepth::Sixteen);
+                let mut writer = encoder.write_header().unwrap();
+                writer
+                    .write_image_data(&[0, 0, 0, 0, 0, 0, high, low])
+                    .unwrap();
+            }
+            assert_eq!(shape_blank(&text(&bytes)), Some(false));
+        }
     }
 
     #[test]

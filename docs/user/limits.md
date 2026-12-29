@@ -57,6 +57,12 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
     Selecting or highlighting a mark does not bring them up. Neither the app nor the scorecard
     says so; `rayfin-migrate visual <workbook>` lists each such card (`VIS0703`, "the card draws no
     labels").
+11. **Custom shape images.** The app does not draw the images a workbook uses as marks. In a chart
+    whose card uses one image for all its marks, it draws a circle in the image's place and names
+    the image (`ASM0110`). If every pixel of that image is fully transparent, it paints nothing, as
+    Tableau does, and does not name the image; the label, the tooltip and the actions stay. Without
+    a label, such marks do not show which one is selected. The area that answers a pointer is that
+    of the app's own mark and can be smaller than the image.
 
 ## What is not verified
 

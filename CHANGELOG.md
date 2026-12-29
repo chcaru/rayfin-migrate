@@ -10,6 +10,55 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-28: Paint nothing for a fully transparent custom shape
+
+On a rerun, a chart no longer draws a small ring for marks whose custom shape image is fully
+transparent. Tableau shows nothing there; authors use such an image to show only a label, or to
+give an action a place to click. The label, the tooltip and the actions stay. A label keeps its
+distance to its mark. Where a ring reached over the edge of its pane, the chart no longer keeps room
+for it, so its marks and labels can move by a few pixels, and by more in a chart with many panes.
+
+This holds for a card that uses one image for all its marks; where a field chooses the image, and
+for an image with any visible pixel or one that cannot be decoded, nothing changes. Maps do not
+change.
+
+Across 300 public workbooks, 176 worksheets in 25 workbooks change their drawing, 129 of them
+planned, with and without experimental maps. The note that the shape is not carried (`ASM0110`) no
+longer appears for 290 marks cards on 195 worksheets, or for 270 on 188 with experimental maps.
+Seven of these worksheets had their marks transparent already and look the same. Twelve, or five
+with experimental maps, are drawn as placeholders before and after, with the reason still given
+(`ASM0102`). No query changes and no worksheet changes whether it plans.
+
+The drawing check counts these marks as drawn. In the picture check, 126 zones that show a changed
+chart, in 15 workbooks, were compared before and after. `markColours` goes from fail to pass on 44.
+On 32 of them the ring had a colour that Tableau does not show. On the other twelve, all in one
+workbook, the zone looks no more like Tableau's: the ring covered the small ring that the app draws
+for another, visible image of the chart, and that one has the colour that was missing. These twelve
+still fail as a whole.
+
+`markGeometry` is judged for the first time on 19 zones: 18 pass and one fails. **A rerun can
+therefore show a failing check that was not judged before.** That failure is in a label whose
+letters measure differently from Tableau's; they are the same as before this change. On two zones
+`guideColours` goes from pass to fail: it had matched only pixels of the ring. Taken as a whole,
+seven zones go from fail to pass. One of them still has small rings where Tableau shows filled
+shapes; its `markGeometry` goes from fail to pass only because too few pixels of the ring's colour
+are left to measure. Another 23 go from fail to not evaluable: the saved Tableau evidence has no
+tooltip to compare there, or no mark colour has a shape measured on both sides. No zone that passed
+is lost. These comparisons use saved Tableau pictures, not new Tableau runs.
+
+**Regenerate old assembly input.** The app input format moves from version 19 to 20, and this
+assembler accepts only version 20. `run` writes the new input and builds the app again by itself;
+regenerate an `app-input.json` kept for later from the workbook, or from the Power BI project with
+`power-bi app-input`, then assemble and build the app with the matching kit. The version check
+applies to assembly input, not to a built app. Query texts are unchanged, so kept query results
+stay valid. The new app is judged again; on live data its pages send their queries again. The
+rules print of a Tableau run does not cover the drawing check and is unchanged, so earlier
+verdicts are not listed as stale. They are judged again only when the workbook is run again.
+
+Both Power BI rule prints change, because one listed source file names the new setting. What the
+tool draws and compares for Power BI does not change. On an offline rerun, the scorecard of a
+Power BI report gets a new `rulesPrint` and build commit only.
+
 ## 2026-12-28: Say how many rows of a tile chart have no tile
 
 A row whose value is not a finite number above zero (zero, negative or missing, for example) has no

@@ -19,13 +19,13 @@ const input = parseAppInput(readFileSync(join(repo, 'crates', 'assemble', 'tests
 // machine busy with other builds.
 describe('the golden example', { timeout: 30_000 }, () => {
   it('refuses an input of the version before', () => {
-    const json = JSON.stringify({ ...input, version: 18 });
-    expect(() => parseAppInput(json)).toThrow('assembly input version 18 is not supported (expected 19)');
+    const json = JSON.stringify({ ...input, version: 19 });
+    expect(() => parseAppInput(json)).toThrow('assembly input version 19 is not supported (expected 20)');
   });
 
   it('refuses an input of the next version', () => {
-    const json = JSON.stringify({ ...input, version: 20 });
-    expect(() => parseAppInput(json)).toThrow('assembly input version 20 is not supported (expected 19)');
+    const json = JSON.stringify({ ...input, version: 21 });
+    expect(() => parseAppInput(json)).toThrow('assembly input version 21 is not supported (expected 20)');
   });
 
   it('refuses a page with neither a layout plan nor a page descriptor', () => {
@@ -169,12 +169,20 @@ describe('the golden example', { timeout: 30_000 }, () => {
     expect(source('components/SheetLegend.tsx')).toContain('return <SheetLegend {...props} keptMeasureNames={keptMeasureNames} />;');
     expect(source('sheets/MonthlySales.tsx')).not.toContain('useKeptMeasureNames');
 
-    const faded = await assemble({
+    const withMarks = (set: { readonly opacity?: number; readonly blankShape?: boolean }) => assemble({
       ...wired,
-      sheets: wired.sheets.map((s) => s.id !== sheet.id || s.chart === undefined ? s : { ...s, chart: { ...s.chart, layers: s.chart.layers.map((l) => ({ ...l, opacity: 0.6 })) } }),
+      sheets: wired.sheets.map((s) => s.id !== sheet.id || s.chart === undefined ? s : { ...s, chart: { ...s.chart, layers: s.chart.layers.map((l) => ({ ...l, ...set })) } }),
     }, defaultTemplate());
-    const fadedSource = (file: string): string => String(faded.files.get(`packages/frontend/src/${file}`)).replace(/\s+/g, ' ');
-    expect(fadedSource('dashboards/Overview.tsx')).toMatch(/<SheetMeasureNamesLegend id="legend-names"[^>]* opacity=\{0\.6\}/);
+    const faded = await withMarks({ opacity: 0.6 });
+    const fadedSource = (file: string, app = faded): string => String(app.files.get(`packages/frontend/src/${file}`)).replace(/\s+/g, ' ');
+    for (const app of [faded, await withMarks({ opacity: 0.6, blankShape: true })])
+      expect(fadedSource('dashboards/Overview.tsx', app)).toMatch(/<SheetMeasureNamesLegend id="legend-names"[^>]* opacity=\{0\.6\}/);
+    const unfaded = await withMarks({ blankShape: true });
+    const legend = String(unfaded.files.get('packages/frontend/src/dashboards/Overview.tsx'))
+      .replace(/\s+/g, ' ')
+      .match(/<SheetMeasureNamesLegend id="legend-names"[^>]*>/)?.[0];
+    expect(legend).toBeDefined();
+    expect(legend).not.toContain('opacity=');
     expect(fadedSource('components/SheetLegend.tsx')).toContain('readonly opacity?: number;');
     expect(fadedSource('components/SheetLegend.tsx')).toContain('measures={measures} opacity={opacity}');
 
@@ -188,6 +196,29 @@ describe('the golden example', { timeout: 30_000 }, () => {
     expect(kept({}, members)).toEqual([]);
     predicate = { kind: 'all' };
     expect(kept({}, members)).toEqual(['Sales', 'Profit']);
+  });
+
+  it.each([undefined, 0.6])('paints a blank custom shape at zero opacity with authored opacity %s', async (opacity) => {
+    const sheet = input.sheets.find((s) => s.name === 'Segment Shapes');
+    if (sheet?.chart === undefined) throw new Error('the example has no drawn Segment Shapes');
+    const region = { field: 'region', continuous: false };
+    const written = async (fact: { readonly blankShape?: true }): Promise<string> => {
+      const app = await assemble({
+        ...input,
+        sheets: input.sheets.map((s) => s.id !== sheet.id || s.chart === undefined ? s : {
+          ...s, chart: { ...s.chart, layers: s.chart.layers.map((layer) => ({
+            ...layer, label: [region], labelText: [{ kind: 'field' as const, ...region }], tooltip: [region],
+            ...fact, ...(opacity === undefined ? {} : { opacity }),
+          })) },
+        }),
+      }, defaultTemplate());
+      return String(app.files.get('packages/frontend/src/sheets/SegmentShapes.tsx')).replace(/\s+/g, ' ');
+    };
+    const source = await written({ blankShape: true });
+    expect(source).toMatch(/<Layer mark="shape" color=\{profitColors\}/);
+    expect(source.match(/\bopacity=\{[^}]+\}/g)).toEqual(['opacity={0}']);
+    // Nothing else of the chart changes, and a card without the fact keeps its authored opacity.
+    expect(await written({})).toBe(source.replace(' opacity={0}', opacity === undefined ? '' : ` opacity={${opacity}}`));
   });
 
   it('draws the legends of a sheet refused for its layout from the query the sheet would read', async () => {

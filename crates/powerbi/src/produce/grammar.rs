@@ -115,6 +115,7 @@ fn layer(mark: &str) -> LayerSpec {
         angle: None,
         stack: None,
         opacity: None,
+        blank_shape: false,
         grain: None,
         line_width: None,
         band: None,

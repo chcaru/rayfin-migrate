@@ -46,6 +46,156 @@ fn prepare() -> (rfm_assemble::stages::Prepared, OracleCapture) {
     (prepared, capture)
 }
 
+#[test]
+fn a_chart_of_one_blank_custom_shape_paints_no_mark_and_names_no_image() {
+    use rfm_ir::visual::{MarkType, ShapePlan};
+    use rfm_ir::workbook::ShapeFact;
+
+    let drawn = |name: &str, fact: Option<Option<bool>>, mark: MarkType, bound: bool| {
+        let (mut prepared, capture) = prepare();
+        let plan = prepared
+            .visual
+            .worksheets
+            .iter_mut()
+            .find(|w| w.name == "Sales by Region")
+            .unwrap();
+        let field = bound.then(|| {
+            plan.table
+                .rows
+                .headers
+                .iter()
+                .chain(&plan.table.columns.headers)
+                .next()
+                .unwrap()
+                .field
+                .clone()
+        });
+        plan.layers[0].mark = mark;
+        plan.layers[0].shape = Some(ShapePlan {
+            default: Some(name.to_owned()),
+            field,
+            assignments: Vec::new(),
+        });
+        prepared
+            .workbook
+            .shape_facts
+            .extend(fact.map(|blank| ShapeFact {
+                name: name.to_owned(),
+                blank,
+            }));
+        let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+        let sheet = input
+            .sheets
+            .iter()
+            .find(|s| s.name == "Sales by Region")
+            .unwrap();
+        let layer = &sheet.chart.as_ref().unwrap().layers[0];
+        let named = input
+            .diagnostics
+            .iter()
+            .any(|d| d.code.as_str() == "ASM0110" && d.message.contains(name));
+        (layer.blank_shape, named)
+    };
+    let blank = Some(Some(true));
+    assert_eq!(
+        drawn("Custom/nothing.png", blank, MarkType::Shape, false),
+        (true, false)
+    );
+    assert_eq!(
+        drawn(":custom/nothing.png", blank, MarkType::Shape, false),
+        (true, false)
+    );
+    assert_eq!(
+        drawn("Custom/pin.png", None, MarkType::Shape, false),
+        (false, true)
+    );
+    assert_eq!(
+        drawn("Custom/pin.png", Some(None), MarkType::Shape, false),
+        (false, true)
+    );
+    assert_eq!(
+        drawn("Custom/pin.png", Some(Some(false)), MarkType::Shape, false),
+        (false, true)
+    );
+    assert_eq!(
+        drawn("Custom/nothing.png", blank, MarkType::Circle, false),
+        (false, true)
+    );
+    assert_eq!(
+        drawn("Custom/nothing.png", blank, MarkType::Shape, true),
+        (false, true)
+    );
+}
+
+/// Each marks card is read by its own image and that image's fact, and keeps its authored opacity
+/// and its other notes.
+#[test]
+fn a_blank_custom_shape_beside_a_drawn_one_changes_only_its_own_card() {
+    use rfm_ir::visual::{ColorPlan, MarkType, ShapePlan, SizePlan};
+    use rfm_ir::workbook::ShapeFact;
+
+    let (mut prepared, capture) = prepare();
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Sales Mix")
+        .unwrap();
+    for (card, image) in [(1, "Pins/nothing.png"), (2, "Custom/nothing.png")] {
+        plan.layers[card].mark = MarkType::Shape;
+        plan.layers[card].shape = Some(ShapePlan {
+            default: Some(image.to_owned()),
+            field: None,
+            assignments: Vec::new(),
+        });
+        plan.layers[card].size = Some(SizePlan {
+            default: Some("2".to_owned()),
+            field: None,
+            scale: None,
+        });
+        plan.layers[card].color = Some(ColorPlan {
+            default: None,
+            field: None,
+            scheme: None,
+            opacity: Some("153".to_owned()),
+            combination: None,
+        });
+        prepared.workbook.shape_facts.push(ShapeFact {
+            name: image.to_owned(),
+            blank: Some(image == "Custom/nothing.png"),
+        });
+    }
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let sheet = input.sheets.iter().find(|s| s.name == "Sales Mix").unwrap();
+    let cards: Vec<_> = sheet
+        .chart
+        .as_ref()
+        .unwrap()
+        .layers
+        .iter()
+        .map(|l| (l.plan_layer, l.blank_shape, l.opacity))
+        .collect();
+    assert_eq!(cards, [(1, false, Some(0.6)), (2, true, Some(0.6))]);
+    let notes: Vec<_> = input
+        .diagnostics
+        .iter()
+        .filter(|d| d.code.as_str() == "ASM0110")
+        .filter_map(|d| {
+            d.message
+                .strip_suffix(" is not carried: the library's applies")
+        })
+        .filter(|m| m.contains("hape") || m.contains("mark size `2`"))
+        .collect();
+    assert_eq!(
+        notes,
+        [
+            "the mark size `2` of layer 1",
+            "the mark size `2` of layer 2",
+            "the shape `Pins/nothing.png` of layer 1",
+        ]
+    );
+}
+
 /// The planner's options: the clock read at the capture's time in UTC, as `run` plans with
 /// `--time-zone UTC` (a sheet of the golden workbook reads `TODAY()`).
 fn options() -> rfm_plan::PlanOptions {

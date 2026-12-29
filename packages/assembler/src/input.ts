@@ -1,9 +1,9 @@
-// The assembly input (`rfm_ir::app::AppInput`, version 19), as far as the assembler reads it. The JSON
+// The assembly input (`rfm_ir::app::AppInput`, version 20), as far as the assembler reads it. The JSON
 // Schema snapshot in `crates/ir/tests/snapshots/app_schema__app_input.snap` is the full contract; the
 // plans it embeds are carried through untyped except for the parts read here.
 
 /** Version of the assembly input this assembler reads. */
-export const APP_INPUT_VERSION = 19;
+export const APP_INPUT_VERSION = 20;
 
 export interface AppInput {
   readonly version: number;
@@ -461,6 +461,8 @@ export interface LayerSpec {
   readonly angle?: FieldUseSpec;
   readonly stack?: 'on' | 'off';
   readonly opacity?: number;
+  /** The marks are one custom image with no visible pixel: nothing is painted for them. */
+  readonly blankShape?: boolean;
   readonly grain?: number;
   /** A line's width in pixels, from Tableau's mark size. */
   readonly lineWidth?: number;

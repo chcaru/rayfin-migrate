@@ -32,7 +32,7 @@ use crate::visual::{AxisLines, Direction, LabelScope, ReferenceScope, ShelfKind,
 use crate::{Diagnostics, NodeId};
 
 /// Version of the assembly input's shape. Bump on any change a consumer could observe.
-pub const APP_INPUT_VERSION: u32 = 19;
+pub const APP_INPUT_VERSION: u32 = 20;
 
 /// The assembly input of one workbook.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -1375,6 +1375,10 @@ pub struct LayerSpec {
     /// Mark opacity from 0 to 1, when not opaque.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opacity: Option<f64>,
+    /// The marks are one custom image with no visible pixel: nothing is painted for them, and
+    /// their labels, tooltips and selection stay. Never set on a map ([`MapSpec::shape`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub blank_shape: bool,
     /// The grain whose rows the layer draws (the value of [`ChartSpec::grain`] in its rows),
     /// when the chart has a grain column.
     #[serde(default, skip_serializing_if = "Option::is_none")]

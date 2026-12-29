@@ -3659,7 +3659,10 @@ fn compare_data(
             grain.is_none_or(|g| row.get(g).and_then(Value::as_u64) == layer_grain.map(u64::from))
                 && union.as_ref().is_none_or(|u| u.claims(j, row))
         };
-        let as_written = transparent_as_written(sheet.plan.layers.iter().find(|l| l.index == card));
+        let as_written = transparent_as_written(sheet.plan.layers.iter().find(|l| l.index == card))
+            || spec
+                .and_then(|c| c.layers.get(j))
+                .is_some_and(|l| l.blank_shape);
         let tallied = |fields: &[&str],
                        coordinates: Option<&GeneratedCoordinates>,
                        mut points: Option<&mut [Vec<Vec<Value>>; 2]>| {
@@ -3715,8 +3718,8 @@ fn compare_data(
                     let Some(datum) = item["datum"].as_object() else {
                         continue;
                     };
-                    // A transparent item of a card the workbook draws transparent is drawn as
-                    // written.
+                    // A transparent item of a card the workbook draws transparent, by its opacity
+                    // or by an image with no visible pixel, is drawn as written.
                     if hidden(item).is_some_and(|kind| !(as_written && kind == "transparent"))
                         || (!as_written
                             && layer["markType"] == "rect"

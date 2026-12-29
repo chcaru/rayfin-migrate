@@ -945,7 +945,8 @@ class ChartWriter {
     if (layer.path !== undefined) props.push(attr('path', this.use(layer.path), true));
     if (layer.angle !== undefined) props.push(attr('angle', this.use(layer.angle), true));
     if (layer.stack === 'off') props.push(attr('stack', 'off'));
-    if (layer.opacity !== undefined) props.push(attr('opacity', layer.opacity, true));
+    const opacity = layer.blankShape === true ? 0 : layer.opacity;
+    if (opacity !== undefined) props.push(attr('opacity', opacity, true));
     if (layer.grain !== undefined) props.push(attr('grain', layer.grain, true));
     if (layer.lineWidth !== undefined && layer.size === undefined) props.push(attr('size', layer.lineWidth, true));
     if (layer.band !== undefined) props.push(attr('band', layer.band, true));

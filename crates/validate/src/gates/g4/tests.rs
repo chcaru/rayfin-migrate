@@ -4090,6 +4090,44 @@ fn g4a_does_not_count_a_mark_no_viewer_sees_as_drawn() {
         vec![vec![json!("Central"), json!(501_240.25)]]
     );
 
+    // An image with no visible pixels excuses only the transparent mark, not the covered one.
+    let mut blank = input.clone();
+    for card in &mut blank.sheets[sheet].plan.as_mut().unwrap().layers {
+        card.color = None;
+    }
+    let counts = |input: &AppInput| {
+        let report = g4a(input, Some(&capture), &render);
+        let data = &worksheet(&report, "Sales by Region").data[0];
+        (data.expected, data.rendered, data.hidden)
+    };
+    assert_eq!(counts(&blank), (4, 2, 2));
+    for layer in &mut blank.sheets[sheet].chart.as_mut().unwrap().layers {
+        layer.blank_shape = true;
+    }
+    assert_eq!(counts(&blank), (4, 3, 1));
+    // Only its own card: a blank image on another card of the chart excuses nothing here.
+    let chart = blank.sheets[sheet].chart.as_mut().unwrap();
+    let mut other = chart.layers[0].clone();
+    other.plan_layer = 1;
+    chart.layers[0].blank_shape = false;
+    chart.layers.push(other);
+    assert_eq!(counts(&blank), (4, 2, 2));
+    // Nor when the second card draws the marks and the first one's image is blank.
+    let chart = blank.sheets[sheet].chart.as_mut().unwrap();
+    chart.layers.swap(0, 1);
+    let mut second = render.clone();
+    let drawn = &mut second.dashboards[0].snapshot["charts"][0];
+    drawn["layers"][0]["name"] = json!("rfm_layer_1_2_marks");
+    drawn["grammar"]["panes"][0]["marks"][0]["layer"] = json!(1);
+    let card = drawn["grammar"]["layers"][0].clone();
+    drawn["grammar"]["layers"]
+        .as_array_mut()
+        .unwrap()
+        .push(card);
+    let report = g4a(&blank, Some(&capture), &second);
+    let data = &worksheet(&report, "Sales by Region").data[1];
+    assert_eq!((data.expected, data.rendered, data.hidden), (4, 2, 2));
+
     // A mark the probe judges by a label drawn wholly outside the chart: hidden, even on a card
     // drawn transparent as written (only "transparent" is exempt).
     render.dashboards[0].snapshot["charts"][0]["layers"][0]["items"][3]["hidden"] =
