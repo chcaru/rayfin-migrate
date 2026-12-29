@@ -350,6 +350,7 @@ pub(super) fn compile<'a>(
         let grouping = p.field.kind == FieldKind::Column && p.field.aggregate.is_none();
         match (shape, name) {
             (Shape::Card, "Values")
+            | (Shape::Treemap, "Group" | "Values")
             | (Shape::Column | Shape::Bar | Shape::Line, "Category" | "Y" | "Series") => {}
             _ => {
                 bad_role.get_or_insert_with(|| format!("query.queryState.{name}"));
@@ -441,13 +442,18 @@ pub(super) fn compile<'a>(
     }
     if !shape_roles(shape, &query.roles, &groups) {
         bad_role.get_or_insert_with(|| {
+            let group = if shape == Shape::Treemap {
+                "Group"
+            } else {
+                "Category"
+            };
             if shape != Shape::Card
                 && !query
                     .roles
                     .iter()
-                    .any(|role| role.name.as_str() == "Category" && !role.projections.is_empty())
+                    .any(|role| role.name.as_str() == group && !role.projections.is_empty())
             {
-                owned("query.queryState.Category")
+                format!("query.queryState.{group}")
             } else {
                 owned("query.queryState")
             }
@@ -469,6 +475,9 @@ pub(super) fn compile<'a>(
     }
     if shape == Shape::Line && groups.len() == 2 {
         omissions.push(Omission::Legend);
+    }
+    if shape == Shape::Treemap {
+        omissions.push(Omission::TileLayout);
     }
     if visual.facts.element_format == ElementFormat::Refused {
         return Ok(Err(R::FormatNotApplied.dax_name(Qualified(value.field))));
@@ -628,6 +637,12 @@ fn shape_roles(shape: Shape, roles: &[Role], groups: &[Group<'_>]) -> bool {
     };
     match shape {
         Shape::Card => groups.is_empty() && role_count("Values") == 1,
+        Shape::Treemap => {
+            groups.len() == 1
+                && groups[0].role == "Group"
+                && role_count("Group") == 1
+                && role_count("Values") == 1
+        }
         Shape::Bar | Shape::Column => {
             groups.len() == 1
                 && groups[0].role == "Category"

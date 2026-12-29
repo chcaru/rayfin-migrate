@@ -10,6 +10,29 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-28: Draw a one-group, one-value Power BI treemap as tiles
+
+On a rerun, a treemap with one plain column in Group and one measure or supported aggregate in
+Values can be drawn as tiles. Before, it was refused with `typeNotMapped`. The arrangement and
+colours are ours, and the record names `tileLayout`. A second group, details or tooltips still
+prevent drawing. A treemap that another rule refuses stays not produced, with that rule's reason.
+`power-bi inventory` now reads a treemap's fields and formatting, so its list of diagnostics changes
+for a report that has one. The Power BI source now produces the `tile` mark, so the limit "No source
+produces the mark" is removed from the entry "Add a tile mark to the component library".
+
+In the public projects the tests read, 44 of 377 zones are drawn (42 before) and 333 are
+placeholders (335 before). The two new drawings are one design in two reports. No page and no
+report becomes complete. The values of these two treemaps have not been compared with Power BI.
+A group whose value is zero or negative has no tile, and the page does not say so.
+The published sample's result remains **1 of 7 visuals, not fully compared**.
+
+On an offline rerun, a treemap that is now drawn moves from not produced to produced and not
+compared. Both comparison rule prints change; the offline scorecard of a report without a treemap
+gets a new `rulesPrint` and build commit only. An offline rerun sends no requests. In an opt-in live
+comparison of the published sample, the treemap adds four requests, two of them DAX queries, without
+a capture or with an older one that recorded it as an unknown shape, and eight, four of them DAX
+queries, if the capture shows it. These are estimates from the code, not counts from a run.
+
 ## 2026-12-28: Add a tile mark to the component library
 
 A `tile` layer fills the pane with rectangles. Each rectangle's area is its row's share of the
@@ -17,7 +40,7 @@ sum of the finite sizes above zero. The layer refuses a missing, fixed, scaled o
 a field on rows or columns, a second layer, or a label template. A row with a size of zero or
 below, or a size that is not a finite number, has no tile and is counted in a warning. A label is
 one line, cut at its tile's right edge, and left out where the tile's width or height less 8 px is
-below the label's font size. No source produces the mark.
+below the label's font size.
 
 ## 2026-12-28: Test the part of a clipped mark that its pane shows
 

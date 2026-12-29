@@ -213,6 +213,57 @@ fn a_produced_closed_level_is_judged_by_its_own_record() {
 }
 
 #[test]
+fn a_treemap_with_an_uncounted_top_window_needs_proof_of_its_groups() {
+    let variant = ProjectVariant::new("tile-window");
+    edit(&variant.visual(LINE), |v| {
+        let body = &mut v["visual"];
+        body["visualType"] = json!("treemap");
+        let wells = &mut body["query"]["queryState"];
+        let group = wells["Category"].take();
+        let value = wells["Y"].take();
+        *wells = json!({"Group": group, "Values": value});
+    });
+    let project = variant.open();
+    for (changed, complete, expected, reasons) in [
+        (false, true, Outcome::ProducedValuesMatched, &[][..]),
+        (
+            true,
+            true,
+            Outcome::ProducedValuesFailed,
+            &[Reason::Mismatch(G1Class::MeasureValues)][..],
+        ),
+        (
+            false,
+            false,
+            Outcome::ProducedNotCompared,
+            &[Reason::CompletenessUndecided][..],
+        ),
+    ] {
+        let mut doc = capture();
+        let entry = &mut doc["pages"][0]["visuals"][2];
+        entry["kind"] = json!("treemap");
+        // An engine window with no requested count cannot certify itself; use the group count.
+        entry["window"]["requested"] = json!({"kind": "Top", "count": null});
+        if changed {
+            entry["rows"][1]["cells"][1] = json!("21");
+        }
+        if !complete {
+            entry["rows"].as_array_mut().unwrap().truncate(2);
+            entry["window"]["shownDetailRows"] = json!(2);
+        }
+        let mut fake = Fake {
+            count: complete.then_some(3),
+            ..Default::default()
+        };
+        let out = compare(&project, &doc, &mut fake);
+        let tile = visual(&out, LINE);
+        assert_eq!(tile.values.outcome, expected);
+        assert_eq!(tile.values.reasons, reasons);
+        assert!(fake.counts.iter().any(|id| id == LINE));
+    }
+}
+
+#[test]
 fn an_explicit_sort_on_an_unbound_neighbor_stays_in_the_state_key() {
     for (case, direction) in [
         ("refused-explicit-matching", Some(Direction::Asc)),

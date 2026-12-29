@@ -202,7 +202,8 @@ The inventory reads `barChart` (stacked, not `clusteredBarChart`) and `cardVisua
 bar; the new Card is not drawn. The inventory keeps every role name as saved in `/visual/query/queryState`,
 including ones not listed here, and uses the same field, sort and filter rules as for
 other queries. The keys below are observations from saved files; Microsoft documents
-the corresponding concepts, not these wire spellings.
+the corresponding concepts, not these wire spellings. The inventory also reads `treemap` by
+these rules; the saved files show the roles `Group`, `Details` and `Values`.
 
 | Type | Observed role | What is documented |
 |---|---|---|
@@ -606,7 +607,7 @@ Missing samples are skipped locally; CI sets `RFM_REQUIRE_CORPUS=1` to require t
 
 With these pins, on 2026-12-22 the reader opened 30 reports out of 38 shortcuts and
 marked all 30 reports, 87 of 96 pages and 627 visuals read (571 before stacked bars
-and the new Card). Eight projects were refused, seven for revisions. A read report
+and the new Card). On 2026-12-28, with treemaps read, it was 630 visuals. Eight projects were refused, seven for revisions. A read report
 can still contain recoverable refusals.
 
 On 2026-12-21, the reader opened and read all 29 local model catalogs without a TMDL syntax
@@ -651,10 +652,18 @@ record. A hidden slicer's saved selection may still apply.
 
 ### The closed list of translated queries
 
-The producer draws `card`, `clusteredColumnChart`, `clusteredBarChart`, and `lineChart`.
+The producer draws `card`, `clusteredColumnChart`, `clusteredBarChart`, `lineChart`, and the
+one-group, one-value form of `treemap`.
 A stacked bar (`barChart`) with one value and no series can use the clustered bar path under the
 same query and formatting rules. The record names this substitution as `substitutedFrom: "barChart"`.
 The page and the scorecard do not. Appearance is not compared.
+
+A treemap with one group and one value is drawn as tiles if no other rule refuses it.
+Each tile's area is its value's share of the positive values drawn.
+The arrangement and the colours are ours, and the record names
+`tileLayout` for every drawn treemap. A group whose value is zero or negative has no tile.
+Neither the page nor the scorecard says so.
+
 A stacked or clustered bar can also save two different category columns, the first explicitly shown
 and the second explicitly not shown and not hidden, with one value and no other field wells. If the
 other rules allow it, it is drawn at the first. The app has no drill, so the record names
@@ -671,8 +680,8 @@ been observed.
 
 The new Card (`cardVisual`) is still read for inventory only and
 gets a placeholder for a type without a producer mapping.
-A card has one value, a chart one shown category and one value, and a line may also have
-a series. Tables are a later slice because the app's component library does not yet
+A card has one value, a chart one shown category and one value, a treemap one group and one value,
+and a line may also have a series. Tables are a later slice because the app's component library does not yet
 keep a long table's values in line with its row labels. The citations below document
 the DAX forms the producer uses, not equivalence to the queries that Power BI sends.
 
@@ -705,11 +714,12 @@ than displaying a coerced value.
   auto date hierarchies),
   calculation groups, field parameters, report-local measures, small multiples, a secondary
   axis, show-items-with-no-data, unsupported aggregates or value types, `keepUniqueRows`,
-  a series in a clustered or stacked bar or a column chart, several values in a card or chart, and
-  unsupported ordering. A projection's
+  a series in a clustered or stacked bar or a column chart, several values in a card or chart,
+  a second group, details or tooltips in a treemap, and unsupported ordering. A projection's
   `active` flag is allowed only when it is true and that role contains just one projection.
   The bar with one shown and one closed category field, described above, is the exception.
-  The shape refusal for a missing chart category names `query.queryState.Category`.
+  The shape refusal for a missing chart category names `query.queryState.Category` or, for a
+  treemap, `query.queryState.Group`.
   Native visual calculations that the reader refuses are reported with the reader's code.
   A chart that repeats a grouped column is also refused. A missing parent, a cycle in
   the parent chain, or a visual the reader could not open gets `visualRefused` with the
@@ -721,14 +731,18 @@ than displaying a coerced value.
   its objects can be read and no linked slicer blocks the group. The list slicer itself
   is still a placeholder with `PBI0102`. An otherwise-unplaced member, including
   the `Tooltips` role, zoom, and anomaly detection, is named rather than ignored.
-  An unknown field at the visual file root or in `/position` also makes an otherwise
+  Formatting is the exception: an unknown property of a known formatting object, other than
+  `general` and the second axis, or an unknown member of the container's formatting does not refuse
+  the visual, and the record does not name it.
+  An unknown field at the visual file root or in `/position` makes an otherwise
   drawable visual a `member` placeholder, with the member's path in the record.
 - Drawn visuals list the filter pane, conditional formatting, analytics lines, and drill
   interaction as applicable omissions. A formatting value that is not a literal or a theme
   colour counts as conditional formatting, including in the visual container. A saved
   `isDrillDisabled` or `drillFilterOtherVisuals` setting, or a closed category level, gives
   `drillInteraction`. A line
-  with a series is drawn without a legend, so its colours are not named on the page.
+  with a series is drawn without a legend, so its colours are not named on the page. A treemap
+  names `tileLayout`.
 - A saved logarithmic category, value, or second axis names `logarithmicAxis`:
   the app draws a linear scale.
   A card names `displayUnits` when it saves decimal precision or when its units are not
@@ -741,10 +755,11 @@ than displaying a coerced value.
   compared. With an applicable row limit, the app draws the first rows in the query's
   order. **Where the report saves no order, the order drawn is the tool's order and is
   not checked against Power BI.** Added tie-breakers are unchecked too.
-- Two limits of the app's component library can show with real data. A card draws its
+- Three limits of the app's component library can show with real data. A card draws its
   number at a size set by the card's height, and cuts a number wider than the card at its
   edge, without a sign. A column or line chart writes each category name on one line, so
-  long or many names overlap.
+  long or many names overlap. A treemap writes each group's name on one line, cuts it at the tile's
+  right edge, and leaves it out of a tile too small for a letter; the tile's tooltip still gives it.
 
 ### Saved number formats
 
@@ -864,6 +879,13 @@ A bar with a closed second level that another rule still refuses stays `notProdu
 rule's reason. Both rule prints change; the offline scorecard of a report with no bar that has a
 closed second level gets only a new `rulesPrint` and build commit.
 
+On 2026-12-28, with one-group, one-value treemaps drawn as tiles, the same 377 zones gave
+44 drawn zones on 16 pages and 333 placeholders. No page or report became complete.
+On the offline scorecard a newly drawn treemap moves from `notProduced` to `producedNotCompared`.
+A treemap that a rule still refuses stays `notProduced`, with that rule's reason. Both rule prints
+change; the offline scorecard of a report without a treemap gets only a new `rulesPrint` and build
+commit.
+
 The usual page outcome is `producedNotCompared`: **produced, not compared with Power BI**.
 If any visual or group file in the report received `PBI0008`, every produced page of that
 report instead has `producedFromUnpublishedRevision`: **produced, not compared with Power BI;
@@ -914,13 +936,13 @@ The card gives a reason for each visual, also with exit 5. If every visual that 
 
 The command uses the account already signed in to Azure CLI. Azure CLI must be the Windows installer version and on `PATH`. The command does not sign in, switch accounts, refresh, rebind, publish or change anything in the service. The capacity must be running. A trial capacity has not been tried, and this guide gives no price. Reading definitions requires read and write permission on both items. Refresh history and full model metadata need Write on the dataset. One DAX query reads the model's own state with `INFO` functions, which may need more.
 
-Without repeats, a comparison of the invented project with a capture is expected to send 47 requests, 13 of them DAX queries. Without a capture it is 36, with 8 DAX queries. For the Revenue Opportunities sample it is 40 with 10 if the capture shows both bars, 36 with 8 if it recorded the second bar as an unknown shape, and 32 with 6 without a capture. Reading the definitions can add at most 16 status and result requests. One comparison repeats at most two metadata reads (after 429, 502, 503 or 504) and at most two reads of the model's own state (after 429 or a server error). It waits as long as `Retry-After` says. Without that header it waits one second, then two if the same request fails again. It repeats only if the wait fits the time left. If the header of a metadata read cannot be read, that read is not repeated. A chart query, a count of groups and a request for a definition are never repeated. The limit is 240 seconds before the cards are written, and 30 seconds for each query. These are limits and estimates, not measured times.
+Without repeats, a comparison of the invented project with a capture is expected to send 47 requests, 13 of them DAX queries. Without a capture it is 36, with 8 DAX queries. For the Revenue Opportunities sample it is 48 with 14 if the capture shows all three charts, and 36 with 8 without a capture. With an older capture, it is 44 with 12 if it shows both bars and recorded the treemap as an unknown shape, or 40 with 10 if it recorded both the second bar and the treemap as unknown shapes. Reading the definitions can add at most 16 status and result requests. One comparison repeats at most two metadata reads (after 429, 502, 503 or 504) and at most two reads of the model's own state (after 429 or a server error). It waits as long as `Retry-After` says. Without that header it waits one second, then two if the same request fails again. It repeats only if the wait fits the time left. If the header of a metadata read cannot be read, that read is not repeated. A chart query, a count of groups and a request for a definition are never repeated. The limit is 240 seconds before the cards are written, and 30 seconds for each query. These are limits and estimates, not measured times.
 
 Only an opt-in live comparison sends requests; an offline `rayfin-migrate power-bi run` sends none.
 The request counts are estimates from the code, not counts from a run.
 
-If no earlier check holds the new bar, it is held as follows: offline with `queryNotRun`; in a live
-comparison with `unknownShape` if an older capture recorded it as an unknown shape, or with
+If no earlier check holds the new bar or treemap, it is held as follows: offline with `queryNotRun`;
+in a live comparison with `unknownShape` if an older capture recorded it as an unknown shape, or with
 `noRecord` if there is no capture.
 
 The command reads facts about the workspace, report and model, their definitions, the refresh history, the grouped rows of each supported chart, and counts of those groups. It reads the capture once and does not upload it. If the IDs belong to another report or model, up to 11 requests, any repeats and the status requests are sent, and its definition is read into memory, before the comparison stops. No DAX query is sent in that case. Cards can contain names from the local project and digests of the evidence, so treat them as sensitive. No raw reply is kept. Azure CLI may renew its token cache, and your tenant may log the reads.
@@ -940,7 +962,8 @@ On 27 December 2026 we compared one Power BI report once with rayfin-migrate (co
 In the same session we changed one of the five captured numbers by 1. The tool reported that this chart did not agree.
 
 2026-12-28 update: The tool now also draws a second bar of this report from its files.
-Its values have not been compared. The published result remains **1 of 7 visuals, not fully compared**.
+Its values have not been compared. The tool now also draws a treemap of this report from its files,
+and its values have not been compared either. The published result remains **1 of 7 visuals, not fully compared**.
 
 #### 2026-12-25: Invented project
 
@@ -1212,6 +1235,9 @@ expansion, a column or line chart with several active levels, or a visual whose 
 the reader did not keep may not hold the page. The capture writer must check the saved
 query of every visual on the page before recording an observed empty drill list. That
 check does not read the SDK's drill state.
+A treemap's saved query, if the reader kept it, is checked whether or not the treemap is drawn. An
+explicit sort that the capture does not list, a hierarchy level, or a field saved as not active then
+holds the page.
 
 An ordinary slicer can be in any display mode if its only data setting is the mode,
 it has no saved selection or sync, its filter list has no condition or refused entry,
@@ -1369,7 +1395,7 @@ The full migration path retains source-specific assumptions beyond that descript
 |---|---|
 | A page is a dashboard or a worksheet tab; its parts are zones | A page and its visual containers, of which a dashboard and its zones are one case |
 | A sheet module is a worksheet | A visual, of which a worksheet is one case |
-| The chart description ([packages/kit/src/grammar/types.ts](../../packages/kit/src/grammar/types.ts)) mirrors Tableau's worksheet: rows and columns shelves, one marks card per measure | A description a field-well visual can also fill. The common Power BI charts (column, bar, line, area, scatter, pie, combination) map onto shelves and layers; a card maps to the library's value card; a table to its text table. A matrix, treemap, waterfall, funnel, gauge or KPI needs a new component or a grammar extension |
+| The chart description ([packages/kit/src/grammar/types.ts](../../packages/kit/src/grammar/types.ts)) mirrors Tableau's worksheet: rows and columns shelves, one marks card per measure | A description a field-well visual can also fill. The common Power BI charts (column, bar, line, area, scatter, pie, combination) map onto shelves and layers; a card maps to the library's value card; a table to its text table. A treemap with one group and one value maps onto tiles. A matrix, waterfall, funnel, gauge or KPI needs a new component or a grammar extension |
 | Actions are Tableau's filter and parameter actions; controls are Tableau's filter and parameter controls | Also cross-filtering and cross-highlighting, slicers, drill down and drill through, bookmarks |
 | Formats and defaults are Tableau's (`tableauFormat`, Tableau's fonts and colours, the workbook's locale) | A formatter for Power BI's format strings, and a theme taken from the report |
 | Names (components, files, DOM ids) are derived from Tableau's names | Derived from the source's names, by the same deterministic rule |

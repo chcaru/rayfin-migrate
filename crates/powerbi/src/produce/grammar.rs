@@ -1,4 +1,4 @@
-//! Lower the four supported shapes to the existing planless chart grammar.
+//! Lower the five supported shapes to the existing planless chart grammar.
 
 use rfm_ir::app::{
     ChartSpec, ColorSpec, FieldUseSpec, LayerSpec, QueryFieldRole, QueryFieldType, ShelfItem,
@@ -38,9 +38,18 @@ pub(super) fn chart(shape: Shape, query: &Ready<'_>) -> ChartSpec {
         Shape::Card => "text",
         Shape::Bar | Shape::Column => "bar",
         Shape::Line => "line",
+        Shape::Treemap => "tile",
     });
     match shape {
         Shape::Card => layer.label.push(field(VALUE, true)),
+        Shape::Treemap => {
+            let group = field(&group_alias(0), false);
+            layer.size = Some(field(VALUE, true));
+            layer.label.push(group.clone());
+            layer.tooltip.extend([group, field(VALUE, true)]);
+            layer.label_color = Some(owned("#ffffff"));
+            layer.border = Some(owned("#ffffff"));
+        }
         Shape::Bar | Shape::Column | Shape::Line => {
             let group = group_alias(0);
             let category = discrete(&group);

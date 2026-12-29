@@ -44,7 +44,7 @@ const EXPECTED: &[(&str, SampleCounts)] = &[
     ("fabric-cli-gha", (1, 1, (2, 0), 7, (0, 0), 0, 0)),
     ("oeai", (1, 1, (7, 0), 98, (0, 5), 0, 0)),
     ("pbinextstep", (1, 1, (3, 2), 38, (0, 2), 0, 0)),
-    ("ripbi", (9, 9, (27, 7), 418, (0, 19), 0, 0)),
+    ("ripbi", (9, 9, (27, 7), 421, (0, 19), 0, 0)),
 ];
 
 // Models (read, not read, external) and read objects (tables, columns, measures,
@@ -92,7 +92,7 @@ const EXPECTED_QUERIES: &[(&str, QueryPins)] = &[
     ("fabric-cli-gha", (6, 0, &[("PBI0103", 6)])),
     ("oeai", (63, 63, &[])),
     ("pbinextstep", (28, 25, &[("PBI0103", 2), ("PBI0401", 1)])),
-    ("ripbi", (91, 70, &[("PBI0103", 21)])),
+    ("ripbi", (94, 72, &[("PBI0103", 21), ("PBI0401", 1)])),
 ];
 
 // Produced pages, zones, drawn by chart, placeholders by reason.
@@ -142,11 +142,11 @@ const EXPECTED_PRODUCED: &[(&str, ProducerPins)] = &[
         (
             17,
             113,
-            &[("clusteredBar", 5), ("line", 2)],
+            &[("clusteredBar", 5), ("line", 2), ("treemap", 2)],
             &[
                 ("drillState", 5),
-                ("queryBlocked", 7),
-                ("typeNotMapped", 91),
+                ("queryBlocked", 8),
+                ("typeNotMapped", 88),
                 ("visualGroup", 1),
                 ("visualRefused", 2),
             ],
@@ -503,7 +503,7 @@ fn every_public_project_opens_or_has_a_named_refusal() {
     check_query_counts(
         "total",
         &totals.bindings,
-        (221, 185, &[("PBI0103", 35), ("PBI0401", 1)]),
+        (224, 187, &[("PBI0103", 35), ("PBI0401", 2)]),
     );
     assert_eq!(
         totals.models.objects[7..],

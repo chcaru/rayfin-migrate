@@ -498,6 +498,7 @@ enum Shape {
     #[serde(rename = "clusteredBar")]
     Bar,
     Line,
+    Treemap,
 }
 
 impl Shape {
@@ -507,6 +508,7 @@ impl Shape {
             "clusteredColumnChart" => Self::Column,
             "clusteredBarChart" | "barChart" => Self::Bar,
             "lineChart" => Self::Line,
+            "treemap" => Self::Treemap,
             _ => return None,
         })
     }
@@ -525,6 +527,7 @@ enum Omission {
     UnappliedNumberFormat,
     LogarithmicAxis,
     DisplayUnits,
+    TileLayout,
 }
 
 impl Omission {
@@ -544,6 +547,9 @@ impl Omission {
             Self::LogarithmicAxis => "logarithmicAxis: saved log scale not applied",
             Self::DisplayUnits => {
                 "displayUnits: saved or automatic display units or decimals not applied"
+            }
+            Self::TileLayout => {
+                "tileLayout: tiles placed by size; no tile for a value of zero or below"
             }
         };
         Blocker {

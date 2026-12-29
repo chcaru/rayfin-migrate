@@ -448,6 +448,243 @@ fn bar_record(output: &Production) -> Value {
     zone(&serde_json::to_value(&output.record).unwrap(), "bar").clone()
 }
 
+fn render_tile_candidate(
+    kind: &str,
+    filter: Option<&Value>,
+    edit: impl FnOnce(&mut Value, &str, &str),
+) -> Production {
+    use rfm_testkit::powerbi::{MODEL_SALES, base_card_model, card, column, put_visual};
+
+    let tree = base_card_model();
+    tree.bytes(
+        MODEL_SALES,
+        b"table Sales\n\tcolumn Quantity\n\t\tdataType: int64\n\t\tsortByColumn: Rank\n\tcolumn Rank\n\t\tdataType: int64\n\tcolumn Batch\n\t\tdataType: string\n\tcolumn Collected\n\t\tdataType: dateTime\n\tcolumn Choice\n\t\tdataType: string\n\t\textendedProperty ParameterMetadata = {\"version\":3,\"kind\":2}\n\thierarchy Calendar\n\t\tlevel Collection\n\t\t\tcolumn: Collected\n\tmeasure Total = SUM(Sales[Quantity])\n\tmeasure Peak = MAX(Sales[Quantity])\n",
+    );
+    let mut visual = card();
+    visual["name"] = json!("tiles");
+    if let Some(filter) = filter {
+        visual["filterConfig"] = json!({"filters": [filter]});
+    }
+    let body = &mut visual["visual"];
+    body["visualType"] = json!(kind);
+    let (group, value) = if kind == "clusteredBarChart" {
+        ("Category", "Y")
+    } else {
+        ("Group", "Values")
+    };
+    let wells = &mut body["query"]["queryState"];
+    let mut original_value = wells["Values"].take();
+    original_value["projections"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("active");
+    *wells = json!({});
+    wells[group] = json!({"projections": [{"field": column("Quantity"), "queryRef": "quantity"}]});
+    wells[value] = original_value;
+    edit(body, group, value);
+    put_visual(&tree, "first", "card-folder", &visual);
+    open(tree.root(), Entry::Project).unwrap()
+}
+
+#[test]
+fn a_treemap_uses_its_twin_bars_query_and_names_the_tile_omission() {
+    use rfm_testkit::powerbi::{column, saved_filter};
+
+    let mut filter = saved_filter();
+    filter["field"] = column("Batch");
+    let predicate = &mut filter["filter"]["Where"][0]["Condition"]["In"];
+    predicate["Expressions"][0]["Column"]["Property"] = json!("Batch");
+    predicate["Values"] = json!([[{"Literal":{"Value":"'One'"}}]]);
+    for aggregate in [false, true] {
+        let prepare = |body: &mut Value, group: &str, value: &str| {
+            let wells = &mut body["query"]["queryState"];
+            wells[group]["projections"][0]["format"] = json!("0.0");
+            let projection = &mut wells[value]["projections"][0];
+            projection["format"] = json!("#,##0.00");
+            if aggregate {
+                projection["field"] =
+                    json!({"Aggregation": {"Expression": column("Quantity"), "Function": 0}});
+            }
+        };
+        let filter = aggregate.then_some(&filter);
+        let bar = render_tile_candidate("clusteredBarChart", filter, prepare);
+        let tiles = render_tile_candidate("treemap", filter, prepare);
+        assert_eq!(
+            serde_json::to_value(&tiles.app_input.queries).unwrap(),
+            serde_json::to_value(&bar.app_input.queries).unwrap(),
+            "query, columns or formats differ from the twin bar"
+        );
+        let bar_binding = bar.bindings.iter().next().unwrap();
+        let tile_binding = tiles.bindings.iter().next().unwrap();
+        assert_eq!(
+            serde_json::to_value(&tile_binding.columns).unwrap(),
+            serde_json::to_value(&bar_binding.columns).unwrap()
+        );
+        let sheet = sheet(&tiles.app_input, "tiles");
+        let chart = sheet.chart.as_ref().unwrap();
+        assert!(chart.rows.is_empty() && chart.columns.is_empty());
+        let [layer] = chart.layers.as_slice() else {
+            panic!("expected one tile layer, got {:?}", chart.layers);
+        };
+        let group = json!({"field": "group0", "continuous": false});
+        let value = json!({"field": "value0", "continuous": true});
+        assert_eq!(
+            serde_json::to_value(layer).unwrap(),
+            json!({"planLayer": 0, "mark": "tile", "size": value, "label": [group],
+                "labelColor": "#ffffff", "tooltip": [group, value], "border": "#ffffff"})
+        );
+        let record = serde_json::to_value(&tiles.record).unwrap();
+        let content = &zone(&record, "tiles")["content"];
+        assert_eq!(content["chart"], "treemap");
+        assert_eq!(content["omissions"], json!(["filterPane", "tileLayout"]));
+        assert!(
+            sheet.omissions.iter().any(|omission| {
+                omission.detail
+                    == "tileLayout: tiles placed by size; no tile for a value of zero or below"
+            }),
+            "wrong tileLayout text: {:?}",
+            sheet.omissions
+        );
+    }
+}
+
+#[test]
+fn a_treemap_keeps_a_saved_sort_and_names_a_label_format() {
+    let prepare = |body: &mut Value, _: &str, value: &str| {
+        let field = body["query"]["queryState"][value]["projections"][0]["field"].clone();
+        body["query"]["sortDefinition"] =
+            json!({"sort": [{"field": field, "direction": "Descending"}]});
+        body["objects"] = json!({"labels": [{"properties": {"valueCustomFormatString": "0.0"}}]});
+    };
+    let bar = render_tile_candidate("clusteredBarChart", None, prepare);
+    let tiles = render_tile_candidate("treemap", None, prepare);
+    assert_eq!(
+        serde_json::to_value(&tiles.app_input.queries).unwrap(),
+        serde_json::to_value(&bar.app_input.queries).unwrap()
+    );
+    let record = serde_json::to_value(&tiles.record).unwrap();
+    let content = &zone(&record, "tiles")["content"];
+    assert_eq!(content["order"][0]["source"], "saved");
+    assert_eq!(content["order"][0]["direction"], "descending");
+    assert_eq!(
+        content["omissions"],
+        json!(["filterPane", "tileLayout", "numberFormat"])
+    );
+}
+
+#[test]
+fn a_treemap_outside_the_closed_rule_is_refused_at_its_member() {
+    use rfm_testkit::powerbi::column;
+
+    let mut failures = Vec::new();
+    for (case, reason, detail) in [
+        ("funnel", "typeNotMapped", Some("funnel")),
+        ("donutChart", "typeNotMapped", Some("donutChart")),
+        ("Details", "member", Some("query.queryState.Details")),
+        ("Tooltips", "member", Some("query.queryState.Tooltips")),
+        ("second group with a flag", "drillState", Some("Group")),
+        (
+            "second group without flags",
+            "member",
+            Some("query.queryState"),
+        ),
+        ("second group not shown", "drillState", Some("Group")),
+        (
+            "both fields in the group",
+            "member",
+            Some("query.queryState"),
+        ),
+        ("no group", "member", Some("query.queryState.Group")),
+        ("two values", "severalValues", Some("2")),
+        ("no value", "noValue", None),
+        ("hierarchy", "hierarchyLevel", Some("Group")),
+        ("field parameter", "fieldParameter", Some("'Sales'[Choice]")),
+        (
+            "hidden group",
+            "member",
+            Some("query.queryState.Group.projections.hidden"),
+        ),
+        (
+            "hidden value",
+            "member",
+            Some("query.queryState.Values.projections.hidden"),
+        ),
+        ("plain value column", "noValue", None),
+        ("swapped fields", "member", Some("query.queryState")),
+        ("unknown object", "member", Some("objects.invented")),
+        ("unknown format member", "member", Some("objects.general")),
+    ] {
+        let kind = if matches!(case, "funnel" | "donutChart") {
+            case
+        } else {
+            "treemap"
+        };
+        let output = render_tile_candidate(kind, None, |body, group, value| {
+            let wells = &mut body["query"]["queryState"];
+            let second = json!({"field": column("Batch"), "queryRef": "batch"});
+            match case {
+                "Details" | "Tooltips" => wells[case] = json!({"projections": [second]}),
+                "second group with a flag" | "second group without flags" => {
+                    let groups = wells[group]["projections"].as_array_mut().unwrap();
+                    if case == "second group with a flag" {
+                        groups[0]["active"] = json!(true);
+                    }
+                    groups.push(second);
+                }
+                "second group not shown" => {
+                    let mut second = second;
+                    second["active"] = json!(false);
+                    let groups = wells[group]["projections"].as_array_mut().unwrap();
+                    groups[0]["active"] = json!(true);
+                    groups.push(second);
+                }
+                "both fields in the group" => {
+                    let saved_value = wells.as_object_mut().unwrap().remove(value).unwrap();
+                    let groups = wells[group]["projections"].as_array_mut().unwrap();
+                    groups.push(saved_value["projections"][0].clone());
+                }
+                "no group" | "no value" => {
+                    wells.as_object_mut().unwrap().remove(
+                        if case == "no group" { group } else { value },
+                    );
+                }
+                "two values" => wells[value]["projections"].as_array_mut().unwrap().push(json!({
+                    "field": {"Measure": {"Expression": {"SourceRef": {"Entity": "Sales"}}, "Property": "Peak"}},
+                    "queryRef": "peak"
+                })),
+                "hierarchy" => {
+                    wells[group]["projections"][0]["field"] = json!({"HierarchyLevel":{
+                        "Expression":{"Hierarchy":{"Expression":{"SourceRef":{"Entity":"Sales"}},"Hierarchy":"Calendar"}},
+                        "Level":"Collection"
+                    }});
+                }
+                "field parameter" => wells[group]["projections"][0]["field"] = column("Choice"),
+                "hidden group" => wells[group]["projections"][0]["hidden"] = json!(true),
+                "hidden value" => wells[value]["projections"][0]["hidden"] = json!(true),
+                "plain value column" => wells[value]["projections"][0]["field"] = column("Batch"),
+                "swapped fields" => {
+                    let saved_group = wells[group].take();
+                    wells[group] = wells[value].take();
+                    wells[value] = saved_group;
+                }
+                "unknown object" => body["objects"] = json!({"invented": []}),
+                "unknown format member" => {
+                    body["objects"] =
+                        json!({"general": [{"properties": {"formatString": "0.0", "invented": true}}]});
+                }
+                _ => {}
+            }
+        });
+        let record = serde_json::to_value(&output.record).unwrap();
+        let actual = &zone(&record, "tiles")["content"];
+        let expected = json!({"kind": "placeholder", "reason": reason, "detail": detail});
+        if *actual != expected || !output.app_input.queries.is_empty() {
+            failures.push(format!("{case}: expected {expected}, got {actual}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
 fn assert_bar_matches_twin(stacked: &Production, clustered: &Production) {
     let mut record = bar_record(stacked);
     assert_eq!(record["content"]["kind"], "drawn");
