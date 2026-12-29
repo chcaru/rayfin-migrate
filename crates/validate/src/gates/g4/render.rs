@@ -2,7 +2,8 @@
 //!
 //! The app's fixture build is served from 127.0.0.1 and each dashboard is opened in its own tab
 //! (`fixture.html#<dashboard id>`) with a viewport 100 px larger than the dashboard, so that the
-//! page's padding never squeezes it. The harness waits until every chart the app draws has
+//! page's padding never squeezes it. If the links above still push its foot out, the viewport is
+//! made longer for the screenshots alone. The harness waits until every chart the app draws has
 //! rendered or failed, the fonts are loaded and the zones have stopped moving, then reads the
 //! probe snapshot (`__rfmProbe.snapshot({ seen: true })`, see `packages/kit/src/probe.ts`: every
 //! drawn item says whether a viewer can see it), every zone's
@@ -647,6 +648,7 @@ fn read_seen(tab: &Tab, out: &mut DashboardRender) -> Result<(), CdpError> {
 
 /// Reads the evidence and takes the screenshots `take` asks for from a settled page. A failure
 /// is recorded in [`DashboardRender::evidence_failures`]; only a closed connection is an error.
+/// It may leave the viewport longer, so nothing reads the page's layout after it.
 fn capture(tab: &Tab, take: Take, out: &mut DashboardRender) -> Result<(), CdpError> {
     let selector = format!("[data-rfm-dashboard='{}']", out.dom_id.replace('\'', "\\'"));
     let selector_js = serde_json::to_string(&selector).unwrap_or_default();
@@ -675,15 +677,37 @@ fn capture(tab: &Tab, take: Take, out: &mut DashboardRender) -> Result<(), CdpEr
                 .push(format!("reading the evidence failed: {message}")),
         }
     }
-    let rect = evaluate(format!(
-        "(() => {{ const r = document.querySelector({selector_js})?.getBoundingClientRect(); \
-         return r ? {{ x: r.left, y: r.top, width: r.width, height: r.height }} : null; }})()"
-    ))?;
-    let Ok(Some(rect)) = rect.map(|r| serde_json::from_value::<PixelRect>(r).ok()) else {
+    // The dashboard in the viewport, the row it ends at, and the viewport's size.
+    let placed = || -> Result<Option<(PixelRect, i64, i64, i64)>, CdpError> {
+        let read = evaluate(format!(
+            "(() => {{ const r = document.querySelector({selector_js})?.getBoundingClientRect(); \
+             return r ? [{{ x: r.left, y: r.top, width: r.width, height: r.height }}, \
+             Math.ceil(r.bottom), innerWidth, innerHeight] : null; }})()"
+        ))?;
+        Ok(read.ok().and_then(|r| serde_json::from_value(r).ok()))
+    };
+    let mut at = placed()?;
+    // Nothing below the viewport is painted. The viewport is made to end at the dashboard's foot,
+    // not at the page's: the app's padding below keeps the page scrolling, so nothing moves.
+    if let Some((_, foot, width, height)) = at
+        && foot > height
+    {
+        tab.call(
+            "Emulation.setDeviceMetricsOverride",
+            json!({ "width": width, "height": foot, "deviceScaleFactor": 1, "mobile": false }),
+        )?;
+        at = placed()?;
+    }
+    let Some((rect, foot, _, height)) = at else {
         out.evidence_failures
             .push("the dashboard element is not in the page".into());
         return Ok(());
     };
+    if foot > height {
+        out.evidence_failures
+            .push("the dashboard does not fit the viewport".into());
+        return Ok(());
+    }
     if take.screenshot {
         match screenshot(tab, rect)? {
             Ok(png) => out.screenshot = Some(png),
@@ -929,6 +953,135 @@ impl Drop for Tab {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gates::evidence::similarity::Image;
+
+    const PICTURE_PAGE: &str = r"<!doctype html><meta charset='utf-8'>
+<link rel='icon' href='data:,'>
+<style>
+html, body { margin: 0; }
+main { box-sizing: border-box; min-height: 100vh; display: flex; flex-direction: column;
+       align-items: center; gap: 16px; padding: 24px; overflow: auto; }
+header { width: 300px; height: 20px; background: magenta; }
+.tall header { height: 160px; }
+.moves header { height: calc(361px - 100vh); }
+.moves main::after, .scrolls main::after { content: ''; flex: none; height: 200px; }
+#dashboard { position: relative; flex: none; width: 300px; height: 200px; background: white; }
+.growing #dashboard { height: calc(100vh - 59px); }
+.stripe { position: absolute; left: 7px; top: 1px; bottom: 1px; width: 1px; background: black; }
+.top, .bottom { position: absolute; left: 0; right: 0; height: 1px; }
+.top { top: 0; background: red; }
+.bottom { bottom: 0; background: blue; }
+.isolated #dashboard, .isolated header { background: transparent; }
+.isolated .bottom { background: lime; }
+</style>
+<main><header></header><div id='dashboard' data-rfm-dashboard='d'>
+<div class='top'></div><div class='stripe'></div><div class='bottom'></div>
+</div></main>
+<script>
+const html = document.documentElement;
+html.classList.add(location.hash.slice(1));
+const initialWidth = html.clientWidth;
+addEventListener('resize', () => {
+  if (html.clientWidth !== initialWidth) console.warn('the scroll bar moved');
+  if (['#fits', '#scrolls'].includes(location.hash)) console.warn('a fitting page was resized');
+});
+globalThis.__rfmProbe = {
+  snapshot: (o) => (o?.seen ? { seen: true, height: innerHeight } : {}),
+  evidence: () => ({ height: innerHeight }),
+  isolateMarks: (on) => html.classList.toggle('isolated', on),
+};
+</script>";
+
+    fn capture_page(fragment: &str) -> DashboardRender {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("index.html"), PICTURE_PAGE).unwrap();
+        let server = StaticServer::start(dir.path()).unwrap();
+        let browser = Browser::launch(&LaunchOptions::default()).expect("a browser");
+        let mut out = DashboardRender {
+            dom_id: "d".into(),
+            ..DashboardRender::default()
+        };
+        observe_with(
+            browser.cdp(),
+            &format!("{}/index.html#{fragment}", server.origin()),
+            (400, 300),
+            &BTreeMap::new(),
+            None,
+            Take {
+                evidence: true,
+                screenshot: true,
+            },
+            &mut out,
+        )
+        .unwrap();
+        assert!(out.settled);
+        out
+    }
+
+    #[test]
+    #[ignore = "needs a Chromium-family browser"]
+    fn capture_paints_every_row_of_both_pictures() {
+        // `moves` ends one row below the viewport, and stands one row higher in the longer one.
+        for page in ["tall", "moves"] {
+            let out = capture_page(page);
+            assert!(
+                out.evidence_failures.is_empty(),
+                "{page}: {:?}",
+                out.evidence_failures
+            );
+            assert!(out.console.is_empty(), "{page}: {:?}", out.console);
+            for (png, bottom, background) in [
+                (out.screenshot.as_deref(), [0, 0, 255, 255], [255; 4]),
+                (out.marks.as_deref(), [0, 255, 0, 255], [0; 4]),
+            ] {
+                let image = Image::decode_png(png.expect("a dashboard picture")).unwrap();
+                assert_eq!((image.width, image.height), (300, 200));
+                for y in 0..image.height {
+                    for x in 0..image.width {
+                        let expected = match (x, y) {
+                            (_, 0) => [255, 0, 0, 255],
+                            (_, 199) => bottom,
+                            (7, _) => [0, 0, 0, 255],
+                            _ => background,
+                        };
+                        assert_eq!(image.pixel(x, y), expected, "{page}: column {x}, row {y}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "needs a Chromium-family browser"]
+    fn capture_reads_evidence_and_cover_in_the_original_viewport() {
+        let out = capture_page("tall");
+        assert_eq!(out.evidence["height"], 300);
+        assert_eq!(out.snapshot["height"], 300);
+    }
+
+    #[test]
+    #[ignore = "needs a Chromium-family browser"]
+    fn capture_does_not_resize_when_the_dashboard_fits() {
+        // `scrolls` has content below a dashboard that fits.
+        for page in ["fits", "scrolls"] {
+            let out = capture_page(page);
+            assert!(out.console.is_empty(), "{page}: {:?}", out.console);
+            assert!(out.screenshot.is_some(), "{page}");
+            assert!(out.marks.is_some(), "{page}");
+        }
+    }
+
+    #[test]
+    #[ignore = "needs a Chromium-family browser"]
+    fn capture_takes_no_picture_of_a_dashboard_that_never_fits() {
+        // `growing` ends one row below the viewport, however long it is made.
+        let out = capture_page("growing");
+        assert!(out.screenshot.is_none() && out.marks.is_none());
+        assert_eq!(
+            out.evidence_failures,
+            ["the dashboard does not fit the viewport"]
+        );
+    }
 
     /// A page whose chart draws at once and whose legend's copy of the query answers 1.5 s later,
     /// as a legend running its sheet's query itself does on a slow or throttled model.

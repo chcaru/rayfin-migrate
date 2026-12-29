@@ -10,6 +10,18 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-29: Take dashboard pictures to the last row
+
+When the links above a dashboard wrap onto several lines, they can push its bottom below the
+browser window. The dashboard and marks-only pictures kept their size, but their bottom rows
+were blank. The window is now made longer for the two pictures, and both show the whole dashboard.
+A dashboard that still does not fit is not pictured: its mark colours, guide colours and mark
+geometry are then not evaluable, and it gets no similarity score. On a new run, these three checks
+and the similarity scores can change in either direction for zones that reach the bottom of an
+affected page. The page's own score, the order in which a reviewer sees its zones and whether a
+zone is marked for a reviewer can change with them. Other pages are pictured as before. The
+generated app and the saved Tableau captures do not change.
+
 ## 2026-12-28: Paint nothing for a fully transparent custom shape
 
 On a rerun, a chart no longer draws a small ring for marks whose custom shape image is fully
