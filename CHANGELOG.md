@@ -10,6 +10,25 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-29: Press a show/hide button in a capture
+
+A scenario for `oracle capture` or `oracle evidence` can use `pressButton` to click the middle of
+a show/hide button once. It names the button, the dashboard zone it should change, and whether
+that zone should be shown afterwards. The step holds only if Tableau lists the zone and the page
+shows it in the opposite state before the click, then in the requested state within about a minute,
+and still so when read again at least 300 ms later, on the same sheet. A failed step says why.
+Tableau's flag does not decide the outcome: `visible` in a capture may still reflect the opening
+state. Once the button has been clicked, the view reloads before the next scenario, even if the
+step failed. The step was tried on one public dashboard with two such buttons.
+
+Two limits of evidence are older than this step and apply to it. After a press or a selection by
+click, evidence can lack tooltips, the lists of drop-down filters and slider stops, and says so.
+Once a step has shown or hidden a zone, its mark colours and its marks-only picture can include
+marks that a viewer does not see, even where the colours are called complete. Nothing
+presses a button in the generated app: `migrate data` stops when it is asked to replay a scenario
+with this step, and names the step; `run` and `assemble` go on, and G3 reports the scenario as not
+evaluable. Existing scenarios, captures and generated apps do not change.
+
 ## 2026-12-29: Take dashboard pictures to the last row
 
 When the links above a dashboard wrap onto several lines, they can push its bottom below the

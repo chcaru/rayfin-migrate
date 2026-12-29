@@ -1,5 +1,6 @@
 //! The capture flow: one tab, one view, every scenario.
 
+use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -529,6 +530,19 @@ impl Session<'_> {
                     },
                     Err(failure) => Outcome::Failed(failure),
                 }
+            } else if let Step::PressButton {
+                button,
+                zone,
+                shown,
+            } = step
+            {
+                match self.press_button(*button, *zone, *shown)? {
+                    Ok(ms) => Outcome::Ok {
+                        value: Value::Null,
+                        ms,
+                    },
+                    Err(failure) => Outcome::Failed(failure),
+                }
             } else {
                 let args = json!({
                     "step": step,
@@ -582,6 +596,10 @@ impl Session<'_> {
             Outcome::Ok { .. } => self.verify(baseline)?,
             Outcome::Failed(failure) => Some(failure.to_string()),
         };
+        // The state compared above does not say which zones a press left shown.
+        if self.tab.pressed.get() {
+            problem.get_or_insert_with(|| "a button was pressed since it was loaded".to_owned());
+        }
         if let Some(why) = &problem {
             self.diagnostics.push(Diagnostic::warning(
                 codes::RESET_RELOADED,
@@ -1160,6 +1178,8 @@ pub(super) struct Tab {
     call_timeout: Duration,
     /// Keeps a forced time zone on every frame the page attaches, when one is forced.
     zone: Option<ZoneWatch>,
+    /// Whether a button was pressed in the page since it was last loaded.
+    pub(super) pressed: Cell<bool>,
 }
 
 /// Forces a time zone on each frame the page attaches, before the frame runs a script: the page
@@ -1281,6 +1301,7 @@ impl Tab {
             session_id: String::new(),
             call_timeout: timeout,
             zone: None,
+            pressed: Cell::new(false),
         };
         let attached = cdp.call(
             None,
@@ -1411,6 +1432,7 @@ impl Tab {
         url: &str,
         timeout: Duration,
     ) -> Result<Result<(), String>, OracleError> {
+        self.pressed.set(false);
         let loaded = self
             .cdp
             .subscribe(Some(&self.session_id), "Page.loadEventFired");

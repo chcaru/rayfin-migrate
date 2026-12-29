@@ -6,13 +6,15 @@
 
 use std::time::Duration;
 
-use rfm_ir::oracle::{DomainCapture, FailureReason, FilterCapture, FilterDomains};
+use rfm_ir::oracle::{
+    DomainCapture, FailureReason, FilterCapture, FilterDomains, Scenario, Size, Step,
+};
 use serde_json::{Value, json};
 
-use super::evidence::EVIDENCE_JS;
+use super::evidence::{EVIDENCE_JS, Frame, restore_on_a_fixture};
 use super::host::{HostServer, ORACLE_JS};
 use super::payload;
-use super::session::{Tab, VIEW_ERROR_JS};
+use super::session::{Applied, Session, Tab, VIEW_ERROR_JS};
 use super::{Browser, CaptureOptions, LaunchOptions};
 
 const TIMEOUT: Duration = Duration::from_secs(20);
@@ -974,6 +976,426 @@ fn a_forced_time_zone_reaches_a_frame_from_another_site() {
     let clock = tab.clock().expect("every frame runs in the forced zone");
     assert_eq!(clock.time_zone, "Pacific/Kiritimati");
     assert!(clock.forced);
+}
+
+/// One fixture at two loopback origins: the host owns the API flags and the frame draws the
+/// zones. They can agree, disagree, or agree briefly, without changing the resettable state.
+const BUTTON_PAGE: &str = r#"<!doctype html><meta charset="utf-8">
+<style>
+body { margin: 0; overflow: hidden }
+iframe { position: absolute; left: 31px; top: 27px; width: 469px; height: 360px; border: 0 }
+.tab-zone { position: absolute; width: 80px; height: 40px }
+#tabZoneId17 { left: 80px; top: 60px }
+#tabZoneId21 { left: 180px; top: 120px; background: green }
+#tabZoneId33 { left: 180px; top: 180px; background: blue }
+#tabZoneId27 { left: 113px; top: 73px; width: 14px; height: 14px; background: red }
+</style>
+<div id="viz"></div>
+<script>/* ORACLE */</script>
+<script>
+const mode = location.hash.slice(1);
+const coords = (e) => [e.clientX, e.clientY, e.isTrusted];
+if (location.hostname === 'localhost') {
+  document.body.insertAdjacentHTML('beforeend', `
+    <button class="tab-zone" id="tabZoneId17">Toggle</button>
+    <div class="tab-zone" id="tabZoneId21" hidden></div>
+    <div class="tab-zone" id="tabZoneId33" hidden></div>
+    <div class="tab-zone" id="tabZoneId27" hidden></div>`);
+  const button = document.getElementById('tabZoneId17');
+  const panel = document.getElementById('tabZoneId21');
+  const other = document.getElementById('tabZoneId33');
+  if (mode === 'outside') button.style.left = '418px';
+  if (mode === 'covered') document.getElementById('tabZoneId27').hidden = false;
+  if (mode === 'already') panel.hidden = false;
+  if (mode === 'missing') panel.remove();
+  if (mode === 'late') {
+    button.hidden = true;
+    setTimeout(() => { button.hidden = false; }, 3000);
+  }
+  document.addEventListener('click', (e) => {
+    parent.postMessage({ click: coords(e), pressed: e.target === button }, '*');
+  }, true);
+  addEventListener('message', ({ source, data }) => {
+    if (source !== parent) return;
+    panel.hidden = !data.panel;
+    other.hidden = !data.other;
+  });
+} else {
+  const viz = document.getElementById('viz');
+  const panel = { id: 21, type: 'blank', isVisible: mode === 'already' };
+  const other = { id: 33, type: 'blank', isVisible: false };
+  const objects = mode === 'missing' ? [other] : [panel, other];
+  const book = { activeSheet: { name: 'Board', sheetType: 'dashboard', objects },
+    getParametersAsync: async () => [], revertAllAsync: async () => {
+      if (mode !== 'revert-closes') return;
+      panel.isVisible = false;
+      frame.contentWindow.postMessage({ panel: false, other: false }, '*');
+    } };
+  viz.workbook = book;
+  // HostServer serves only fixed paths. The fragment selects the case; a different path
+  // ensures that navigating to the original address again loads a document.
+  history.replaceState(null, '', '/index.html' + location.hash);
+  const loads = Number(sessionStorage.loads || 0) + 1;
+  sessionStorage.loads = loads;
+  const clicks = [];
+  window.pressLog = { loads, clicks };
+  document.addEventListener('click', (e) => clicks.push(coords(e)), true);
+  document.addEventListener('mousemove', (e) => { pressLog.mouse = coords(e); });
+  const frame = document.createElement('iframe');
+  frame.src = 'http://localhost:' + location.port + '/' + location.hash;
+  frame.onload = () => viz.dispatchEvent(new Event('firstinteractive'));
+  let pageOnlyShown = false;
+  addEventListener('message', ({ source, data }) => {
+    if (source !== frame.contentWindow || !data.click) return;
+    clicks.push(data.click);
+    if (!data.pressed || mode === 'nothing') return;
+    const draw = (panel, other) => frame.contentWindow.postMessage({ panel, other }, '*');
+    const show = !panel.isVisible;
+    switch (mode) {
+      case 'other-zone': other.isVisible = true; draw(false, true); break;
+      case 'flag-only': panel.isVisible = true; break;
+      case 'page-only':
+        pageOnlyShown = !pageOnlyShown;
+        draw(pageOnlyShown, false);
+        break;
+      case 'another-sheet':
+        book.activeSheet = { ...book.activeSheet, name: 'Other board' };
+        panel.isVisible = true;
+        draw(true, false);
+        break;
+      case 'slow':
+        setTimeout(() => { panel.isVisible = show; draw(show, false); }, 1000);
+        break;
+      case 'unlisted':
+        book.activeSheet = { ...book.activeSheet, objects: [other] };
+        draw(true, false);
+        break;
+      case 'on-leave':
+        // The mouse leaves the button only when the wait for the panel is over.
+        document.addEventListener('mousemove', (e) => {
+          if (e.clientX || e.clientY) return;
+          panel.isVisible = true;
+          draw(true, false);
+        });
+        break;
+      case 'briefly':
+        panel.isVisible = true;
+        draw(true, false);
+        setTimeout(() => { panel.isVisible = false; draw(false, false); }, 250);
+        break;
+      default: panel.isVisible = show; draw(show, false);
+    }
+  });
+  document.body.append(frame);
+}
+</script>"#;
+
+fn button_fixture() -> (HostServer, Browser, CaptureOptions) {
+    let server =
+        HostServer::start(BUTTON_PAGE.replace("/* ORACLE */", ORACLE_JS)).expect("fixture server");
+    let mut launch = LaunchOptions::default();
+    launch
+        .extra_args
+        .push("--force-device-scale-factor=1".into());
+    let browser = Browser::launch(&launch).expect("a browser for the press fixture");
+    let options = CaptureOptions {
+        viewport: Size {
+            width: 500,
+            height: 400,
+        },
+        activation_timeout: Duration::from_secs(2),
+        load_retries: 0,
+        ..CaptureOptions::default()
+    };
+    (server, browser, options)
+}
+
+fn button_session<'a>(
+    server: &HostServer,
+    browser: &Browser,
+    options: &'a CaptureOptions,
+    case: &str,
+) -> Session<'a> {
+    let mut session = Session {
+        tab: Tab::open(browser.cdp(), options).expect("fixture tab"),
+        options,
+        page_url: format!("{}#{case}", server.url()),
+        diagnostics: rfm_ir::Diagnostics::new(),
+        findings: payload::Findings::default(),
+    };
+    session
+        .load()
+        .unwrap_or_else(|e| panic!("{case}: fixture load: {e}"));
+    session
+}
+
+fn apply_presses(session: &Session<'_>, shown: &[bool]) -> Applied {
+    session
+        .apply_steps(&Scenario {
+            id: "presses".into(),
+            steps: shown
+                .iter()
+                .map(|&shown| Step::PressButton {
+                    button: 17,
+                    zone: 21,
+                    shown,
+                })
+                .collect(),
+        })
+        .expect("drive the press through the session")
+}
+
+fn press_log(session: &Session<'_>) -> Value {
+    let read = session
+        .tab
+        .call(
+            "Runtime.evaluate",
+            json!({ "expression": "pressLog", "returnByValue": true }),
+            TIMEOUT,
+        )
+        .expect("fixture click and load counts");
+    assert!(read.get("exceptionDetails").is_none(), "{read}");
+    read["result"]["value"].clone()
+}
+
+fn press_readings(session: &Session<'_>, zone: i64) -> (Option<bool>, bool) {
+    let sheet = session
+        .layout()
+        .expect("layout call")
+        .expect("layout")
+        .sheet
+        .expect("a sheet");
+    let by_api = sheet
+        .layout()
+        .1
+        .iter()
+        .find(|o| o.id == zone)
+        .map(|o| o.visible);
+    let frame = Frame::attach_bare(&session.tab).expect("observe the fixture frame");
+    let rendered = frame
+        .evaluate(
+            &format!("(document.getElementById('tabZoneId{zone}')?.offsetWidth ?? 0) > 0"),
+            TIMEOUT,
+        )
+        .expect("fixture DOM visibility");
+    (
+        by_api,
+        rendered.as_bool().expect("DOM visibility is boolean"),
+    )
+}
+
+#[test]
+#[ignore = "needs a browser"]
+fn a_press_opens_and_a_second_press_closes() {
+    let (server, browser, options) = button_fixture();
+    for (case, flag) in [
+        ("toggle", true),
+        ("page-only", false),
+        ("slow", true),
+        ("late", true),
+    ] {
+        let session = button_session(&server, &browser, &options, case);
+        let opening = apply_presses(&session, &[true]);
+        assert!(
+            opening.failure.is_none(),
+            "{case}: opening: {:?}",
+            opening.failure
+        );
+        assert_eq!(press_readings(&session, 21), (Some(flag), true), "{case}");
+        let log = press_log(&session);
+        assert_eq!(log["clicks"], json!([[120, 80, true]]), "{case}");
+        assert_eq!(
+            log["mouse"],
+            json!([0, 0, true]),
+            "{case}: the mouse stayed on the button"
+        );
+        drop(session);
+
+        let session = button_session(&server, &browser, &options, case);
+        let both = apply_presses(&session, &[true, false]);
+        assert!(
+            both.failure.is_none(),
+            "{case}: open and close: {:?}",
+            both.failure
+        );
+        assert_eq!(both.steps_ms.len(), 2, "{case}");
+        assert_eq!(press_readings(&session, 21), (Some(false), false), "{case}");
+        assert_eq!(
+            press_log(&session)["clicks"],
+            json!([[120, 80, true], [120, 80, true]]),
+            "{case}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs a browser"]
+fn a_press_that_does_something_else_fails() {
+    let (server, browser, options) = button_fixture();
+    for (case, sheet, flag, page) in [
+        ("nothing", "Board", Some(false), false),
+        ("other-zone", "Board", Some(false), false),
+        ("flag-only", "Board", Some(true), false),
+        ("briefly", "Board", Some(false), false),
+        ("on-leave", "Board", Some(false), false),
+        ("unlisted", "Board", None, true),
+        ("another-sheet", "Other board", Some(true), true),
+    ] {
+        let session = button_session(&server, &browser, &options, case);
+        let outcome = apply_presses(&session, &[true]);
+        let failure = outcome
+            .failure
+            .unwrap_or_else(|| panic!("{case}: a wrong press held"));
+        assert_eq!(
+            failure.reason,
+            FailureReason::StepFailed,
+            "{case}: {failure}"
+        );
+        let reading =
+            format!("zone 21 is Seen {{ sheet: {sheet:?}, by_api: {flag:?}, on_page: {page} }}");
+        assert!(
+            failure.message.starts_with("pressButton: "),
+            "{case}: {failure}"
+        );
+        assert!(failure.message.contains(&reading), "{case}: {failure}");
+        assert_eq!(
+            press_log(&session)["clicks"],
+            json!([[120, 80, true]]),
+            "{case}"
+        );
+        if case == "other-zone" {
+            assert_eq!(press_readings(&session, 33), (Some(true), true));
+        }
+        if case == "on-leave" {
+            assert_eq!(press_readings(&session, 21), (Some(true), true));
+        }
+    }
+}
+
+#[test]
+#[ignore = "needs a browser"]
+fn a_press_that_cannot_be_made_is_not_made() {
+    let (server, browser, options) = button_fixture();
+    for (case, shown, message) in [
+        (
+            "covered",
+            true,
+            "button 17 is covered at its middle by zone 27",
+        ),
+        ("outside", true, "button 17 is not wholly on screen"),
+        ("already", true, "by_api: Some(true), on_page: true"),
+        ("nothing", false, "by_api: Some(false), on_page: false"),
+        ("missing", true, "by_api: None, on_page: false"),
+    ] {
+        let session = button_session(&server, &browser, &options, case);
+        let outcome = apply_presses(&session, &[shown]);
+        assert_eq!(press_log(&session)["clicks"], json!([]), "{case}: clicked");
+        let failure = outcome
+            .failure
+            .unwrap_or_else(|| panic!("{case}: an impossible press held"));
+        assert_eq!(
+            failure.reason,
+            FailureReason::StepFailed,
+            "{case}: {failure}"
+        );
+        assert!(failure.message.contains(message), "{case}: {failure}");
+    }
+}
+
+#[test]
+#[ignore = "needs a browser"]
+fn the_view_reloads_after_a_successful_or_failed_press() {
+    let (server, browser, options) = button_fixture();
+    for (case, succeeded) in [("toggle", true), ("other-zone", false)] {
+        let mut session = button_session(&server, &browser, &options, case);
+        let baseline = session
+            .read_state()
+            .expect("state call")
+            .expect("opening state");
+        assert_eq!(press_readings(&session, 21), (Some(false), false), "{case}");
+        assert_eq!(press_log(&session)["loads"], 1, "{case}");
+        let outcome = apply_presses(&session, &[true]);
+        assert_eq!(
+            outcome.failure.is_none(),
+            succeeded,
+            "{case}: {:?}",
+            outcome.failure
+        );
+        assert_eq!(
+            (
+                press_readings(&session, 21).1,
+                press_readings(&session, 33).1
+            ),
+            (succeeded, !succeeded),
+            "{case}: the fired click left a panel on the page"
+        );
+        session
+            .reset(&baseline)
+            .expect("reset call")
+            .expect("reset after a press");
+        assert_eq!(
+            press_log(&session)["loads"],
+            2,
+            "{case}: expected exactly one reload after the press"
+        );
+        assert_eq!(press_readings(&session, 21), (Some(false), false), "{case}");
+        assert_eq!(press_readings(&session, 33), (Some(false), false), "{case}");
+        session
+            .reset(&baseline)
+            .expect("reset call")
+            .expect("reset without a press");
+        assert_eq!(
+            press_log(&session)["loads"],
+            2,
+            "{case}: reset without a press must not reload"
+        );
+    }
+}
+
+/// At two device pixels to the CSS pixel the click lands on the same middle.
+#[test]
+#[ignore = "needs a browser"]
+fn a_press_lands_on_the_middle_at_two_device_pixels() {
+    let (server, _, options) = button_fixture();
+    let mut launch = LaunchOptions::default();
+    launch
+        .extra_args
+        .push("--force-device-scale-factor=2".into());
+    let browser = Browser::launch(&launch).expect("a browser at two device pixels");
+    let options = CaptureOptions {
+        device_scale_factor: 2.0,
+        ..options
+    };
+    let session = button_session(&server, &browser, &options, "toggle");
+    let applied = apply_presses(&session, &[true]);
+    assert_eq!(press_log(&session)["clicks"], json!([[120, 80, true]]));
+    assert!(applied.failure.is_none(), "{:?}", applied.failure);
+}
+
+/// Tableau's revert closes the panel; evidence's restore of the sheet opens it again. Whether
+/// the restore then succeeds is not judged here.
+#[test]
+#[ignore = "needs a browser"]
+fn evidence_presses_again_when_it_restores_a_sheet() {
+    let (server, browser, options) = button_fixture();
+    let session = button_session(&server, &browser, &options, "revert-closes");
+    let scenario = Scenario {
+        id: "open".into(),
+        steps: vec![Step::PressButton {
+            button: 17,
+            zone: 21,
+            shown: true,
+        }],
+    };
+    let applied = session.apply_steps(&scenario).expect("steps");
+    assert!(applied.failure.is_none(), "{:?}", applied.failure);
+    let (restored, session) = restore_on_a_fixture(&browser, session, &scenario, "Board");
+    assert_eq!(
+        press_log(&session)["clicks"],
+        json!([[120, 80, true], [120, 80, true]]),
+        "{restored:?}"
+    );
+    assert_eq!(press_readings(&session, 21), (Some(true), true));
 }
 
 /// A stand-in for Tableau's application model, with minified names around the data's own:

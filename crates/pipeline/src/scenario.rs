@@ -684,6 +684,12 @@ fn apply_steps(
             }
             // Activating a sheet changes what is shown, not what any worksheet computes.
             Step::ActivateSheet { .. } => {}
+            // Nothing here presses a button of the app, so the state cannot be claimed.
+            Step::PressButton { .. } => {
+                return Err(fail(
+                    "a button's press is for captures only: a replay cannot make it".to_owned(),
+                ));
+            }
             Step::ApplyRelativeDateFilter {
                 worksheet,
                 field,

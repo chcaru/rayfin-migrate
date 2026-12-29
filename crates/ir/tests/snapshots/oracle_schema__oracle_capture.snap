@@ -5414,6 +5414,37 @@ expression: "json_schema::<OracleCapture>()"
             "range"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Press a button that shows or hides a zone of the dashboard on screen: one click on the\nmiddle of the button's zone, as a viewer makes it (the Embedding API has no call for it,\nand does not say which zone a button shows or hides, so the step names both). Verified on\nthe page, before and after: `zone` must first be the other way, and then as `shown` says. The\nEmbedding API must list the zone; its flag does not decide: it can stay as it was when the\nsheet was opened.\nFor captures only: a replay of the app refuses the step.",
+          "properties": {
+            "button": {
+              "description": "The button's zone: its object id on the dashboard.",
+              "format": "int64",
+              "type": "integer"
+            },
+            "op": {
+              "const": "pressButton",
+              "type": "string"
+            },
+            "shown": {
+              "description": "Whether the press shows the zone (`true`) or hides it.",
+              "type": "boolean"
+            },
+            "zone": {
+              "description": "The zone the press shows or hides: its object id on the dashboard.",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "op",
+            "button",
+            "zone",
+            "shown"
+          ],
+          "type": "object"
         }
       ]
     },

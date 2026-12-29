@@ -23,6 +23,32 @@ The harness drives the system browser (Edge or Chrome) over the DevTools protoco
 
 Parameter changes, filter changes and mark selections are API calls, so the data after an interaction is real Tableau behaviour. One selection is not: Tableau's selection calls cannot select a mark that does not hold the field selected on (a null value, or a mark of a pane without the field, such as a donut's hole), so a scenario can also select a mark **by a click in the page** (`{"op": "selectByClick", "worksheet", "mark": {"values": {field: value}}}` or `{"point": {"x", "y"}}` relative to the worksheet's zone). The harness clicks with trusted DevTools mouse events, as a viewer does, and the step holds only when Tableau announces a selection of one mark (one per marks layer) holding those values; on the samples a click and the API select the same mark with the same rows on every target ([record](spikes/oracle-evidence.md#selection-by-click)). Every capture records its complete effective state, and the view is reset before each isolated scenario. Every capture also records its clock: the instant it started (`capturedAt`) and the time zone the page reports, and whether it was forced (`oracle capture --timezone <IANA zone>` forces it on the page and on every frame the view opens). On Tableau Public the viewer's zone does not matter for the data: `TODAY()` is evaluated on Tableau's server, in a zone at most 1 h 28 min behind UTC (UTC against a zone ahead of it is not yet separated). Tableau Public can serve a cached result, so a worksheet that reads the clock could read the day before; every capture and evidence capture asks for a fresh view with `:refresh=yes`, and records it (`provenance.refreshed`; `--no-refresh` turns it off for a server that refuses it, and the capture records `false`) ([record](spikes/oracle-evidence.md#the-clocks-result)). A relative-date filter's control shows only its period; the date it is anchored to appears only in its picker's preview, which the evidence reads when the workbook shows the picker inline.
 
+A scenario can also press a button that shows or hides part of the dashboard
+(`{"op": "pressButton", "button": 17, "zone": 21, "shown": true}`, using the dashboard's object
+IDs). The harness clicks the button's middle once. The step holds only when Tableau lists the zone
+on the sheet and the page shows it in the opposite state before the click, then as requested within
+about a minute, and still so when read again at least 300 ms later, on the same sheet. Otherwise
+the step fails and says why. Nothing is clicked when Tableau does not list the zone, when the zone
+is already as requested, or when the button is covered at its middle or not wholly on screen.
+Tableau's flag does not decide: the Embedding API can keep reporting the opening state for the
+dashboard on screen. So `visible` in an `oracle capture` after a press may still reflect the
+opening state, and the recorded effective state does not say which zones a press left shown. Once
+the button has been clicked, the view is loaded again before the next scenario, even if the step
+failed. The step was tried on synthetic pages and on one public dashboard with two such buttons;
+other kinds of button are untried.
+
+`oracle evidence` reads from the page which zones are shown. It is limited in two ways. Once a step
+has shown or hidden a zone (a press or a parameter change, for example), the mark colours and the
+marks-only picture can include marks that a viewer does not see, even after the zone is back as it
+was and even where the evidence calls the colours complete. After a press or a selection by click,
+the tooltips, the lists of drop-down filters and the slider stops can be missing, and the evidence
+then says so.
+
+The step is for captures only: nothing presses a button in the app. `migrate data` stops and names
+the step when it is asked to replay such a scenario (one chosen with `--scenario`, or every scenario
+with `--templates` alone). `run` and `assemble` go on, and G3 reports that scenario as not
+evaluable, with the reason.
+
 ### Secondary route: REST `allData`
 
 Planned, not built: a second route over Tableau's documented REST API (3.30 and later), for sheets the Embedding API cannot reach (story-only publication, sheets inside tooltips) and for unattended runs with a personal access token. Its values would be display-rounded, so those cells would be compared at display precision and marked as such.

@@ -477,6 +477,45 @@ struct Run<'a> {
     stepping_until: Option<Instant>,
 }
 
+/// [`Run::restore`] on a fixture's session.
+#[cfg(test)]
+pub(super) fn restore_on_a_fixture<'a>(
+    browser: &'a Browser,
+    session: Session<'a>,
+    scenario: &Scenario,
+    sheet: &str,
+) -> (Result<(), Failure>, Session<'a>) {
+    let evidence: &'static EvidenceOptions = Box::leak(Box::default());
+    let run = Run {
+        browser,
+        session,
+        evidence,
+        fonts: BTreeSet::new(),
+        fonts_read: false,
+        refit: None,
+        geographic: RefCell::new(HashMap::new()),
+        shapes_loaded: None,
+        stepping_until: None,
+    };
+    let restored = {
+        let frame = Frame::attach(&run.session.tab, run.session.options.device_scale_factor)
+            .expect("the sheet's frame");
+        frame.wait_rendered().expect("a rendered sheet");
+        let shown = Shown {
+            name: sheet,
+            url: None,
+            scenario,
+            sheet_type: SheetType::Dashboard,
+            story_point: None,
+            activate_ms: 0,
+            scenario_index: 1,
+            sheet_index: 0,
+        };
+        run.restore(&frame, &shown).expect("the restore's calls")
+    };
+    (restored, run.session)
+}
+
 /// Which sheet is being read, for file names and progress.
 struct Shown<'a> {
     name: &'a str,

@@ -16,7 +16,9 @@ use rfm_ir::oracle::{
 use rfm_ir::plan::{PlanInput, QueryPlan, WorksheetPlan};
 use rfm_ir::semantic::{ActionInfo, ActionType, ParameterClearing, ResolvedField, SemanticModel};
 use rfm_ir::workbook::{Activation, FieldRef, Workbook};
-use rfm_pipeline::scenario::{CaptureContext, apply, apply_capture, apply_inputs, open_parameters};
+use rfm_pipeline::scenario::{
+    CaptureContext, apply, apply_capture, apply_inputs, input_states, open_parameters,
+};
 use rfm_plan::{Deviation, NameMap, PlanOptions, plan};
 use rfm_tableau::{Limits, extract, read};
 use serde_json::json;
@@ -70,6 +72,70 @@ fn query(workbook: &Workbook, model: &SemanticModel, worksheet: &str) -> QueryPl
 
 fn dax(workbook: &Workbook, model: &SemanticModel, worksheet: &str) -> String {
     rfm_plan::dax::query(&query(workbook, model, worksheet)).unwrap()
+}
+
+#[test]
+fn replay_refuses_a_captured_button_press_at_its_step() {
+    let (_, model) = load();
+    let capture: rfm_ir::oracle::ScenarioCapture = serde_json::from_value(json!({
+        "id": "open-panel",
+        "steps": [
+            set("Top N", number(7)),
+            { "op": "pressButton", "button": 17, "zone": 21, "shown": true }
+        ],
+        "state": unselected(&[("Top N", json!(7))]),
+        "sheets": [],
+        "timings": { "totalMs": 0 },
+    }))
+    .unwrap();
+    let refusal = apply_capture(&model, &[], &capture, &CaptureContext::none(), None)
+        .expect_err("no case can be judged after a button press");
+    let error = rfm_pipeline::PipelineError::Scenario {
+        id: capture.id,
+        source: refusal,
+    };
+    assert_eq!(
+        error.to_string(),
+        "scenario `open-panel`: step 1 (pressButton): a button's press is for captures only: a replay cannot make it"
+    );
+}
+
+#[test]
+fn a_captured_button_press_leaves_the_other_scenarios_states_known() {
+    let (_, model) = load();
+    let scenario = |id: &str, steps: serde_json::Value| {
+        json!({
+            "id": id, "steps": steps, "state": unselected(&[("Top N", json!(7))]),
+            "sheets": [], "timings": { "totalMs": 0 },
+        })
+    };
+    let capture: rfm_ir::oracle::OracleCapture = serde_json::from_value(json!({
+        "schemaVersion": rfm_ir::oracle::ORACLE_SCHEMA_VERSION,
+        "source": {
+            "viewUrl": "https://example.invalid/views/Params/Board", "workbook": "Params",
+            "initialSheet": "Board", "publishedSheets": [],
+            "viewport": { "width": 800, "height": 600 },
+        },
+        "provenance": rfm_ir::oracle::Provenance::default(),
+        "timings": rfm_ir::oracle::CaptureTimings::default(),
+        "parameters": [],
+        "scenarios": [
+            scenario("default", json!([])),
+            scenario(
+                "open-panel",
+                json!([{ "op": "pressButton", "button": 17, "zone": 21, "shown": true }])
+            ),
+            scenario("seven", json!([set("Top N", number(7))])),
+        ],
+    }))
+    .unwrap();
+    let states = input_states(&model, &[], &[], &capture, |_| true);
+    assert_eq!(states.len(), 3);
+    assert!(states[0].1.is_ok() && states[2].1.is_ok(), "{states:?}");
+    assert_eq!(
+        states[1].1.as_ref().unwrap_err(),
+        "step 0 (pressButton): a button's press is for captures only: a replay cannot make it"
+    );
 }
 
 #[test]

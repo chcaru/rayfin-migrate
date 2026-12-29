@@ -118,14 +118,15 @@ mod tests {
                       "min": { "date": "2020-01-01" }, "nullOption": "nonNullValues" },
                     { "op": "applyRelativeDateFilter", "worksheet": "Bars", "field": "Day",
                       "period": "months", "range": "lastN", "rangeN": 3,
-                      "anchorDate": { "date": "2020-06-30" } }
+                      "anchorDate": { "date": "2020-06-30" } },
+                    { "op": "pressButton", "button": 17, "zone": 21, "shown": true }
                 ] },
                 { "id": "empty" }
             ] }"#,
         )
         .unwrap();
         assert_eq!(scenarios.len(), 2);
-        assert_eq!(scenarios[0].steps.len(), 8);
+        assert_eq!(scenarios[0].steps.len(), 9);
         assert!(matches!(
             &scenarios[0].steps[7],
             Step::ApplyRelativeDateFilter {
@@ -141,7 +142,39 @@ mod tests {
             Step::SelectMarks { mode: SelectionMode::Replace, values, .. }
                 if values == &[NativeValue::String("East".into())]
         ));
+        let press = &scenarios[0].steps[8];
+        assert_eq!(press.op(), "pressButton");
+        assert_eq!(
+            *press,
+            Step::PressButton {
+                button: 17,
+                zone: 21,
+                shown: true
+            }
+        );
         assert!(scenarios[1].steps.is_empty());
+    }
+
+    #[test]
+    fn rejects_malformed_button_presses() {
+        for (fields, wanted) in [
+            (r#""button": 17, "zone": 21"#, "missing field `shown`"),
+            (r#""zone": 21, "shown": false"#, "missing field `button`"),
+            (r#""button": 17, "shown": true"#, "missing field `zone`"),
+            (
+                r#""button": 17, "zone": 21, "shown": true, "extra": 0"#,
+                "unknown field `extra`",
+            ),
+            (
+                r#""button": "17", "zone": 21, "shown": true"#,
+                "invalid type",
+            ),
+        ] {
+            let message = error(&format!(
+                r#"{{ "scenarios": [{{ "id": "p", "steps": [{{ "op": "pressButton", {fields} }}] }}] }}"#
+            ));
+            assert!(message.contains(wanted), "{fields}: {message}");
+        }
     }
 
     #[test]

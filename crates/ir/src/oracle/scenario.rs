@@ -163,6 +163,21 @@ pub enum Step {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         anchor_date: Option<NativeValue>,
     },
+    /// Press a button that shows or hides a zone of the dashboard on screen: one click on the
+    /// middle of the button's zone, as a viewer makes it (the Embedding API has no call for it,
+    /// and does not say which zone a button shows or hides, so the step names both). Verified on
+    /// the page, before and after: `zone` must first be the other way, and then as `shown` says. The
+    /// Embedding API must list the zone; its flag does not decide: it can stay as it was when the
+    /// sheet was opened.
+    /// For captures only: a replay of the app refuses the step.
+    PressButton {
+        /// The button's zone: its object id on the dashboard.
+        button: i64,
+        /// The zone the press shows or hides: its object id on the dashboard.
+        zone: i64,
+        /// Whether the press shows the zone (`true`) or hides it.
+        shown: bool,
+    },
 }
 
 impl Step {
@@ -179,6 +194,7 @@ impl Step {
             Self::ClearFilter { .. } => "clearFilter",
             Self::ApplyRangeFilter { .. } => "applyRangeFilter",
             Self::ApplyRelativeDateFilter { .. } => "applyRelativeDateFilter",
+            Self::PressButton { .. } => "pressButton",
         }
     }
 }

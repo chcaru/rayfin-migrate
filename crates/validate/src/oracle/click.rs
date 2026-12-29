@@ -8,7 +8,11 @@
 //! mark named by its values it clicks until the selection is exactly that mark; Tableau's own
 //! hit-testing decides what a click selects, so a selection is never assumed from a position.
 //!
+//! A press on a button that shows or hides a zone ([`Step::PressButton`]) is a click of the same
+//! kind: the Embedding API has no call for it.
+//!
 //! [`Step::SelectByClick`]: rfm_ir::oracle::Step::SelectByClick
+//! [`Step::PressButton`]: rfm_ir::oracle::Step::PressButton
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
@@ -43,6 +47,18 @@ const POLL: Duration = Duration::from_millis(100);
 
 /// How many of the clicked selections a failure message describes.
 const HELD_SHOWN: usize = 6;
+
+/// What a press on a button is judged by, read at one moment.
+#[derive(Debug)]
+struct Seen {
+    /// The sheet on screen: another sheet can hold a zone of the same id.
+    sheet: String,
+    /// What the Embedding API says of the zone; `None` when the sheet has no such zone. Its flag is
+    /// reported, never judged by: it can stay as it was when the sheet was opened.
+    by_api: Option<bool>,
+    /// Whether the page shows the zone.
+    on_page: bool,
+}
 
 /// Why a click step stopped: a failure of the step, recorded in the capture, or of the harness.
 enum Stop {
@@ -158,6 +174,94 @@ impl Session<'_> {
         let clicked = clicked?;
         restored?;
         Ok(clicked)
+    }
+
+    /// Presses a button that shows or hides `zone` (`Step::PressButton`): how long the zone took
+    /// to be as `shown` says, or the step's failure.
+    pub(super) fn press_button(
+        &self,
+        button: i64,
+        zone: i64,
+        shown: bool,
+    ) -> Result<Result<u64, Failure>, OracleError> {
+        match self.press(button, zone, shown) {
+            Ok(ms) => Ok(Ok(ms)),
+            Err(Stop::Step(failure)) => Ok(Err(failure)),
+            Err(Stop::Harness(error)) => Err(error),
+        }
+    }
+
+    fn press(&self, button: i64, zone: i64, shown: bool) -> Result<u64, Stop> {
+        let failed = |message: String| Stop::from(Failure::new(FailureReason::StepFailed, message));
+        let frame = Frame::attach(&self.tab, self.options.device_scale_factor)?;
+        frame.wait_rendered()?;
+        let before = self.seen(&frame, zone)?;
+        let held = |seen: &Seen, shown: bool| {
+            seen.by_api.is_some() && seen.sheet == before.sheet && seen.on_page == shown
+        };
+        if !held(&before, !shown) {
+            return Err(failed(format!(
+                "not pressed: zone {zone} is {before:?}, and `shown` is {shown}"
+            )));
+        }
+        let rect = self
+            .page_rect(&frame, button)?
+            .filter(|rect| fits(frame.offset, *rect, self.options.viewport))
+            .ok_or_else(|| failed(format!("button {button} is not wholly on screen")))?;
+        let (x, y) = (rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
+        let args = json!({ "x": x, "y": y });
+        let top = frame.call("cursorAt", &args, self.options.call_timeout)?;
+        if top["zone"] != button {
+            return Err(failed(format!(
+                "button {button} is covered at its middle by zone {}",
+                top["zone"]
+            )));
+        }
+        self.tab.pressed.set(true);
+        self.mouse_click(Point {
+            x: frame.offset.x + x,
+            y: frame.offset.y + y,
+        })?;
+        let (clicked, limit) = (Instant::now(), self.options.activation_timeout);
+        let mut after = self.seen(&frame, zone)?;
+        while !held(&after, shown) && clicked.elapsed() < limit {
+            std::thread::sleep(POLL);
+            after = self.seen(&frame, zone)?;
+        }
+        let ms = millis(clicked.elapsed());
+        self.mouse_away()?;
+        frame.wait_rendered()?;
+        // Read again at least 300 ms later: a zone shown for an instant is not shown. One that was
+        // not as asked when the time ran out has failed, whatever comes later.
+        if held(&after, shown) {
+            after = self.seen(&frame, zone)?;
+        }
+        if !held(&after, shown) {
+            return Err(failed(format!(
+                "{ms} ms after the press, zone {zone} is {after:?}, and `shown` is {shown}"
+            )));
+        }
+        Ok(ms)
+    }
+
+    fn seen(&self, frame: &Frame<'_>, zone: i64) -> Result<Seen, Stop> {
+        let layout: WireLayout = self.layout()??;
+        let sheet = layout
+            .sheet
+            .ok_or_else(|| Failure::new(FailureReason::SheetNotFound, "no sheet is on screen"))?;
+        let objects = sheet.layout().1;
+        Ok(Seen {
+            by_api: objects.iter().find(|o| o.id == zone).map(|o| o.visible),
+            on_page: self.page_rect(frame, zone)?.is_some(),
+            sheet: sheet.name,
+        })
+    }
+
+    /// The zone's rectangle in the view's frame; `None` when the page does not show the zone.
+    fn page_rect(&self, frame: &Frame<'_>, zone: i64) -> Result<Option<Rect>, Stop> {
+        let args = json!({ "zone": zone });
+        let rect = frame.call("zoneRect", &args, self.options.call_timeout)?;
+        Ok(decode("zoneRect", rect)?)
     }
 
     /// Arms a click on `worksheet` (`clickArm`).
