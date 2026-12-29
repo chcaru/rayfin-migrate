@@ -5,8 +5,8 @@ use rfm_ir::oracle::VisualSpecification;
 use rfm_ir::semantic::{FieldKind, ViewRole};
 use rfm_ir::visual::{
     Channel, ChannelBinding, ColorCombination, ColorPlan, ColorScheme, CombinationAssignment,
-    Feature, FieldUse, LabelMarks, LabelPlan, LabelScope, LabelStyle, Layer, LayerAxis, MarkSource,
-    MarkType, MemberAssignment, ShapePlan, ShelfKind, SizePlan, SizeScale, Stacking,
+    Feature, FieldUse, LabelMarks, LabelPlan, LabelScope, LabelSide, LabelStyle, Layer, LayerAxis,
+    MarkSource, MarkType, MemberAssignment, ShapePlan, ShelfKind, SizePlan, SizeScale, Stacking,
     StackingSource, TooltipPlan, ValueFormat,
 };
 use rfm_ir::workbook::style::{EncodingMap, StyleEncoding, StyleRule};
@@ -24,6 +24,7 @@ use crate::text::template;
 
 const FIELD_SCOPED_LABEL_FONT: DiagnosticCode = DiagnosticCode::from_static("VIS0702");
 const LABEL_MARKS: DiagnosticCode = DiagnosticCode::from_static("VIS0703");
+const LABEL_SIDE: DiagnosticCode = DiagnosticCode::from_static("VIS0704");
 
 /// Plans every marks card of the worksheet.
 pub(crate) fn plan_layers(
@@ -114,6 +115,9 @@ fn plan_layer(
         style: labels_shown.then(|| label_style(&ws.style, pane)).flatten(),
         marks: (labels_shown && mark != MarkType::Text)
             .then(|| label_marks(cx, table, pane, &channels))
+            .flatten(),
+        side: (labels_shown && matches!(mark, MarkType::Circle | MarkType::Shape))
+            .then(|| label_side(cx, table, pane))
             .flatten(),
     };
     if label.shown || label.template.is_some() {
@@ -310,6 +314,36 @@ fn label_format(rules: &[StyleRule], pane: &Pane, element: &str, attr: &str) -> 
             .cloned()
     };
     last(&pane.style).or_else(|| last(rules))
+}
+
+/// The side of its mark the author puts a point's label on; `None` for Tableau's automatic side.
+/// A label set above or below its mark is reported; a map places its own labels.
+fn label_side(cx: &mut Cx<'_>, table: &Table, pane: &Pane) -> Option<LabelSide> {
+    let value = |attr| label_format(&[], pane, "cell", attr);
+    if matches!(value("vertical-align").as_deref(), Some("top" | "bottom")) {
+        let on_map = table.all().any(|e| {
+            matches!(
+                cx.kind(&e.field),
+                Some(FieldKind::GeneratedLatitude | FieldKind::GeneratedLongitude)
+            )
+        });
+        if !on_map {
+            left_out(
+                cx,
+                Feature::Labels,
+                LABEL_SIDE,
+                "a label's place above or below its mark, with any side set for it,",
+                &pane.id,
+            );
+        }
+        return None;
+    }
+    match value("text-align").as_deref() {
+        Some("left") => Some(LabelSide::Left),
+        Some("center") => Some(LabelSide::Center),
+        Some("right") => Some(LabelSide::Right),
+        _ => None,
+    }
 }
 
 /// The colour the worksheet gives a layer's labels, the pane's rule over the worksheet's: the
@@ -1017,11 +1051,11 @@ fn value_formats(
 mod tests {
     use std::io::Cursor;
 
-    use rfm_ir::visual::{LabelMarks, LabelScope, TemplatePart};
+    use rfm_ir::visual::{LabelMarks, LabelScope, LabelSide, TemplatePart};
     use rfm_ir::{Diagnostics, Severity, SupportLevel};
     use rfm_tableau::{Limits, extract, read};
 
-    use super::{FIELD_SCOPED_LABEL_FONT, LABEL_MARKS, Layer};
+    use super::{FIELD_SCOPED_LABEL_FONT, LABEL_MARKS, LABEL_SIDE, Layer};
 
     const BASE_FONT_RULE: &str = "\
         <style-rule element='datalabel'>\
@@ -1058,9 +1092,33 @@ mod tests {
         rules: &str,
         panes: &str,
     ) -> Result<(Vec<Layer>, Diagnostics), Box<dyn std::error::Error>> {
+        plan_label_panes_on(rules, panes, false)
+    }
+
+    fn plan_label_panes_on(
+        rules: &str,
+        panes: &str,
+        map: bool,
+    ) -> Result<(Vec<Layer>, Diagnostics), Box<dyn std::error::Error>> {
+        let datasource = if map { "<datasource name='ds'/>" } else { "" };
+        let view = if map {
+            "<datasources><datasource name='ds'/></datasources>"
+        } else {
+            ""
+        };
+        let (rows, cols) = if map {
+            (
+                "[ds].[Latitude (generated)]",
+                "[ds].[Longitude (generated)]",
+            )
+        } else {
+            ("", "")
+        };
         let xml = format!(
-            "<workbook version='18.1'><datasources/><worksheets><worksheet name='Signal Card'>\
-                <table><view/><style>{rules}</style><panes>{panes}</panes><rows/><cols/></table>\
+            "<workbook version='18.1'><datasources>{datasource}</datasources>\
+            <worksheets><worksheet name='Signal Card'>\
+                <table><view>{view}</view><style>{rules}</style><panes>{panes}</panes>\
+                <rows>{rows}</rows><cols>{cols}</cols></table>\
             </worksheet></worksheets><dashboards><dashboard name='Signal Board'><zones>\
                 <zone id='1' type-v2='layout-basic'><zone id='2' name='Signal Card'/></zone>\
             </zones></dashboard></dashboards></workbook>"
@@ -1079,6 +1137,186 @@ mod tests {
             .flat_map(|sheet| sheet.layers)
             .collect();
         Ok((layers, plans.diagnostics))
+    }
+
+    fn point_label_card(mark: &str, show: &str, mode: &str, cell: &str) -> String {
+        format!(
+            "<pane><mark class='{mark}'/><style>\
+                <style-rule element='mark'>\
+                    <format attr='mark-labels-show' value='{show}'/>\
+                    <format attr='mark-labels-mode' value='{mode}'/>\
+                </style-rule><style-rule element='cell'>{cell}</style-rule>\
+            </style></pane>"
+        )
+    }
+
+    #[test]
+    fn side_belongs_to_each_shown_point_card() {
+        let card = |mark, side: Option<&str>| {
+            let cell = side.map_or_else(String::new, |side| {
+                format!("<format attr='text-align' value='{side}'/>")
+            });
+            point_label_card(mark, "true", "all", &cell)
+        };
+        let sides = [
+            (Some("left"), Some(LabelSide::Left)),
+            (Some("center"), Some(LabelSide::Center)),
+            (Some("right"), Some(LabelSide::Right)),
+            (Some("auto"), None),
+            (None, None),
+            (Some("unknown"), None),
+        ];
+        for mark in ["Circle", "Shape"] {
+            let panes: String = sides.iter().map(|(side, _)| card(mark, *side)).collect();
+            let (layers, diagnostics) = plan_label_panes("", &panes).unwrap();
+            assert_eq!(
+                layers.iter().map(|l| l.label.side).collect::<Vec<_>>(),
+                sides.map(|(_, side)| side)
+            );
+            assert!(!diagnostics.iter().any(|d| d.code == LABEL_SIDE));
+        }
+    }
+
+    #[test]
+    fn side_reads_the_last_fieldless_format_on_the_card_only() {
+        let rules =
+            "<style-rule element='cell'><format attr='text-align' value='left'/></style-rule>";
+        let formats = "\
+            <format attr='text-align' value='left'/>\
+            <format attr='text-align' value='right'/>\
+            <format attr='text-align' value='center' field='[Tone]'/>";
+        let panes = point_label_card("Circle", "true", "all", formats)
+            + &point_label_card("Shape", "true", "all", "")
+            + &point_label_card(
+                "Circle",
+                "true",
+                "all",
+                &format!("{formats}<format attr='text-align' value='auto'/>"),
+            );
+        let (layers, diagnostics) = plan_label_panes(rules, &panes).unwrap();
+        assert_eq!(
+            layers.iter().map(|l| l.label.side).collect::<Vec<_>>(),
+            [Some(LabelSide::Right), None, None]
+        );
+        assert!(!diagnostics.iter().any(|d| d.code == LABEL_SIDE));
+    }
+
+    #[test]
+    fn vertical_point_labels_are_reported_on_the_card_except_on_generated_coordinates() {
+        for vertical in ["top", "bottom"] {
+            let pane = point_label_card(
+                "Circle",
+                "true",
+                "all",
+                &format!(
+                    "<format attr='text-align' value='center'/>\
+                    <format attr='vertical-align' value='{vertical}'/>"
+                ),
+            );
+            for map in [false, true] {
+                let (layers, diagnostics) = plan_label_panes_on("", &pane, map).unwrap();
+                let layer = &layers[0];
+                assert!(layer.label.side.is_none());
+                let nodes: Vec<_> = diagnostics
+                    .iter()
+                    .filter(|d| d.code == LABEL_SIDE)
+                    .map(|d| d.node.as_ref())
+                    .collect();
+                let expected: Vec<_> = if map { vec![] } else { vec![Some(&layer.pane)] };
+                assert_eq!(nodes, expected, "{vertical}, map={map}");
+            }
+        }
+    }
+
+    #[test]
+    fn non_point_hidden_and_on_demand_labels_have_no_side_or_side_finding() {
+        for (mark, show, mode) in [
+            ("Circle", "false", "all"),
+            ("Circle", "true", "selection"),
+            ("Shape", "true", "highlight"),
+            ("Bar", "true", "all"),
+            ("Text", "true", "all"),
+        ] {
+            for vertical in ["center", "top"] {
+                let pane = point_label_card(
+                    mark,
+                    show,
+                    mode,
+                    &format!(
+                        "<format attr='text-align' value='left'/>\
+                        <format attr='vertical-align' value='{vertical}'/>"
+                    ),
+                );
+                let (layers, diagnostics) = plan_label_panes("", &pane).unwrap();
+                assert!(layers[0].label.side.is_none(), "{mark} {show} {mode}");
+                assert!(!diagnostics.iter().any(|d| d.code == LABEL_SIDE));
+                assert_eq!(
+                    diagnostics.iter().filter(|d| d.code == LABEL_MARKS).count(),
+                    usize::from(matches!(mode, "selection" | "highlight"))
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_card_with_a_vertical_label_is_reported_even_without_a_side() {
+        let top = "<format attr='vertical-align' value='top'/>";
+        let panes = point_label_card("Circle", "true", "all", top)
+            + &point_label_card("Shape", "true", "range", top);
+        let (layers, diagnostics) = plan_label_panes("", &panes).unwrap();
+        let nodes: Vec<_> = diagnostics
+            .iter()
+            .filter(|d| d.code == LABEL_SIDE)
+            .filter_map(|d| d.node.as_ref())
+            .collect();
+        assert_eq!(nodes, [&layers[0].pane, &layers[1].pane]);
+    }
+
+    #[test]
+    fn a_centred_or_automatic_height_keeps_the_side_and_a_height_alone_is_reported() {
+        for mark in ["Circle", "Shape"] {
+            for (vertical, side, findings) in [
+                ("center", Some(LabelSide::Left), 0),
+                ("auto", Some(LabelSide::Left), 0),
+                ("top", None, 1),
+                ("bottom", None, 1),
+            ] {
+                let height = format!("<format attr='vertical-align' value='{vertical}'/>");
+                let left = format!("<format attr='text-align' value='left'/>{height}");
+                for (cell, side) in [(&left, side), (&height, None)] {
+                    let pane = point_label_card(mark, "true", "all", cell);
+                    let (layers, diagnostics) = plan_label_panes("", &pane).unwrap();
+                    assert_eq!(layers[0].label.side, side, "{mark} {cell}");
+                    let count = diagnostics.iter().filter(|d| d.code == LABEL_SIDE).count();
+                    assert_eq!(count, findings, "{mark} {cell}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn hiding_one_point_cards_labels_keeps_the_other_cards_side() {
+        let side = |value: &str| format!("<format attr='text-align' value='{value}'/>");
+        for mode in ["selection", "highlight"] {
+            let panes = point_label_card("Circle", "true", mode, &side("right"))
+                + &point_label_card("Circle", "true", "all", &side("center"));
+            let (layers, diagnostics) = plan_label_panes("", &panes).unwrap();
+            assert_eq!(
+                layers
+                    .iter()
+                    .map(|l| (l.label.shown, l.label.side))
+                    .collect::<Vec<_>>(),
+                [(false, None), (true, Some(LabelSide::Center))],
+                "{mode}"
+            );
+            let nodes: Vec<_> = diagnostics
+                .iter()
+                .filter(|d| d.code == LABEL_MARKS)
+                .filter_map(|d| d.node.as_ref())
+                .collect();
+            assert_eq!(nodes, [&layers[0].pane], "{mode}");
+            assert!(!diagnostics.iter().any(|d| d.code == LABEL_SIDE));
+        }
     }
 
     #[test]

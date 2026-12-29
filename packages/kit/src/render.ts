@@ -9,6 +9,7 @@ import {
   AUTOMATIC_PERCENT_TICKS,
   AUTOMATIC_TICKS,
   FORMAT_TYPE,
+  MARK_X,
   PERCENT_TICK_LABEL_FUNCTION,
   TICK_DOMAIN,
   TICK_LABEL_FUNCTION,
@@ -118,12 +119,24 @@ function withoutRepeatedSizes(signals: Signal[]): Signal[] {
   });
 }
 
+/** The `x` a compiled mark is drawn at. */
+type MarkPlace = { scale?: unknown; field?: unknown; band?: unknown };
+
+/** Where a mark stands across its pane, by the scale of its `x`; -1, a place outside the pane, where no scale gives it. */
+function markPlace(x: MarkPlace | undefined): string {
+  if (typeof x?.scale !== 'string' || typeof x.field !== 'string') return '-1';
+  const scale = JSON.stringify(x.scale);
+  const place = `scale(${scale}, datum[${JSON.stringify(x.field.replace(/\\(.)/g, '$1'))}])`;
+  return typeof x.band === 'number' ? `(${place} + bandwidth(${scale}) * ${x.band})` : place;
+}
+
 /**
  * Draws the labels of axes marked with {@link AUTOMATIC_TICKS} with `rfmTickLabel`, and those marked
  * with {@link AUTOMATIC_PERCENT_TICKS} with `rfmPercentTickLabel`, which need the
  * axis's tick step: Vega-Lite knows the axis only by the format id, the compiled spec names its
  * scale and tick count. A fixed spacing (`rfmTickValues(rfmDomain, step, origin)`, see the
- * compiler) gets its scale's domain, and its labels the step. Each group also declares a size alias once.
+ * compiler) gets its scale's domain, and its labels the step. A label moved by the place of its mark
+ * (`rfmMarkX`) gets that place. Each group also declares a size alias once.
  */
 function automaticTickLabels(spec: VegaSpec): VegaSpec {
   const visit = (node: unknown): void => {
@@ -134,6 +147,8 @@ function automaticTickLabels(spec: VegaSpec): VegaSpec {
     if (typeof node !== 'object' || node === null) return;
     const group = node as { axes?: unknown[]; marks?: unknown[]; signals?: Signal[] };
     if (group.signals) group.signals = withoutRepeatedSizes(group.signals);
+    const own = (node as { encode?: { update?: { x?: MarkPlace; dx?: { signal?: string } } } }).encode?.update;
+    if (own?.dx?.signal?.includes(MARK_X)) own.dx.signal = own.dx.signal.replaceAll(MARK_X, markPlace(own.x));
     for (const axis of group.axes ?? []) {
       const a = axis as {
         scale?: string;

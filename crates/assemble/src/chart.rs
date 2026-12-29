@@ -1452,6 +1452,7 @@ impl Lowering<'_, '_, '_> {
             label_font_family: None,
             label_bold: None,
             label_marks: None,
+            label_side: None,
             tooltip: Vec::new(),
             tooltip_text: None,
             detail: Vec::new(),
@@ -1599,6 +1600,7 @@ impl Lowering<'_, '_, '_> {
                 .marks
                 .as_ref()
                 .and_then(|m| self.label_marks(layer, m));
+            spec.label_side = layer.label.side.filter(|_| !self.sheet.map);
         }
         if layer.mark == MarkType::Text && spec.label.is_empty() && spec.label_text.is_none() {
             // Tableau writes "Abc" in every cell of a text table with nothing on Text.
@@ -4153,6 +4155,85 @@ mod tests {
     }
 
     #[test]
+    fn drawn_cards_keep_their_own_label_side_and_maps_keep_none() {
+        use rfm_ir::visual::{LabelMarks, LabelSide, MarkType};
+
+        let raw = rfm_tableau::read(
+            Cursor::new(include_bytes!("../tests/golden/golden-orders.twb")),
+            "golden-orders.twb",
+            &rfm_tableau::Limits::default(),
+        )
+        .unwrap();
+        let workbook = rfm_tableau::extract(&raw).unwrap().workbook;
+        let model = rfm_resolve::resolve(&workbook).model;
+        let mut visual = rfm_visual::plan(&workbook, &model, None);
+        let plan = visual
+            .worksheets
+            .iter_mut()
+            .find(|w| w.name == "Monthly Sales")
+            .unwrap();
+        let card = plan.layers[0].clone();
+        plan.layers = [
+            (0, MarkType::Circle, LabelSide::Center),
+            (1, MarkType::Shape, LabelSide::Right),
+            (2, MarkType::Circle, LabelSide::Left),
+        ]
+        .into_iter()
+        .map(|(index, mark, side)| {
+            let mut card = card.clone();
+            card.index = index;
+            card.mark = mark;
+            card.label.shown = true;
+            card.label.side = Some(side);
+            card.label.marks = (index == 1).then_some(LabelMarks::LineEnds {
+                first: true,
+                last: true,
+            });
+            card
+        })
+        .collect();
+        for cell in &mut plan.table.grid.cells {
+            cell.layers = vec![1, 2];
+        }
+        let fields = QueryFields::build(&model, plan);
+        for map in [false, true] {
+            let sheet = Sheet {
+                model: &model,
+                plan,
+                fields: &fields,
+                query: "monthly",
+                file: "sheets/Monthly",
+                legends: &Default::default(),
+                palettes: &[],
+                workbook: &workbook,
+                grain: None,
+                measure_members: None,
+                order_values: &[],
+                parameters: &Default::default(),
+                constants: &Default::default(),
+                coordinates: None,
+                map,
+            };
+            let mut names = Names {
+                values: &mut Namespace::default(),
+                files: &mut Namespace::default(),
+            };
+            let lowered = super::lower(&sheet, &mut names);
+            let layers = lowered.chart.unwrap().layers;
+            assert_eq!(
+                layers
+                    .iter()
+                    .map(|l| (l.plan_layer, l.label_side))
+                    .collect::<Vec<_>>(),
+                [
+                    (1, (!map).then_some(LabelSide::Right)),
+                    (2, (!map).then_some(LabelSide::Left)),
+                ]
+            );
+        }
+    }
+
+    #[test]
     fn a_shelf_divides_all_but_its_innermost_level_by_default() {
         let rows = shelf(headers(&[true, true]), Vec::new(), Dividers::default());
         let columns = shelf(Vec::new(), axis(), Dividers::default());
@@ -4285,6 +4366,7 @@ mod tests {
             color: Some("#112233".to_owned()),
             style: None,
             marks: None,
+            side: None,
         };
         let text = |t: &str, style| TemplatePart::Text {
             text: t.to_owned(),

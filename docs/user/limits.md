@@ -115,6 +115,23 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
   no text when every line of its own text has such a field; its marks stay. No capture shows
   what Tableau draws in that case. A field reference written in one style is not drawn as its
   raw spelling in a title, a text object, a label or a tooltip.
+- **Labels of circles and shapes.** Outside maps, a label stands on, to the left or to the right of
+  its mark where the author set that side. A label to the left or the right is moved sideways to
+  stay inside its pane, and can then cover its mark; only the label of a mark outside a fixed range
+  is not moved. A label wider than its pane starts at the pane's left edge and runs past the right
+  one, or is cut there. A label that stands on its mark is not moved, so it can run past the pane or
+  be cut on either side. The app draws a circle in place of a custom image, and a circle or shape at
+  its own size where neither a field nor the width of the column sets it (`ASM0110`). A label on its
+  mark can then hide a mark that Tableau draws larger. No label is moved up or down, so one at a
+  pane's top or bottom can be cut.
+  The distance is taken from one mark size for the whole card, which is not the author's; where a
+  field or the width of the column sets the size, the label can start on a large mark. A label set
+  above or below its mark stays at the app's own place, and a side set with it is left out;
+  `rayfin-migrate visual <workbook>` lists it (`VIS0704`), but neither the app nor the scorecard
+  says so. A label with Tableau's automatic side stays at the app's own place too, without a
+  report. A map places labels by its own rule: a side set there is left out without a report, and
+  so is above or below on the coordinates Tableau generates. On the author's own coordinates,
+  above or below is listed (`VIS0704`).
 - **Tooltips.** Tooltips are compared with Tableau's, worksheet by worksheet, on the marks
   Tableau's evidence capture hovered over, and a tooltip that differs fails the worksheet even when
   its numbers are right

@@ -84,6 +84,12 @@ export interface LayerDescription {
   /** Which marks carry a label (Tableau's "Marks to label"). Default: every mark. Ignored by `text` marks. */
   readonly labelMarks?: LabelMarks | undefined;
   /**
+   * The side of a circle or shape its label stands on, centred on the mark's height: `center` on the mark, `left` or
+   * `right` beside it, moved inside the pane, to its left edge where the label is wider. Default: on the mark where no
+   * axis is continuous, to its right where only x is, else above it. Ignored by other marks.
+   */
+  readonly labelSide?: 'left' | 'center' | 'right' | undefined;
+  /**
    * Tooltip fields (Tableau's Tooltip shelf). Several fields give one `Title: value` line each unless
    * `tooltipText` says otherwise. Omitted, with no `tooltipText`: no tooltip.
    */

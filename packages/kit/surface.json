@@ -483,6 +483,10 @@
     },
     {
       "bump": "minor",
+      "what": "LayerDescription.labelSide: added"
+    },
+    {
+      "bump": "minor",
       "what": "LayerDescription.markers: added"
     },
     {

@@ -793,6 +793,22 @@ pub struct LabelPlan {
     /// marks always show their text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub marks: Option<LabelMarks>,
+    /// The side of a circle or shape the author puts its label on (the label's own horizontal
+    /// alignment); absent for Tableau's automatic side and for a label above or below its mark.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub side: Option<LabelSide>,
+}
+
+/// Where a point's label stands: beside its mark or on it, always centred on its height.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum LabelSide {
+    /// To the left of the mark.
+    Left,
+    /// On the mark.
+    Center,
+    /// To the right of the mark.
+    Right,
 }
 
 /// The marks a layer labels, where not all of them.

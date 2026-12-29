@@ -32,6 +32,7 @@ import {
   DATE_UNIT_MS,
   DOMAIN_PADDING,
   FORMAT_TYPE,
+  MARK_X,
   TICK_COUNT_FUNCTION,
   TICK_DOMAIN,
   TICK_VALUES_FUNCTION,
@@ -2065,7 +2066,7 @@ class Compiler {
     return { start, end, transforms, radius };
   }
 
-  /** Mark labels as a text layer over the marks: centred in stacked segments, at the end of bars, above points. */
+  /** Mark labels as a text layer over the marks: centred in stacked segments, at the end of bars, above points or at the author's side of them. */
   labelUnit(l: LayerDescription, i: number, slot: Slot, markEnc: Json, stack: StackMode, pie: PlacedPie | null): Json {
     const mark: Json = { type: 'text', lineBreak: '\n' };
     this.applyLabelStyle(mark, l);
@@ -2132,8 +2133,8 @@ class Compiler {
   labelTextUnit(unit: Json, l: LayerDescription, i: number): Json {
     const label = l.labelText ?? this.templateOf(l.label, false);
     const style = label ? labelTemplateStyle(label, l.labelStyle?.fontWeight === 'bold') : undefined;
-    if (style === 'mixed') return this.runLabelUnit(unit, l, i);
-    if (style === undefined) return unit;
+    if (style === 'mixed') return this.runLabelUnit(this.placeLabel(unit, l, i), l, i);
+    if (style === undefined) return this.placeLabel(unit, l, i);
     const mark = unit['mark'] as Json;
     const enc = unit['encoding'] as Json;
     if (style.fontFamily !== undefined) mark['font'] = fontStack(style.fontFamily);
@@ -2147,6 +2148,34 @@ class Compiler {
       mark[property] = value;
       if (enc[channel]) enc[channel] = { ...(enc[channel] as Json), condition: { test: 'true', value } };
     }
+    return this.placeLabel(unit, l, i);
+  }
+
+  /** A point's label at the side the author chose; one beside its mark is moved inside its pane, from the left edge where it is wider. */
+  placeLabel(unit: Json, l: LayerDescription, i: number): Json {
+    const side = pointLabelSide(l);
+    if (side === undefined || this.isEmpty()) return unit;
+    const mark = unit['mark'] as Json;
+    delete mark['dx'];
+    delete mark['dy'];
+    Object.assign(mark, { align: side === 'center' ? 'center' : 'left', baseline: 'middle' });
+    if (side === 'center') return unit;
+    const width = `__rfm_label_width_${i}`;
+    if (!this.derived.has(width)) {
+      const base: LabelRunStyle = {
+        fontSize: mark['fontSize'] as number,
+        fontWeight: mark['fontWeight'] === 'bold' ? 'bold' : 'normal',
+        fontStyle: mark['fontStyle'] === 'italic' ? 'italic' : 'normal',
+        font: (mark['font'] as string | undefined) ?? fontStack(null),
+        fill: '',
+      };
+      this.derive(width, (r) => labelBlockWidth(r[`__rfm_label_${i}`], base));
+    }
+    const gap = Math.sqrt(drawnPointArea(l)) / 2 + 6;
+    const start = side === 'right' ? `${gap}` : `-${gap} - datum.${width}`;
+    const pane = this.cell ? String(this.cell.width) : 'width';
+    const at = (unit['encoding'] as Json)['x'] === undefined ? `(${pane} / 2)` : MARK_X;
+    mark['dx'] = { expr: `(${at} < 0 || ${at} > ${pane} ? ${start} : max(2 - ${at}, min(${start}, ${pane} - 2 - datum.${width} - ${at})))` };
     return unit;
   }
 
@@ -2186,7 +2215,7 @@ class Compiler {
         ? []
         : layoutLabelRuns(row[labelField] as TemplateLine[], {
             fontSize: size(row), fontWeight, fontStyle: 'normal', font, fill: color(row),
-          }, align, baseline));
+          }, align, baseline, pointLabelSide(l) !== undefined));
       const first = layout.find((runs) => runs.some((r) => r.text !== ''))?.find((r) => r.text !== '')?.style;
       const constant: Partial<LabelRunStyle> = {};
       for (const property of LABEL_STYLE_PROPERTIES) {
@@ -2233,7 +2262,7 @@ class Compiler {
     Object.assign(mark, {
       align: 'left',
       baseline: 'alphabetic',
-      dx: { expr: `${Number(mark['dx'] ?? 0)} + datum.__rfm_run_dx` },
+      dx: { expr: `${typeof mark['dx'] === 'object' ? String((mark['dx'] as Json)['expr']) : Number(mark['dx'] ?? 0)} + datum.__rfm_run_dx` },
       dy: { expr: `${Number(mark['dy'] ?? 0)} + datum.__rfm_run_dy` },
     });
     enc['text'] = { field: '__rfm_run_text', type: 'nominal' };
@@ -2759,6 +2788,7 @@ function layoutLabelRuns(
   base: LabelRunStyle,
   align: NonNullable<TemplateLine['align']>,
   baseline: 'top' | 'middle' | 'bottom',
+  inBlock = false,
 ): PositionedLabelRun[] {
   const px = (run: ProbeTextRun): number => (run.fontSize === null ? base.fontSize : run.fontSize * PT_TO_PX);
   const sizes = lines.map((line) => line.runs.reduce<number | undefined>(
@@ -2767,6 +2797,7 @@ function layoutLabelRuns(
   const blockHeight = sizes.reduce((sum, size) => sum + size * 1.2, 0);
   let top = baseline === 'top' ? 0 : baseline === 'bottom' ? -blockHeight : -blockHeight / 2;
   const out: PositionedLabelRun[] = [];
+  let block = 0;
   lines.forEach((line, lineIndex) => {
     const size = sizes[lineIndex] ?? base.fontSize;
     const height = size * 1.2;
@@ -2790,6 +2821,7 @@ function layoutLabelRuns(
       return { run, style, body, before, width: before + textMetrics.width(style, body) + after };
     });
     const width = measured.reduce((sum, r) => sum + r.width, 0);
+    block = Math.max(block, width);
     const horizontal = line.align ?? align;
     let dx = horizontal === 'left' ? 0 : horizontal === 'right' ? -width : -width / 2;
     let prefix = '';
@@ -2803,8 +2835,26 @@ function layoutLabelRuns(
       dx += width;
     }
   });
+  if (inBlock) {
+    // A line's own alignment works inside the block, not around the mark.
+    const at = { left: 0, center: 0.5, right: 1 };
+    for (const run of out) run.dx += (at[lines[run.line]?.align ?? align] - at[align]) * block;
+  }
   // Keep an empty label's row in the positional scale, as the single-item path does.
   return out.length > 0 ? out : [{ index: 0, line: 0, text: '', dx: 0, dy: 0, style: base }];
+}
+
+/** The author's side of a circle's or a shape's label; the labels of other marks have their own places. */
+function pointLabelSide(l: LayerDescription): LayerDescription['labelSide'] {
+  return l.mark === 'circle' || l.mark === 'shape' ? l.labelSide : undefined;
+}
+
+/** The width of a label's widest line; an empty label has none. */
+function labelBlockWidth(label: unknown, base: LabelRunStyle): number {
+  if (typeof label === 'string') return Math.max(...label.split('\n').map((line) => textMetrics.width(base, line.trim())));
+  if (!Array.isArray(label)) return 0;
+  return Math.max(...layoutLabelRuns(label as TemplateLine[], base, 'left', 'middle', true)
+    .map((run) => run.dx + textMetrics.width(run.style as LabelRunStyle, run.text.trim())));
 }
 
 function labelScaleValue<T extends string | number>(

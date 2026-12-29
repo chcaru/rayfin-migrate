@@ -939,6 +939,7 @@ class ChartWriter {
       if (style.length > 0) props.push(attr('labelStyle', `{ ${style.join(', ')} }`, true));
     }
     if (layer.labelMarks !== undefined) props.push(attr('labelMarks', this.labelMarks(layer.labelMarks), true));
+    if (layer.labelSide !== undefined) props.push(attr('labelSide', layer.labelSide));
     if ((layer.tooltip ?? []).length > 0) props.push(attr('tooltip', this.uses(layer.tooltip ?? []), true));
     if (layer.tooltipText !== undefined) props.push(attr('tooltipText', this.tooltipText(layer.tooltipText), true));
     if ((layer.detail ?? []).length > 0) props.push(attr('detail', this.uses(layer.detail ?? []), true));

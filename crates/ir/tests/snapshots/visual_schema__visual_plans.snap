@@ -1005,6 +1005,17 @@ expression: "json_schema::<VisualPlans>()"
           "description": "Whether labels are shown. Text marks always show their text.",
           "type": "boolean"
         },
+        "side": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LabelSide"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The side of a circle or shape the author puts its label on (the label's own horizontal\nalignment); absent for Tableau's automatic side and for a label above or below its mark."
+        },
         "style": {
           "anyOf": [
             {
@@ -1049,6 +1060,26 @@ expression: "json_schema::<VisualPlans>()"
         {
           "const": "table",
           "description": "The whole table.",
+          "type": "string"
+        }
+      ]
+    },
+    "LabelSide": {
+      "description": "Where a point's label stands: beside its mark or on it, always centred on its height.",
+      "oneOf": [
+        {
+          "const": "left",
+          "description": "To the left of the mark.",
+          "type": "string"
+        },
+        {
+          "const": "center",
+          "description": "On the mark.",
+          "type": "string"
+        },
+        {
+          "const": "right",
+          "description": "To the right of the mark.",
           "type": "string"
         }
       ]

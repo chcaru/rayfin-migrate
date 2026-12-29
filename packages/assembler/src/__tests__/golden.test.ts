@@ -19,13 +19,13 @@ const input = parseAppInput(readFileSync(join(repo, 'crates', 'assemble', 'tests
 // machine busy with other builds.
 describe('the golden example', { timeout: 30_000 }, () => {
   it('refuses an input of the version before', () => {
-    const json = JSON.stringify({ ...input, version: 19 });
-    expect(() => parseAppInput(json)).toThrow('assembly input version 19 is not supported (expected 20)');
+    const json = JSON.stringify({ ...input, version: 20 });
+    expect(() => parseAppInput(json)).toThrow('assembly input version 20 is not supported (expected 21)');
   });
 
   it('refuses an input of the next version', () => {
-    const json = JSON.stringify({ ...input, version: 21 });
-    expect(() => parseAppInput(json)).toThrow('assembly input version 21 is not supported (expected 20)');
+    const json = JSON.stringify({ ...input, version: 22 });
+    expect(() => parseAppInput(json)).toThrow('assembly input version 22 is not supported (expected 21)');
   });
 
   it('refuses a page with neither a layout plan nor a page descriptor', () => {
@@ -520,6 +520,19 @@ describe('the golden example', { timeout: 30_000 }, () => {
     const sheet = String(app.files.get('packages/frontend/src/sheets/SalesByRegion.tsx'));
     expect(sheet).toContain("<Layer mark=\"line\" labelMarks={{ mode: 'lineEnds', first: false }} />");
     expect(sheet).toMatch(/<Layer mark="bar" labelMarks=\{\{ mode: 'range', scope: 'table', field: [^}]+\.continuous \}\} \/>/);
+  });
+
+  it('writes the label side only on the layer that sets it', async () => {
+    const left = { planLayer: 0, mark: 'circle', labelSide: 'left' } as const;
+    const automatic = { planLayer: 1, mark: 'shape' } as const;
+    const sheets = input.sheets.map((s) =>
+      s.name === 'Sales by Region' && s.chart !== undefined ? { ...s, chart: { ...s.chart, layers: [left, automatic] } } : s,
+    );
+    const app = await assemble({ ...input, sheets }, defaultTemplate());
+    const sheet = String(app.files.get('packages/frontend/src/sheets/SalesByRegion.tsx'));
+    expect(sheet).toContain('<Layer mark="circle" labelSide="left" />');
+    expect(sheet).toContain('<Layer mark="shape" />');
+    expect(sheet.match(/labelSide=/g)).toHaveLength(1);
   });
 
   it('sizes a pie by the diameter the workbook fixes', async () => {

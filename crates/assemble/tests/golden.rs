@@ -3648,6 +3648,7 @@ fn a_label_text_is_carried_only_where_it_differs_from_the_label_fields_one_per_l
             color: None,
             style: None,
             marks: None,
+            side: None,
         };
         let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
         let sheet = input
@@ -3856,6 +3857,7 @@ fn app_label(
         color: Some("#445566".to_owned()),
         style: base,
         marks: None,
+        side: None,
     };
     let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
     let sheet = input.sheets.iter().find(|s| s.name == "Totals").unwrap();

@@ -28,11 +28,13 @@ use crate::layout::{Border, DashboardPlan, Edges, PageKind, PixelSize, Rect};
 use crate::plan::{
     FusedColumn, ModuleInput, ModuleStatus, NamedMember, PlanInput, QueryTemplate, VariantCase,
 };
-use crate::visual::{AxisLines, Direction, LabelScope, ReferenceScope, ShelfKind, WorksheetPlan};
+use crate::visual::{
+    AxisLines, Direction, LabelScope, LabelSide, ReferenceScope, ShelfKind, WorksheetPlan,
+};
 use crate::{Diagnostics, NodeId};
 
 /// Version of the assembly input's shape. Bump on any change a consumer could observe.
-pub const APP_INPUT_VERSION: u32 = 20;
+pub const APP_INPUT_VERSION: u32 = 21;
 
 /// The assembly input of one workbook.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -1353,6 +1355,10 @@ pub struct LayerSpec {
     /// mark is labelled, and for text marks.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label_marks: Option<LabelMarksSpec>,
+    /// The side of a circle or shape its label stands on, when the author sets one; absent for the
+    /// library's own place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label_side: Option<LabelSide>,
     /// Tooltip fields (Tableau's Tooltip shelf).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tooltip: Vec<FieldUseSpec>,

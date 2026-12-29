@@ -1,9 +1,9 @@
-// The assembly input (`rfm_ir::app::AppInput`, version 20), as far as the assembler reads it. The JSON
+// The assembly input (`rfm_ir::app::AppInput`, version 21), as far as the assembler reads it. The JSON
 // Schema snapshot in `crates/ir/tests/snapshots/app_schema__app_input.snap` is the full contract; the
 // plans it embeds are carried through untyped except for the parts read here.
 
 /** Version of the assembly input this assembler reads. */
-export const APP_INPUT_VERSION = 20;
+export const APP_INPUT_VERSION = 21;
 
 export interface AppInput {
   readonly version: number;
@@ -454,6 +454,8 @@ export interface LayerSpec {
   readonly labelBold?: boolean;
   /** Which marks a shown label is drawn on; absent where every mark is labelled. */
   readonly labelMarks?: LabelMarksSpec;
+  /** The side of a circle or shape its label stands on; absent for the library's own place. */
+  readonly labelSide?: 'left' | 'center' | 'right';
   readonly tooltip?: readonly FieldUseSpec[];
   readonly tooltipText?: readonly MarkTextPart[];
   readonly detail?: readonly FieldUseSpec[];

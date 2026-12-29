@@ -10,6 +10,62 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-29: Read the side of Tableau circle and shape labels
+
+On rerun, the label of a circle or a shape outside maps stands on its mark, to the left or to the
+right of it where the marks card sets that side. A label to the left or the right is moved sideways
+to stay inside its pane, and can then cover its mark; only the label of a mark outside a fixed range
+is not moved. A label wider than its pane starts at the pane's left edge and runs past the right
+one. A label on its mark is not moved. So a label can now be cut
+where it was whole. A label set above or below its mark stays at the app's own place, with any side
+set for it left out; `rayfin-migrate visual <workbook>` lists it (`VIS0704`), except where the
+worksheet uses the coordinates Tableau generates for a map. A label with Tableau's automatic side
+stays as it was. A map keeps its own rule and leaves a side out without a report.
+
+The drawing can take more or less room, so checks for drawings outside their zones can change even
+when planning and query results do not.
+A label's own pixels count in the picture check's mark colours, and a label can hide part of a mark,
+so the verdicts on mark colours, guide colours and mark geometry can change too. The picture check
+does not compare the label's side or its distance from the mark with Tableau.
+
+In two comparisons of app input over 300 public workbooks, one without and one with experimental
+maps, a drawn card gains a label side on 530 of 5,707 worksheets in 98 workbooks (344 worksheets
+with a data query in 73 workbooks). Another 75 worksheets in 27 workbooks gain a side only in the
+copied visual plan; with experimental maps, 10 of them, in 4 workbooks, are drawn as maps.
+`VIS0704` appears on 53 worksheets in 23 workbooks, 21 of them with a data query in 12 workbooks.
+`rayfin-migrate visual --summary` now calls 39 of the 53 approximate, in 19 workbooks (18 of the 39
+with a data query, in 11 workbooks); it called them exact before. In both comparisons the same
+worksheets have a data query and every query text is the same.
+These are counts of app input, not of drawings.
+
+A drawn card on 387 worksheets in 82 workbooks (251 worksheets with a data query) has a label whose
+place can change: one set to the left or the right, or one set on its mark in a chart with a number
+or date axis. How many labels move when drawn was not counted.
+
+The picture check ran before and after this change on the 51 of those workbooks that have a saved
+Tableau picture. Five zones newly pass, some because a label that was cut is now whole. One zone no
+longer passes. Its worksheet has no data query; a label now covers part of the small circles that
+the app draws in place of the author's larger pictures. In three zones of two worksheets with a data
+query, a word now covers such a circle: the colour that shows which button is chosen is harder to
+see, and the circle's shape, which failed its check before, is no longer measured. In one more zone,
+which failed before, the mark colours now fail too. Its worksheet has no data query, and the
+captured rows this check draws it from hold each bar two times, so its bars come out at twice their
+length. The label, now on the side the author set, lies on them. So a rerun can show a failing check
+where there was none.
+
+**Regenerate old assembly input.** The app input format moves from version 20 to 21, and this
+assembler accepts only version 21. `run` writes the new input and builds the app again by itself;
+regenerate an `app-input.json` kept for later from the workbook, or from the Power BI project with
+`power-bi app-input`, then assemble and build the app with the matching kit. The version check
+applies to assembly input, not to a built app. Redeploy an existing app only if you want it to use
+the newly generated drawing. Query texts are unchanged, so kept query results stay valid. The gate
+rules for Tableau workbooks are unchanged. The new app is judged again; on live data its pages send
+their queries again.
+
+Both Power BI rule prints change, because one listed source file names the new setting. What the
+tool draws and compares for Power BI does not change. On an offline rerun, the scorecard of a
+Power BI report gets a new `rulesPrint` and build commit only.
+
 ## 2026-12-29: Press a show/hide button in a capture
 
 A scenario for `oracle capture` or `oracle evidence` can use `pressButton` to click the middle of

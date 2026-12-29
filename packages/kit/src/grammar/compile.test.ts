@@ -1,5 +1,6 @@
 import { createElement } from 'react';
-import { describe, expect, it } from 'vitest';
+import * as vega from 'vega';
+import { describe, expect, it, vi } from 'vitest';
 import { byMonthRegion, byRegion, chartCases, f, firstMonth, orchard, scales, t, tasks } from '../../bench/gallery-cases.js';
 import { combine, dualAxis, field, measureNames, measureValues, unpivotedMeasures, MEASURE_NAMES, MEASURE_VALUES } from '../fields.js';
 import { PT_TO_PX } from '../fonts.js';
@@ -2101,7 +2102,7 @@ describe('axes', () => {
 
   describe('clipping a fixed number range', () => {
     type Box = { x1: number; y1: number; x2: number; y2: number };
-    type Item = { datum?: Row; bounds: Box; width: number; height: number; items?: Mark[] };
+    type Item = { datum?: Row; bounds: Box; width: number; height: number; items?: Mark[]; x: number; y: number; dy?: number; text?: string; opacity?: number };
     type Mark = { name: string; marktype: string; bounds: Box; clip?: boolean; items: Item[] };
 
     function layerMarks(view: ChartView['view']): { mark: Mark; pane: Item }[] {
@@ -2118,6 +2119,7 @@ describe('axes', () => {
       const c = await compileToFit({ id: 'fixed-range', ...desc }, data, SIZE.width, SIZE.height);
       const { view, log } = await createChartView({ spec: c.spec, data: c.data });
       try {
+        expect(log.errors).toEqual([]);
         expect(log.warnings).toEqual([]);
         check(c, view, await view.toSVG());
       } finally {
@@ -2129,6 +2131,336 @@ describe('axes', () => {
     const headers = [{ field: f.region, visible: false }];
     const span = (box: Box, horizontal: boolean): [number, number] => (horizontal ? [box.x1, box.x2] : [box.y1, box.y2]);
     const overlap = ([lo, hi]: [number, number], length: number): number => Math.max(0, Math.min(length, hi) - Math.max(0, lo));
+
+    describe('authored point label sides', () => {
+      const xAxis = { ...fixed, min: 0.5, max: 1.5 };
+      const point = (labelSide: NonNullable<LayerDescription['labelSide']>): LayerDescription =>
+        ({ mark: 'circle', labelSide, size: 100, label: f.fruit.discrete });
+      const markIn = (view: ChartView['view'], type: string) =>
+        layerMarks(view).find(({ mark }) => mark.marktype === type && (type !== 'text' || mark.name.includes('_label_')))!;
+      const single = [{ units: 1, fruit: 'One' }];
+
+      it.each([false, true])('centres the label on the point, with continuous x = %s', async (withX) => {
+        await fitted({
+          columns: withX ? [f.units.continuous] : [],
+          axes: [xAxis],
+          layers: [point('center')],
+        }, single, (_, view) => {
+          const [symbol] = markIn(view, 'symbol').mark.items;
+          const [label] = markIn(view, 'text').mark.items;
+          expect((label!.bounds.x1 + label!.bounds.x2) / 2).toBeCloseTo(symbol!.x);
+          expect(label!.y + (label!.dy ?? 0)).toBeCloseTo(symbol!.y);
+          expect(label).toMatchObject({ text: 'One', baseline: 'middle' });
+        });
+      });
+
+      it.each(['left', 'right'] as const)('draws the %s label 11px from the centre of the transparent point', async (side) => {
+        await fitted({
+          rows: [f.units.continuous],
+          axes: [xAxis],
+          layers: [{ ...point(side), opacity: 0 }],
+        }, single, (_, view) => {
+          const [symbol] = markIn(view, 'symbol').mark.items;
+          const [label] = markIn(view, 'text').mark.items;
+          expect(symbol!.opacity).toBe(0);
+          expect(label).toMatchObject({ text: 'One', opacity: 1, baseline: 'middle' });
+          expect(label!.y + (label!.dy ?? 0)).toBeCloseTo(symbol!.y);
+          const gap = side === 'left' ? symbol!.x - label!.bounds.x2 : label!.bounds.x1 - symbol!.x;
+          expect(gap).toBeCloseTo(11);
+        });
+      });
+
+      it('keeps a left shape label in the same place with or without painted ink', async () => {
+        const positions: number[][] = [];
+        for (const opacity of [1, 0]) {
+          await fitted({ layers: [{ ...point('left'), mark: 'shape', opacity }] }, single, (_, view) => {
+            const [symbol] = markIn(view, 'symbol').mark.items;
+            const [label] = markIn(view, 'text').mark.items;
+            expect(symbol!.opacity).toBe(opacity);
+            expect(label).toMatchObject({ text: 'One', opacity: 1 });
+            positions.push([label!.bounds.x1, label!.bounds.x2, label!.bounds.y1, label!.bounds.y2]);
+          });
+        }
+        expect(positions[1]).toEqual(positions[0]);
+      });
+
+      it('keeps left and right labels two pixels inside their panes', async () => {
+        await fitted({ layers: [point('left')] }, [{ fruit: 'Several words in a label '.repeat(2) }], (_, view) => {
+          expect(markIn(view, 'text').mark.items[0]!.bounds.x1).toBeCloseTo(2);
+        });
+        await fitted({
+          columns: [f.units.continuous],
+          axes: [{ ...xAxis, includeZero: false }],
+          layers: [point('right')],
+        }, [{ units: 1.48, fruit: 'At the right edge' }], (_, view) => {
+          const { mark, pane } = markIn(view, 'text');
+          expect(mark.items[0]!.bounds.x2).toBeCloseTo(pane.width - 2);
+        });
+      });
+
+      it.each([['left', 'units', f.units], ['right', 'units', f.units], ['left', 'a.b', field('a.b', 'number')]] as const)(
+        'keeps the %s label of a mark at the end of an automatic range inside a pane as wide as without labels, on %s',
+        async (side, _name, on) => {
+          const desc = { columns: [on.continuous], axes: [{ field: on, visible: false, grid: false }] };
+          const rows = [0, 100].map((value) => ({ [on.name]: value, fruit: 'A long label near the edge' }));
+          let bare = 0;
+          await fitted({ ...desc, layers: [{ mark: 'circle', size: 100 }] }, rows, (_, view) => {
+            bare = markIn(view, 'symbol').pane.width;
+          });
+          await fitted({ ...desc, layers: [point(side)] }, rows, (_, view) => {
+            const { mark, pane } = markIn(view, 'text');
+            const { bounds } = mark.items.find((item) => item.datum?.[on.name] === (side === 'left' ? 0 : 100))!;
+            expect(pane.width).toBeCloseTo(bare);
+            expect(side === 'left' ? bounds.x1 : pane.width - bounds.x2).toBeCloseTo(2);
+          });
+        },
+      );
+
+      it('keeps two panes whole beside a label at the end of the first and one on the mark of the second', async () => {
+        const rows = ['North', 'South', 'East'].map((region) => ({ region, units: -5, cost: 5, fruit: `Name of ${region}` }));
+        const desc = {
+          rows: [f.region.discrete],
+          columns: [f.units.continuous, f.cost.continuous],
+          axes: [f.units, f.cost].map((on) => ({ field: on, visible: false, grid: false })),
+          headers,
+        };
+        const widths: number[] = [];
+        for (const labels of [false, true]) {
+          await fitted({
+            ...desc,
+            layers: [
+              { ...point('left'), mark: 'shape', opacity: 0, measure: f.units, ...(labels ? {} : { label: undefined }) },
+              { ...point('center'), mark: 'shape', measure: f.cost, label: labels ? f.cost.continuous : undefined },
+            ],
+          }, rows, (_, view) => {
+            widths.push(markIn(view, 'symbol').pane.width);
+            if (labels) for (const { bounds } of markIn(view, 'text').mark.items) expect(bounds.x1).toBeCloseTo(2);
+          });
+        }
+        expect(widths[1]).toBeCloseTo(widths[0]!);
+      });
+
+      it.each([['left', 0.4], ['right', 1.6]] as const)('leaves the %s label of an out-of-range mark outside the fixed pane and clips its ink', async (side, units) => {
+        await fitted({
+          columns: [f.units.continuous],
+          axes: [xAxis],
+          layers: [point(side)],
+        }, [{ units, fruit: 'Outside' }], (_, view, svg) => {
+          const { mark, pane } = markIn(view, 'text');
+          const { bounds, x } = mark.items[0]!;
+          expect(side === 'left' ? -bounds.x2 : bounds.x1 - pane.width).toBeGreaterThan(0);
+          expect(side === 'left' ? x - bounds.x2 : bounds.x1 - x).toBeCloseTo(11);
+          expect(mark.clip).toBe(true);
+          expect(svg).toMatch(/class="mark-text role-mark rfm_layer_[^"]*_label_marks"[^>]*clip-path="url\(#/);
+        });
+      });
+
+      it('keeps a mixed-style block inside the pane and right-aligns its short line inside it', async () => {
+        const large = textStyle({ fontSize: 20, bold: true });
+        const smallRight = textStyle({ fontSize: 10, align: 'right' });
+        const labelText = text`${large}A wider first line\n${smallRight}Short`;
+        const desc = {
+          columns: [f.units.continuous],
+          axes: [xAxis],
+          layers: [{ ...point('right'), labelText }],
+        };
+        await fitted(desc, [{ units: 1.48 }], (_, view) => {
+          const { mark, pane } = markIn(view, 'text');
+          const [wide, short] = mark.items;
+          expect(mark.items.map((item) => item.text)).toEqual(['A wider first line', 'Short']);
+          expect(wide!.bounds.x2).toBeCloseTo(pane.width - 2);
+          expect(short!.bounds.x2).toBeCloseTo(wide!.bounds.x2);
+          expect(short!.bounds.x1).toBeGreaterThan(wide!.bounds.x1);
+        });
+        await fitted(desc, [{ units: 1.6 }], (_, view) => {
+          const { mark, pane } = markIn(view, 'text');
+          const [wide, short] = mark.items;
+          expect(wide!.bounds.x1).toBeGreaterThan(pane.width);
+          expect(short!.bounds.x2).toBeCloseTo(wide!.bounds.x2);
+        });
+      });
+
+      it('adds no placement to blank panes and can lay out empty labels', async () => {
+        const desc = { rows: [f.region.discrete], columns: [f.fruit.discrete, f.units.continuous] };
+        const noData = compile({ ...desc, layers: [point('left')] }, []);
+        const automatic = compile({ ...desc, layers: [{ ...point('left'), labelSide: undefined }] }, []);
+        expect(noData.spec).toEqual(automatic.spec);
+        await fitted({ ...desc, layers: [point('left')] }, [], (_, view) => {
+          expect(layerMarks(view).flatMap(({ mark }) => mark.items).some((i) => i.text)).toBe(false);
+        });
+        await fitted({ layers: [{ ...point('left'), labelText: text`` }] }, single, (_, view) => {
+          expect(markIn(view, 'text').mark.items.every((i) => !i.text)).toBe(true);
+        });
+      });
+
+      it('centres the label on a point of a number axis up the pane', async () => {
+        await fitted({ rows: [f.units.continuous], axes: [xAxis], layers: [point('center')] }, single, (_, view) => {
+          const [symbol] = markIn(view, 'symbol').mark.items;
+          const [label] = markIn(view, 'text').mark.items;
+          expect(label!.y + (label!.dy ?? 0)).toBeCloseTo(symbol!.y);
+          expect((label!.bounds.x1 + label!.bounds.x2) / 2).toBeCloseTo(symbol!.x);
+        });
+      });
+
+      it.each([[400, 16], [undefined, Math.sqrt(30) / 2 + 6]])('starts the label 6px past half the width of a point of %s px²', async (size, gap) => {
+        await fitted({ layers: [{ ...point('right'), size }] }, single, (_, view) => {
+          const [symbol] = markIn(view, 'symbol').mark.items;
+          expect(markIn(view, 'text').mark.items[0]!.bounds.x1 - symbol!.x).toBeCloseTo(gap);
+        });
+      });
+
+      it.each([
+        { name: 'logarithmic', axis: { min: 1, max: 1000, scale: 'log' }, units: 900 },
+        { name: 'reversed', axis: { min: 0.5, max: 1.5, reversed: true }, units: 0.52 },
+        // An unstacked bar on a wholly negative range retains zero, unlike the positive fixed range above.
+        { name: 'zero-extended', axis: { min: -1.5, max: -0.5, includeZero: true }, units: -0.02 },
+      ] as const)('moves a label by the place of its mark on a $name axis', async ({ axis, units }) => {
+        await fitted({ columns: [f.units.continuous], axes: [{ ...fixed, ...axis }], layers: [point('right'), { mark: 'bar', stack: 'off' }] },
+          [{ units, fruit: 'A long label near the edge' }], (_, view) => {
+            const { mark, pane } = markIn(view, 'text');
+            const [symbol] = markIn(view, 'symbol').mark.items;
+            expect(symbol!.x).toBeGreaterThan(pane.width * 0.9);
+            expect(symbol!.x).toBeLessThan(pane.width);
+            expect(mark.items[0]!.bounds.x2).toBeCloseTo(pane.width - 2);
+          });
+      });
+
+      it('moves a label by the place of its mark on a date axis', async () => {
+        const rows = [0, 6].map((month) => ({ month: new Date(Date.UTC(2024, month, 1)), units: month, fruit: 'A long label near the edge' }));
+        await fitted({ columns: [f.month.continuous], rows: [f.units.continuous], layers: [point('left')] }, rows, (_, view) => {
+          expect(markIn(view, 'text').mark.items[0]!.bounds.x1).toBeCloseTo(2);
+        });
+      });
+
+      it.each([
+        ['one header member', false, ['North']],
+        ['several header members', false, ['North', 'South']],
+        ['several header members and bars', true, ['North', 'South']],
+      ] as const)('keeps a label of more than half a pane inside the pane beside %s', async (_name, bars, regions) => {
+        const rows = regions.map((region) => ({ region, units: 1, fruit: 'A label of more than half a pane' }));
+        await fitted({
+          columns: [f.region.discrete],
+          ...(bars ? { rows: [f.units.continuous] } : {}),
+          layers: [...(bars ? [{ mark: 'bar' } as const] : []), point('left')],
+        }, rows, (_, view) => {
+          const { mark: { items }, pane } = markIn(view, 'text');
+          expect(items).toHaveLength(regions.length);
+          expect(items[0]!.bounds.x1).toBeCloseTo(2);
+          for (const { bounds } of items) expect(bounds.x2).toBeLessThan(pane.width - 1);
+        });
+      });
+
+      it('keeps the label of each facet cell inside its own cell', async () => {
+        await fitted({ columns: [f.region.discrete, f.units.continuous], axes: [xAxis], layers: [point('right')] },
+          [{ region: 'North', units: 1.48, fruit: 'At the right edge' }, { region: 'South', units: 1.48, fruit: 'At the right edge' }], (_, view) => {
+            const labels = layerMarks(view).filter(({ mark }) => mark.marktype === 'text' && mark.name.includes('_label_') && mark.items.length > 0);
+            expect(labels).toHaveLength(2);
+            for (const { mark, pane } of labels) expect(mark.items[0]!.bounds.x2).toBeCloseTo(pane.width - 2);
+          });
+      });
+
+      it('measures the label of each card by its own text', async () => {
+        await fitted({ columns: [f.units.continuous], axes: [xAxis], layers: [point('right'), { ...point('right'), label: f.region.discrete }] },
+          [{ units: 1.48, fruit: 'Short', region: 'A much longer second label' }], (_, view) => {
+            const labels = layerMarks(view).filter(({ mark }) => mark.marktype === 'text' && mark.name.includes('_label_'));
+            expect(labels).toHaveLength(2);
+            for (const { mark, pane } of labels) expect(mark.items[0]!.bounds.x2).toBeCloseTo(pane.width - 2);
+          });
+      });
+
+      it('measures a label of several lines by its widest', async () => {
+        await fitted({ columns: [f.units.continuous], axes: [xAxis], layers: [{ ...point('right'), label: [f.region.discrete, f.fruit.discrete] }] },
+          [{ units: 1.48, region: 'N', fruit: 'The wider second line' }], (_, view) => {
+            const { mark, pane } = markIn(view, 'text');
+            expect(mark.items[0]!.bounds.x2).toBeCloseTo(pane.width - 2);
+          });
+      });
+
+      it('measures the label in the weight and slant it is drawn in', () => {
+        const { textMetrics } = vega as typeof vega & { textMetrics: { width: (style: { fontWeight?: string; fontStyle?: string }, text: string) => number } };
+        const width = vi.spyOn(textMetrics, 'width');
+        try {
+          compile({ layers: [{ ...point('right'), labelText: text`${textStyle({ bold: true, italic: true })}One` }] }, single);
+          const styles = width.mock.calls.filter(([, value]) => value === 'One').map(([style]) => `${style.fontWeight} ${style.fontStyle}`);
+          expect(new Set(styles)).toEqual(new Set(['bold italic']));
+        } finally {
+          width.mockRestore();
+        }
+      });
+
+      it('centres a block of mixed styles on the point and right-aligns its short line inside it', async () => {
+        const labelText = text`${textStyle({ fontSize: 20 })}A wider first line\n${textStyle({ fontSize: 10, align: 'right' })}Short`;
+        await fitted({ layers: [{ ...point('center'), labelText }] }, single, (_, view) => {
+          const [symbol] = markIn(view, 'symbol').mark.items;
+          const [wide, short] = markIn(view, 'text').mark.items;
+          expect((wide!.bounds.x1 + wide!.bounds.x2) / 2).toBeCloseTo(symbol!.x);
+          expect(short!.bounds.x2).toBeCloseTo(wide!.bounds.x2);
+        });
+      });
+
+      it.each([
+        ['a right-aligned widest line', text`${textStyle({ fontSize: 10 })}Short\n${textStyle({ fontSize: 20, align: 'right' })}A wider line`],
+        ['two styles on one line', text`${textStyle({ fontSize: 20 })}First ${textStyle({ fontSize: 10 })}and second`],
+      ] as const)('keeps a label with %s two pixels inside its pane', async (_name, labelText) => {
+        await fitted({ columns: [f.units.continuous], axes: [xAxis], layers: [{ ...point('right'), labelText }] }, [{ units: 1.48 }], (_, view) => {
+          const { mark, pane } = markIn(view, 'text');
+          expect(Math.max(...mark.items.map(({ bounds }) => bounds.x2))).toBeCloseTo(pane.width - 2);
+        });
+      });
+
+      it('starts the label 6px past the centre line of a circle border', async () => {
+        await fitted({ layers: [{ ...point('right'), border: '#555555' }] }, single, (_, view) => {
+          const [symbol] = markIn(view, 'symbol').mark.items;
+          expect(markIn(view, 'text').mark.items[0]!.bounds.x1 - symbol!.x).toBeCloseTo((10 + Math.sqrt(Math.PI / 4)) / 2 + 6);
+        });
+      });
+
+      it('leaves a label beside a stacked point, whose own value is not its place', async () => {
+        await fitted({
+          columns: [f.units.continuous],
+          axes: [{ ...xAxis, min: 0, max: 100 }],
+          layers: [{ ...point('left'), stack: 'on' }],
+        }, [{ units: 90, fruit: 'A long first name' }, { units: 5, fruit: 'A long second name' }], (_, view) => {
+          const points = markIn(view, 'symbol').mark.items;
+          const labels = markIn(view, 'text').mark.items;
+          expect(labels).toHaveLength(2);
+          labels.forEach((label, i) => expect(points[i]!.x - label.bounds.x2).toBeCloseTo(11));
+        });
+      });
+
+      it.each([
+        ['a band of its own', ['A long first name', 'A long second name', 'A long third name'], false],
+        ['a shared band of one member', ['A long name', 'A long name', 'A long name'], true],
+        ['a shared band of several members', ['A long first name', 'A long second name', 'A long third name'], true],
+      ] as const)('starts a label wider than its pane at the left edge under two header levels: %s', async (_name, names, line) => {
+        const rows = names.map((fruit, i) => ({ region: `R${i}`, fruit, units: 1 }));
+        await fitted({
+          columns: [f.region.discrete, f.fruit.discrete],
+          rows: [f.units.continuous],
+          layers: line ? [{ mark: 'line' }, point('left')] : [point('left')],
+        }, rows, (_, view) => {
+          const labels = layerMarks(view)
+            .filter(({ mark }) => mark.marktype === 'text' && mark.name.startsWith('rfm_layer_'))
+            .flatMap(({ mark }) => mark.items);
+          expect(labels).toHaveLength(3);
+          for (const { bounds } of labels) expect(bounds.x1).toBeCloseTo(2);
+        });
+      });
+
+      it.each(['bar', 'text'] as const)('ignores an authored side on a %s mark', async (type) => {
+        const draw = async (labelSide: LayerDescription['labelSide']) => {
+          const positions: Box[] = [];
+          await fitted({ layers: [{ ...point('left'), mark: type, labelSide }] }, single, (_, view) => {
+            positions.push(...layerMarks(view)
+              .filter(({ mark }) => mark.marktype === 'text')
+              .flatMap(({ mark }) => mark.items.map(({ bounds: { x1, x2, y1, y2 } }) => ({ x1, x2, y1, y2 }))));
+          });
+          expect(positions).toHaveLength(1);
+          return positions;
+        };
+        expect(await draw('left')).toEqual(await draw(undefined));
+      });
+    });
 
     it.each(
       [true, false].flatMap((horizontal) => [true, false].flatMap((reversed) => (['on', 'off'] as const).map((stack) => ({ horizontal, reversed, stack })))),

@@ -1020,6 +1020,8 @@ export const TICK_COUNT_FUNCTION = 'rfmTickCount';
 export const TICK_VALUES_FUNCTION = 'rfmTickValues';
 /** What a compiled spec writes for the axis's own domain in {@link TICK_VALUES_FUNCTION}; the renderer names the scale. */
 export const TICK_DOMAIN = 'rfmDomain';
+/** What a compiled spec writes for the place across its pane of the mark a label belongs to; the renderer names the scale. */
+export const MARK_X = 'rfmMarkX';
 
 /** The values `origin + k * step` within `domain` (either order), at most 1000 of them. */
 export function tickValues(domain: readonly number[], step: number, origin = 0): number[] {

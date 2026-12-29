@@ -108,6 +108,7 @@ fn layer(mark: &str) -> LayerSpec {
         label_font_family: None,
         label_bold: None,
         label_marks: None,
+        label_side: None,
         tooltip: vec![],
         tooltip_text: None,
         detail: vec![],

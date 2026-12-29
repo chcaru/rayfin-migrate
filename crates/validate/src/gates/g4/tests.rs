@@ -2027,6 +2027,7 @@ fn g4a_checks_the_label_text_against_the_workbook() {
         color: None,
         style: None,
         marks: None,
+        side: None,
     };
     fn layer(render: &mut Render) -> &mut Value {
         &mut render.dashboards[0].snapshot["charts"][1]["grammar"]["layers"][0]
@@ -2145,6 +2146,7 @@ fn g4a_checks_the_label_text_against_the_workbook() {
         color: None,
         style: None,
         marks: None,
+        side: None,
     };
     input.sheets[sheet].plan.as_mut().unwrap().layers[0]
         .channels
@@ -2358,6 +2360,7 @@ fn label_styles_fixture(style: TextStyle) -> (AppInput, OracleCapture, Render) {
         color: None,
         style: None,
         marks: None,
+        side: None,
     };
     label_style_layer(&mut render)["label"] = json!(["Batch ready"]);
     (input, capture, render)
