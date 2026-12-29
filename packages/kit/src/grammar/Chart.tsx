@@ -26,6 +26,7 @@ import { resolveRuns, TEXT_DEFAULTS, textContent, TitleView, type Paragraph } fr
 import { markStage } from '../timing.js';
 import { compileGrammar, DATASET, FOCUS_SIGNAL, PLACEHOLDER_FIELD, ROW_FIELD, SELECTED_SIGNAL, type CompiledGrammar, type CompileOptions } from './compile.js';
 import { memberKey, type Member } from './scales.js';
+import { hasTile } from './tiles.js';
 import { drawAllTooltips, focusTooltip, pathRows, pointerTooltip, TooltipBox, type TooltipState } from './tooltip.js';
 import { isTotalRow, totalRows, type ChartTotal } from './totals.js';
 import type {
@@ -486,7 +487,6 @@ export function Chart(props: ChartProps): ReactElement {
     observer.observe(el);
     return () => observer.disconnect();
   }, [titleKey]);
-  const plotHeight = titleHeight === null ? null : Math.max(0, height - titleHeight);
 
   let description: ChartDescription | null = null;
   let describeError: string | null = null;
@@ -509,6 +509,20 @@ export function Chart(props: ChartProps): ReactElement {
     // descKey stands for the description, as in the render effect below.
     [data, descKey, scrolling],
   );
+  // Rows without a tile are counted before the drawing, which leaves their note a line below the tiles.
+  const untiled = useMemo(() => {
+    const desc = descRef.current.value;
+    const tile = desc?.layers.find((l) => l.mark === 'tile');
+    if (!desc || !isFieldUse(tile?.size)) return 0;
+    const { name, measureValues: mv } = tile.size.field;
+    // Measure Values are folded only when the chart is compiled: here the sizes are still in the query's own columns.
+    const sizes = !mv ? [name] : mv.unpivoted ? [mv.unpivoted.values?.name ?? name] : mv.measures.map((m) => m.name);
+    const rows = bounded.rows.filter((r) => !desc.grain || r[desc.grain.name] === tile.grain);
+    return rows.flatMap((r) => sizes.filter((size) => !hasTile(r[size]))).length;
+  }, [bounded]);
+  const noteHeight = untiled > 0 ? NOTE_LINE : 0;
+  // At least 1 px above the note: Vega-Lite draws a height of 0 at its default of 300 px.
+  const plotHeight = titleHeight === null ? null : Math.max(noteHeight > 0 ? 1 : 0, height - titleHeight - noteHeight);
   // A computed member order is taken from all the rows, so that the part drawn is ordered as the whole is.
   const wholeViewRows = useContext(OrderRowsContext) ?? undefined;
   const orderRows = wholeViewRows ?? data;
@@ -768,14 +782,15 @@ export function Chart(props: ChartProps): ReactElement {
       role="group"
       aria-roledescription="chart"
       aria-label={titleContent.current?.text.replace(/\s+/g, ' ').trim() || id}
-      aria-describedby={liveId}
+      aria-describedby={untiled > 0 && !failure ? `${liveId}-note ${liveId}` : liveId}
       onKeyDown={onKeyDown}
       onBlur={() => setFocus(-1)}
       {...(failure ? { 'data-rfm-error': failure } : {})}
     >
       {title && titleRuns ? <TitleView paragraphs={title} resolved={titleRuns} innerRef={titleRef} /> : null}
       <div ref={ref} {...(props.background !== undefined ? { [TABLE_FILL]: '' } : {})} />
-      {bounded.window?.by === 'rows' ? <BudgetNote window={bounded.window} /> : null}
+      {bounded.window?.by === 'rows' ? <BudgetNote window={bounded.window} bottom={noteHeight + 4} /> : null}
+      {untiled > 0 && !failure ? <TileNote id={`${liveId}-note`} rows={untiled} /> : null}
       {refusal === null ? null : (
         <div role="status" data-rfm-refusal={refusal} style={REFUSAL_NOTE}>
           {refusal}
@@ -799,10 +814,10 @@ const VISUALLY_HIDDEN = {
 } as const;
 
 /** The chart's statement that it draws only its first rows: Tableau draws them all. */
-function BudgetNote({ window }: { window: RowWindow }): ReactElement {
+function BudgetNote({ window, bottom }: { window: RowWindow; bottom: number }): ReactElement {
   const statement = `Draws the first ${window.shown.toLocaleString('en-US')} of ${window.total.toLocaleString('en-US')} rows`;
   return (
-    <div data-rfm-omission={statement} style={BUDGET_NOTE}>
+    <div data-rfm-omission={statement} style={{ ...BUDGET_NOTE, bottom }}>
       {statement}
     </div>
   );
@@ -817,6 +832,22 @@ const BUDGET_NOTE = {
   color: '#555555',
   font: '11px Arial, sans-serif',
   pointerEvents: 'none',
+} as const;
+
+/** The chart's statement of its rows without a tile, on the line left below the tiles. */
+function TileNote({ id, rows }: { id: string; rows: number }): ReactElement {
+  const statement = `${rows.toLocaleString('en-US')} ${rows === 1 ? 'row has' : 'rows have'} no tile: a tile needs a value above zero`;
+  return (
+    <div id={id} data-rfm-omission={statement} style={TILE_NOTE}>
+      {statement}
+    </div>
+  );
+}
+
+const NOTE_LINE = 16;
+const TILE_NOTE = {
+  ...BUDGET_NOTE, left: 0, right: 0, bottom: 0, padding: '0 4px', font: `11px/${NOTE_LINE}px Arial, sans-serif`,
+  maxHeight: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
 } as const;
 
 /** A refused selection's statement, over the top of the chart. */

@@ -133,6 +133,21 @@ header is a node of the page: under jsdom 50,000 bars with a header each take mi
 generated page tests could not draw a larger chart. The assembler records the omission in the
 sheet's `omissions`, so the app is not complete.
 
+Rows without a tile: when a `tile` layer has rows whose `size` is not a finite number above zero, the
+chart leaves a line of 16 px below its tiles and says there how many ("3 rows have no tile: a tile
+needs a value above zero"), in an element marked `data-rfm-omission`. The drawing is that much lower,
+so a name that fitted can be cut or left out. The rule is the warning's; the count covers the
+layer's rows within the mark budget, not rows that the query left out. With Measure Values as the
+`size`, each member of a row counts as a row. A row of `unpivotedMeasures` that names no member has
+no tile either; if its value is above zero, only the warning counts it. The line is part of the
+chart's description, so that a screen reader can read it out. A narrow chart cuts the sentence with
+an ellipsis. A chart with less than about 35 px below its title is too low for both: the line covers
+part or all of the tiles. With 17 px or less the tiles are a strip of 1 px at or below the chart's
+lower edge; with less than 16 px the line also covers part of the title. The line is never higher
+than the chart, so a chart lower than about 12 px cuts its text from below, and under about 10 px
+the number cannot be read. Without such rows there is no line, and the tiles have the whole height
+below the title.
+
 ### ScrollingTable
 
 A `Chart` whose rows scroll as Tableau scrolls a sheet sized standard or to its width: the same
@@ -168,7 +183,7 @@ One marks card: Tableau's "All" card, or the card of one measure.
 
 | Prop | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `mark` | `'bar' \| 'line' \| 'area' \| 'circle' \| 'square' \| 'text' \| 'pie' \| 'gantt' \| 'shape' \| 'polygon' \| 'tile'` | required | Always resolved; there is no automatic mark. A `polygon` fills the shape through its points (one per cell and detail member) and takes no size. A `tile` fills the pane with one rectangle for each of its rows whose `size` is a finite number above zero, its area that size's share of their sum; its other rows have no tile and are counted in a warning. It takes a continuous `size` field without a scale, nothing on rows and columns, no second layer and no label template. Its label is one line, cut at the tile's right edge, and left out where the tile's width or height less 8 px is below the label's font size. |
+| `mark` | `'bar' \| 'line' \| 'area' \| 'circle' \| 'square' \| 'text' \| 'pie' \| 'gantt' \| 'shape' \| 'polygon' \| 'tile'` | required | Always resolved; there is no automatic mark. A `polygon` fills the shape through its points (one per cell and detail member) and takes no size. A `tile` fills the pane with one rectangle for each of its rows whose `size` is a finite number above zero, its area that size's share of their sum; its other rows have no tile; a warning and a line below the tiles count them (for one exception see "Rows without a tile" above). It takes a continuous `size` field without a scale, nothing on rows and columns, no second layer and no label template. Its label is one line, cut at the tile's right edge, and left out where the tile's width or height less 8 px is below the label's font size. |
 | `measure` | `Field` | none | The pane(s) this card draws: a continuous field of a shelf or one side of a dual axis. Without it the layer draws every pane that has no layer of its own. |
 | `color` | `FieldUse \| ColorScale \| string` | `#4e79a7` (`DEFAULT_MARK_COLOR`); text marks use `labelStyle.color` | A field (default scale), a [scale](#scales), or one fixed color. |
 | `size` | `FieldUse \| SizeScale \| number` | per mark | A field, a scale, or one fixed size. Units: area in px² for circle, square and shape; thickness in px for bar, Gantt, line and area; font size in px for text; for pie, the diameter as a share of the cell's shorter side (Tableau's mark size halved), the whole side by default. For `gantt`, the continuous field giving the bar length. For `tile`, the continuous field giving the area. |

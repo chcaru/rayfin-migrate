@@ -662,7 +662,8 @@ A treemap with one group and one value is drawn as tiles if no other rule refuse
 Each tile's area is its value's share of the positive values drawn.
 The arrangement and the colours are ours, and the record names
 `tileLayout` for every drawn treemap. A group whose value is zero or negative has no tile.
-Neither the page nor the scorecard says so.
+A line below the tiles says how many rows have none. The scorecard does not. A group whose value
+is blank is not in the query's result, so the line does not count it.
 
 A stacked or clustered bar can also save two different category columns, the first explicitly shown
 and the second explicitly not shown and not hidden, with one value and no other field wells. If the

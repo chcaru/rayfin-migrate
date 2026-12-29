@@ -1,6 +1,9 @@
 /** A tile's edges, each as a share of the pane from its top left: left, right, top, bottom. */
 export type Tile = readonly [number, number, number, number];
 
+/** Whether a row of this size has a tile. */
+export const hasTile = (size: unknown): size is number => typeof size === 'number' && size > 0 && size < Infinity;
+
 /**
  * The tile of each size, the largest at the top left: its area is the size's share of their sum. A group of
  * tiles is cut where its two sides come nearest to equal, across the longer side of its room. A size that is
@@ -9,7 +12,7 @@ export type Tile = readonly [number, number, number, number];
 export function tilesOf(sizes: readonly unknown[], width: number, height: number): (Tile | null)[] {
   const tiles: (Tile | null)[] = sizes.map(() => null);
   const drawn = sizes
-    .flatMap((size, row) => (typeof size === 'number' && size > 0 && size < Infinity ? [{ size, row }] : []))
+    .flatMap((size, row) => (hasTile(size) ? [{ size, row }] : []))
     .sort((a, b) => b.size - a.size || a.row - b.row);
   const place = (group: typeof drawn, [left, right, top, bottom]: Tile): void => {
     const [first, ...rest] = group;

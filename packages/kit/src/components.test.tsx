@@ -18,6 +18,7 @@ import { average } from './grammar/reference.js';
 import { baseStyle, text, textStyle } from './grammar/template.js';
 import { ColorLegend, ShapeLegend, SizeLegend } from './grammar/legends.js';
 import { colorScale } from './grammar/scales.js';
+import { MARK_BUDGET } from './grammar/window.js';
 import { HighlightStore, defineHighlightAction, useHighlight } from './state/highlights.js';
 import { compileChart, createChartView } from './render.js';
 import { InputStore } from './state/inputs.js';
@@ -2483,5 +2484,137 @@ describe('descriptionKey', () => {
       expect(chart.grammar?.columns[0]?.field).toBe('revenue');
     });
     expect(chart.axes.some((a) => a.title === 'Revenue')).toBe(true);
+  });
+});
+
+describe('the note of rows without a tile', () => {
+  const tile = { mark: 'tile', size: f.units.continuous, label: f.fruit.discrete } as const;
+  const tiles = (units: readonly unknown[], props: Partial<ChartProps> = {}, layer = <Layer {...tile} />): ReactElement => (
+    <Chart id="tiles" data={units.map((value, i) => ({ fruit: `Fruit ${i}`, units: value }))} width={300} height={300} {...props}>
+      {layer}
+    </Chart>
+  );
+  const notes = (): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('[data-rfm-omission]')];
+  const texts = (): (string | null)[] => notes().map((note) => note.textContent);
+  const drawn = (): string | null | undefined => host.querySelector('svg')?.getAttribute('height');
+  const described = (): (string | undefined)[] =>
+    (host.querySelector('[aria-describedby]')?.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.dataset['rfmOmission']);
+
+  it('counts what the warning counts, on a line of its own below the tiles', async () => {
+    const chart = await renderChart(tiles([4, 0, null, -2, 3]));
+    const statement = '3 rows have no tile: a tile needs a value above zero';
+    expect(texts()).toEqual([statement]);
+    expect(notes()[0]?.dataset['rfmOmission']).toBe(statement);
+    expect(chart.warnings).toContain('layer 0 (tile): 3 rows have no positive finite size and no tile');
+    expect(notes()[0]?.style.bottom).toBe('0px');
+    expect(notes()[0]?.style.lineHeight).toBe('16px');
+    expect(drawn()).toBe('284');
+    expect(described()).toEqual([statement, undefined]);
+  });
+
+  it('says one row in the singular and takes the line back when every row has a tile', async () => {
+    await renderChart(tiles([4, 0]));
+    expect(texts()).toEqual(['1 row has no tile: a tile needs a value above zero']);
+    await renderChart(tiles([4, 1]));
+    await vi.waitFor(() => expect(drawn()).toBe('300'));
+    expect(texts()).toEqual([]);
+    expect(described()).toEqual([undefined]);
+  });
+
+  it('counts every row when none has a tile', async () => {
+    const chart = await renderChart(tiles([0, -1]));
+    expect(chart.status).toBe('rendered');
+    expect(texts()).toEqual(['2 rows have no tile: a tile needs a value above zero']);
+  });
+
+  it('counts only the rows of the layer in a query of several grains', async () => {
+    const grain = field('grain', 'number', { role: 'dimension' });
+    await renderChart(tiles([], {
+      grain,
+      data: [{ fruit: 'Fig', units: 0, grain: 1 }, { fruit: 'Pear', units: 5, grain: 1 }, { fruit: null, units: null, grain: 0 }],
+    }, <Layer {...tile} grain={1} />));
+    expect(texts()).toEqual(['1 row has no tile: a tile needs a value above zero']);
+  });
+
+  it('is on no other chart and on no failed one', async () => {
+    await renderChart(tiles([4, 0], { columns: [f.units.continuous] }, <Layer mark="bar" size={f.units.continuous} />));
+    expect(texts()).toEqual([]);
+    expect(drawn()).toBe('300');
+    await renderChart(tiles([4, 0], { rows: [f.fruit.discrete] }));
+    await vi.waitFor(() => expect(host.querySelector('[data-rfm-error]')).not.toBeNull());
+    expect(texts()).toEqual([]);
+    expect(described()).toEqual([undefined]);
+  });
+
+  it('stands below the statement of the mark budget and counts among the rows drawn', async () => {
+    await renderChart(tiles([1, ...Array<number>(MARK_BUDGET).fill(0)]));
+    expect(texts()).toEqual(['Draws the first 10,000 of 10,001 rows', '9,999 rows have no tile: a tile needs a value above zero']);
+    expect(notes().map((note) => note.style.bottom)).toEqual(['20px', '0px']);
+  }, 300_000);
+
+  it('counts text and sizes that are not finite, as the warning does', async () => {
+    const chart = await renderChart(tiles([4, '4', Infinity, NaN, undefined]));
+    expect(texts()).toEqual(['4 rows have no tile: a tile needs a value above zero']);
+    expect(chart.warnings).toContain('layer 0 (tile): 4 rows have no positive finite size and no tile');
+  });
+
+  it('stays one line in the room left, cut where the chart is narrow or lower than the line', async () => {
+    await renderChart(tiles([4, 0]));
+    const { maxHeight, padding, whiteSpace, overflow, textOverflow } = notes()[0]?.style ?? {};
+    expect({ maxHeight, padding, whiteSpace, overflow, textOverflow })
+      .toEqual({ maxHeight: '100%', padding: '0px 4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' });
+  });
+
+  it('leaves the statement of the mark budget where it was when every row has a tile', async () => {
+    await renderChart(tiles(Array<number>(MARK_BUDGET + 1).fill(1)));
+    expect(texts()).toEqual(['Draws the first 10,000 of 10,001 rows']);
+    expect(notes()[0]?.style.bottom).toBe('4px');
+  }, 300_000);
+
+  it('takes its room under a title too', async () => {
+    const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 25));
+    try {
+      await renderChart(tiles([4, 0], { title: [{ runs: [{ text: 'Fruit' }] }] }));
+      await vi.waitFor(() => expect(drawn()).toBe('259'));
+      await renderChart(tiles([4, 0], { title: [{ runs: [{ text: 'Fruit' }] }], height: 34 }));
+      await vi.waitFor(() => expect(drawn()).toBe('1'));
+    } finally {
+      box.mockRestore();
+    }
+  });
+
+  it('counts again when only the size field changes', async () => {
+    const data = [{ fruit: 'Fig', units: 5, revenue: 0 }, { fruit: 'Pear', units: 4, revenue: 3 }];
+    await renderChart(tiles([], { data }));
+    expect(texts()).toEqual([]);
+    await renderChart(tiles([], { data }, <Layer {...tile} size={f.revenue.continuous} />));
+    expect(texts()).toEqual(['1 row has no tile: a tile needs a value above zero']);
+  });
+
+  it('describes each chart of a page by its own line', async () => {
+    await render(<>{tiles([4, 0])}{tiles([4, 0, 0], { id: 'more' })}</>);
+    const own = [...host.querySelectorAll('[aria-describedby]')].map((chart) => document.getElementById(chart.getAttribute('aria-describedby')?.split(' ')[0] ?? '')?.textContent);
+    expect(own).toEqual(['1 row has no tile: a tile needs a value above zero', '2 rows have no tile: a tile needs a value above zero']);
+  });
+
+  it('draws one pixel, not the default height, where the line leaves no room', async () => {
+    await renderChart(tiles([4, 0], { height: 12 }));
+    expect(drawn()).toBe('1');
+  });
+
+  it.each([
+    ['folded by the chart', measureValues(field('a', 'number', { title: 'A' }), field('b', 'number', { title: 'B' })), (b: number) => [{ a: 5, b }, { a: b, b }]],
+    [
+      'listed by the query',
+      unpivotedMeasures(field('name', 'string'), field('value', 'number'), [{ key: 'a', title: 'A' }, { key: 'b', title: 'B' }]),
+      (b: number) => [{ name: 'a', value: 5 }, { name: 'b', value: b }, { name: 'a', value: b }, { name: 'b', value: b }],
+    ],
+  ] as const)('counts the members of Measure Values %s', async (_how, mv, data) => {
+    const layer = <Layer mark="tile" size={mv.values.continuous} label={mv.names.discrete} />;
+    await renderChart(tiles([], { data: data(3) }, layer));
+    expect(texts()).toEqual([]);
+    const chart = await renderChart(tiles([], { data: data(0) }, layer));
+    expect(texts()).toEqual(['3 rows have no tile: a tile needs a value above zero']);
+    expect(chart.warnings).toContain('layer 0 (tile): 3 rows have no positive finite size and no tile');
   });
 });

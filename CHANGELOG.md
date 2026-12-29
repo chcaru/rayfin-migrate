@@ -10,6 +10,21 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-28: Say how many rows of a tile chart have no tile
+
+A row whose value is not a finite number above zero (zero, negative or missing, for example) has no
+tile. A chart of tiles now says how many such rows it has, on a line below the tiles, and draws the
+tiles in the height that is left, 16 px less, which can also arrange them differently and cut or
+drop a name. A chart with less than about 35 px below its title is too low for both, and the line
+covers tiles there. If every row has a tile, the chart does not change. In a Power BI treemap these
+rows are, for example, the groups whose value is zero or negative; a group whose value is blank is
+not in the query's result and is not counted.
+
+This closes the limit, listed in the entry "Draw a one-group, one-value Power BI treemap as tiles",
+that the page does not say that a group whose value is zero or negative has no tile; it is removed
+from that entry. The scorecard still does not say it. An app generated before this change says
+nothing until its library is updated and the app is built again.
+
 ## 2026-12-28: Draw a one-group, one-value Power BI treemap as tiles
 
 On a rerun, a treemap with one plain column in Group and one measure or supported aggregate in
@@ -23,7 +38,7 @@ produces the mark" is removed from the entry "Add a tile mark to the component l
 In the public projects the tests read, 44 of 377 zones are drawn (42 before) and 333 are
 placeholders (335 before). The two new drawings are one design in two reports. No page and no
 report becomes complete. The values of these two treemaps have not been compared with Power BI.
-A group whose value is zero or negative has no tile, and the page does not say so.
+A group whose value is zero or negative has no tile.
 The published sample's result remains **1 of 7 visuals, not fully compared**.
 
 On an offline rerun, a treemap that is now drawn moves from not produced to produced and not
