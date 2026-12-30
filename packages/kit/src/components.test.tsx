@@ -24,7 +24,7 @@ import { compileChart, createChartView } from './render.js';
 import { InputStore } from './state/inputs.js';
 import { defineParameterAction } from './state/parameterActions.js';
 import { enableStateProbe, type RfmStateProbe } from './state/probe.js';
-import { defineFilterAction, selectOn, useSelectOn } from './state/selection.js';
+import { defineFilterAction, SelectionScope, selectOn, useSelectOn } from './state/selection.js';
 import { ImageZone, KpiCard, StyledLines, TextBlock } from './text.js';
 import { QueryProvider, useQuery, type QueryExecutor } from './useQuery.js';
 import { ValueCard } from './ValueCard.js';
@@ -442,6 +442,69 @@ describe('selection', () => {
     clickBar(0, true);
     expect(parameter.get()).toBe(2);
     expect(host.querySelector('[data-rfm-refusal]')?.textContent ?? '').toContain('2 distinct values');
+  });
+
+  it('answers every press when two charts set one parameter in turn', async () => {
+    const store = new InputStore();
+    const hatch = store.define('hatch', {
+      id: 'parameter:hatch', caption: 'Hatch', type: 'string', domain: { kind: 'list', values: ['Shut', 'Open'] }, default: 'Shut',
+    });
+    const command = field('command', 'string');
+    const buttons = ([['lift', 'Open'], ['lower', 'Shut']] as const).map(([id, value]) => ({
+      data: [{ command: value, units: 1 }],
+      source: selectOn(id, [0], [defineParameterAction({
+        id: `set-${id}`, caption: value, sources: { [id]: 'command' }, parameter: hatch, combine: 'attr', clearing: { kind: 'keep' },
+      })], store),
+    }));
+    function Button({ data, source }: (typeof buttons)[number]): ReactElement {
+      const { selected, onSelect } = useSelectOn(source);
+      return (
+        <Chart id={source.chart} data={data} columns={[command.discrete]} rows={[f.units.continuous]} width={120} height={90}
+          selected={selected} onSelect={onSelect}>
+          <Layer mark="bar" />
+        </Chart>
+      );
+    }
+    await render(
+      <SelectionScope sheets={['lift', 'lower']}>
+        {buttons.map((button) => <Button key={button.source.chart} {...button} />)}
+      </SelectionScope>,
+    );
+    const seen = [0, 1, 0, 1].map((button) => {
+      clickBar(button);
+      return hatch.get();
+    });
+    expect(seen).toEqual(['Open', 'Shut', 'Open', 'Shut']);
+  });
+
+  it('takes a mark for the same one while only its measure changes, and for another when its dimension does', async () => {
+    const store = new InputStore();
+    const step = store.define('step', {
+      id: 'parameter:step', caption: 'Step', type: 'integer', domain: { kind: 'any' }, default: 1,
+    });
+    const button = field('button', 'string');
+    const next = field('next', 'number');
+    const source = selectOn('steps', [0], [defineParameterAction({
+      id: 'set-step', caption: 'Step', sources: { steps: 'next' }, parameter: step, combine: 'attr', clearing: { kind: 'keep' },
+    })], store);
+    function Steps({ data }: Pick<ChartProps, 'data'>): ReactElement {
+      const { selected, onSelect } = useSelectOn(source);
+      return (
+        <Chart id="steps" data={data} columns={[button.discrete]} rows={[next.continuous]} width={120} height={90}
+          selected={selected} onSelect={onSelect}>
+          <Layer mark="bar" />
+        </Chart>
+      );
+    }
+    const press = async (data: ChartProps['data']): Promise<number | bigint> => {
+      await renderChart(<Steps data={data} />);
+      clickBar(0);
+      return step.get();
+    };
+    expect(await press([{ button: 'on', next: 2 }])).toBe(2);
+    expect(await press([{ button: 'on', next: 1 }])).toBe(2);
+    expect(await press([{ button: 'on', next: 1 }])).toBe(1);
+    expect(await press([{ button: 'off', next: 2 }])).toBe(2);
   });
 
   describe('continuous dates', () => {

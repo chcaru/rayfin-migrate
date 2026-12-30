@@ -359,8 +359,11 @@ State lives in `state/`:
   replaces that action's highlight; adding marks on the same source extends it. A filter
   selection clears its co-sources in the current dashboard. When two different filter actions
   write a common field on a target, the last selection releases the older filter on that target.
-  The older selection is cleared if all of its filter actions are fully released. A deselect
-  does not restore released filters; selecting on their sources again reapplies them. Each source the
+  The older selection is cleared if all of its filter actions are fully released. A selection that
+  sets a parameter also clears the selection of another sheet of the dashboard that had set it, when
+  each action of that sheet either sets a parameter that keeps its value on clearing or starts a
+  highlight the selected sheet starts too. A deselect does not restore released filters; selecting
+  on their sources again reapplies them. Each source the
   app draws lists unwired actions or parts as omissions (ASM0406) named for why: on hover
   (`activationHover`), from the tooltip menu (`activationMenu`, which the workbook writes with
   no activation type) or one the tool does not know (`activationUnknown`); a URL,

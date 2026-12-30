@@ -63,6 +63,19 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
     Tableau does, and does not name the image; the label, the tooltip and the actions stay. Without
     a label, such marks do not show which one is selected. The area that answers a pointer is that
     of the app's own mark and can be smaller than the image.
+12. **A click that clears a selection instead of making one.** Clicking the one selected mark of a
+    worksheet clears the selection, and a further click selects the mark again. This is so even when
+    the parameter that the mark set has changed since. The click that clears leaves each parameter
+    as it is unless the workbook sets a value on clearing. If the app refuses a click, for example
+    because the parameter does not allow the value, the selections and the parameters stay as they
+    are. The app clears the selection for you when all that the worksheet's marks do is set
+    parameters that keep their value on clearing, and you select a mark that sets one of them on
+    another worksheet of the same dashboard. In other cases the selection can stay, for example when
+    the worksheet also filters, or when you change the parameter in its control. A worksheet that
+    stands on several dashboards has one selection for all of them. A mark can look different after
+    a click and still be the selected one, for example when only a measure on its size has changed.
+    In the one Tableau view measured (2026-12-29), a second click on a button whose look had changed
+    only cleared the selection, and the parameter kept its value.
 
 ## What is not verified
 

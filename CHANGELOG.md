@@ -10,6 +10,28 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-29: Let every click count when two worksheets set one parameter in turn
+
+On a rerun, going back and forth between two worksheets of a dashboard that set the same parameter
+no longer takes an extra click, within the limits of the next paragraph. Before, the first of two
+such worksheets kept its selection when you clicked the second, unless a filter action of the second
+cleared it. The next click on the first could then only clear that selection, so that setting its
+parameter again took one more click. Now selecting a mark that sets a parameter also clears the
+selection of another worksheet of the dashboard that had set it. The marks of that other worksheet
+no longer look selected, unless a highlight falls on them.
+
+This holds when the actions of the other worksheet only set parameters that keep their value on
+clearing, or start highlights that the clicked worksheet starts too. A worksheet that also filters,
+starts a highlight the clicked worksheet does not start, or sets a value when its selection is
+cleared keeps its selection, unless a filter action of the clicked worksheet clears it, as before.
+The next click on its selected mark can then still only clear the selection
+([limits](docs/user/limits.md), item 12).
+
+Across 300 public workbooks, 23 dashboards in 18 workbooks have worksheets this can act on; how
+often a viewer met the extra click is not known. On 11 other dashboards every worksheet that shares
+a parameter and can be clicked also filters or sets a value on clearing, and nothing changes. No
+query changes and no worksheet changes whether it plans.
+
 ## 2026-12-29: Read the side of Tableau circle and shape labels
 
 On rerun, the label of a circle or a shape outside maps stands on its mark, to the left or to the

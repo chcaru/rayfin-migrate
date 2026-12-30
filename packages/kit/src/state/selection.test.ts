@@ -6,7 +6,7 @@ import type { Literal } from '../dax/contract.js';
 import type { SelectedMark, Selection } from '../grammar/Chart.js';
 import { defineHighlightAction, HighlightStore, highlights } from './highlights.js';
 import { inputs, InputStore, InputValueError } from './inputs.js';
-import { defineParameterAction } from './parameterActions.js';
+import { defineParameterAction, type ParameterClearing } from './parameterActions.js';
 import { enableStateProbe, type RfmStateProbe } from './probe.js';
 import { defineFilterAction, memberLiteral, refusedAction, SelectionScope, selectOn, useSelectOn, type ActionClearing, type FilterActionTarget, type SelectionAction, type SelectionSource } from './selection.js';
 
@@ -304,6 +304,158 @@ describe('selection across a dashboard', () => {
     app.select('x', west);
     expect(app.selection('c')).toEqual(east);
     expect(h.selection('illuminated')).toEqual(west);
+  });
+
+  /** Picks `a` on `c`, then `b` on `x`: `x` sets the breakdown, and so does `c` unless it sets another parameter. */
+  function inTurn(
+    more: (st: InputStore, h: HighlightStore) => { c?: SelectionAction[]; x?: SelectionAction[] },
+    clearing: ParameterClearing<'string'> = { kind: 'keep' },
+    parameterOfC: 'breakdown' | 'other' = 'breakdown',
+  ) {
+    const { st, breakdown } = store();
+    const other = st.define('other', { id: 'parameter:other', caption: 'Other', type: 'string', domain: { kind: 'any' }, default: '' });
+    const h = new HighlightStore();
+    const { c = [], x = [] } = more(st, h);
+    const app = dashboard(st, h, {
+      c: [defineParameterAction({ id: 'set-c', caption: 'Set', sources: { c: 'zone' }, parameter: parameterOfC === 'other' ? other : breakdown, combine: 'attr', clearing }), ...c],
+      x: [defineParameterAction({ id: 'set-x', caption: 'Set', sources: { x: 'zone' }, parameter: breakdown, combine: 'attr', clearing: { kind: 'keep' } }), ...x],
+    });
+    expect(app.select('c', [{ zone: 'a' }])).toBeUndefined();
+    expect(app.select('x', [{ zone: 'b' }])).toBeUndefined();
+    expect(breakdown.get()).toBe('b');
+    return { app, h, st, breakdown };
+  }
+
+  /** A second parameter, set by `c` and by `x`. */
+  function second(st: InputStore, clearing: ParameterClearing<'string'> = { kind: 'keep' }) {
+    const parameter = st.define('second', { id: 'parameter:second', caption: 'Second', type: 'string', domain: { kind: 'any' }, default: '' });
+    return defineParameterAction({ id: 'set-second', caption: 'Set second', sources: { c: 'zone', x: 'zone' }, parameter, combine: 'attr', clearing });
+  }
+
+  it('lets go of another sheet when the selection replaces its parameter and its highlight', () => {
+    const { app, h } = inTurn((_st, h) => {
+      const shared = light(h, ['c', 'x']);
+      return { c: [shared], x: [shared] };
+    });
+    expect(app.selection('c')).toEqual([]);
+    expect(app.selection('x')).toEqual([{ zone: 'b' }]);
+    expect(h.selection('illuminated')).toEqual([{ zone: 'b' }]);
+  });
+
+  it.each<[string, ...Parameters<typeof inTurn>]>([
+    ['also filters', (st) => ({ c: [action('own', ['c'], [target(st, 'own', 't')])] })],
+    ['also starts a highlight of its own', (_st, h) => ({ c: [light(h, ['c'])] })],
+    ['assigns the parameter a value when cleared', () => ({}), { kind: 'assign', value: 'All' }],
+    ['sets another parameter', () => ({}), { kind: 'keep' }, 'other'],
+    ['also starts a highlight it shares with a third sheet only', (_st, h) => ({ c: [light(h, ['c', 'y'])] })],
+    ['also assigns a second parameter a value when cleared', (st) => ({ c: [second(st, { kind: 'assign', value: '' })] })],
+    ['also filters by a shared action that writes nothing for this selection', (st) => {
+      const shared = action('own', ['c', 'x'], [{ ...target(st, 'own', 't', ['field:zone'], 'keepFiltered'), sources: ['c'] }]);
+      return { c: [shared], x: [shared] };
+    }],
+  ])('keeps the selection of another sheet that %s', (_case, ...press) => {
+    expect(inTurn(...press).app.selection('c')).toEqual([{ zone: 'a' }]);
+  });
+
+  it('puts out the highlight of a sheet it lets go when the selected mark starts none', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const { app, h } = inTurn((_st, h) => {
+        const shared = defineHighlightAction({
+          id: 'light', caption: 'Highlight', sources: { c: { 0: ['zone'] }, x: { 0: noDimension } }, targets: { illuminated: ['zone'] },
+        }, h);
+        return { c: [shared], x: [shared] };
+      });
+      expect(app.selection('c')).toEqual([]);
+      expect(h.selection('illuminated')).toBeUndefined();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('lets go of every other sheet whose parameter the selection sets, with several marks and beside a filter group', () => {
+    const st = new InputStore();
+    const define = (id: string) => st.define(id, { id: `parameter:${id}`, caption: id, type: 'string', domain: { kind: 'any' }, default: '' });
+    const [first, second] = [define('first'), define('second')];
+    const sets = (chart: string, parameter: typeof first) =>
+      defineParameterAction({ id: `${chart}-${parameter.id}`, caption: 'Set', sources: { [chart]: 'zone' }, parameter, combine: 'attr', clearing: { kind: 'keep' } });
+    const app = dashboard(st, new HighlightStore(), { c: [sets('c', first)], y: [sets('y', second)], x: [sets('x', first), sets('x', second)] },
+      ['c', 'y', 'x', 'z'], {}, [['x', 'z']]);
+    const two = (zone: string) => [{ zone, area: 1 }, { zone, area: 2 }];
+    app.select('c', two('a'));
+    app.select('y', two('b'));
+    app.select('x', two('d'));
+    expect([app.selection('c'), app.selection('y')]).toEqual([[], []]);
+    expect([first.get(), second.get()]).toEqual(['d', 'd']);
+  });
+
+  it('lets go of another sheet that shares one of its two parameters, and the other parameter keeps its value', () => {
+    const { app, st } = inTurn((st) => {
+      const shared = second(st);
+      return { c: [shared], x: [shared] };
+    }, { kind: 'keep' }, 'other');
+    expect(app.selection('c')).toEqual([]);
+    expect(st.get('parameter:other')).toBe('a');
+  });
+
+  it('lets go of another sheet when the selected sheet also filters', () => {
+    const { app } = inTurn((st) => ({ x: [action('own', ['x'], [target(st, 'own', 't')])] }));
+    expect(app.selection('c')).toEqual([]);
+  });
+
+  it('lets go of another sheet when the selection sets the value the parameter already has', () => {
+    const { app } = inTurn(() => ({}));
+    app.select('c', [{ zone: 'b' }]);
+    expect(app.selection('x')).toEqual([]);
+  });
+
+  it('lets go of no other sheet when the selection is refused', () => {
+    const { app, breakdown } = inTurn(() => ({}));
+    expect(app.select('c', [{ zone: 'c' }])).toMatch(/Breakdown/);
+    // A refused selection tells no sheet: only a new render would show one that was let go.
+    app.render(['c', 'x']);
+    expect(app.selection('x')).toEqual([{ zone: 'b' }]);
+    expect(breakdown.get()).toBe('b');
+  });
+
+  it.each([
+    ['another value', 'All'],
+    ['the value of its mark', 'a'],
+  ])('lets go of no other sheet when clearing a selection sets %s, and the next selection sets the parameter again', (_case, value) => {
+    const { app, breakdown } = inTurn(() => ({}), { kind: 'assign', value });
+    app.select('c', []);
+    expect(app.selection('c')).toEqual([]);
+    expect(app.selection('x')).toEqual([{ zone: 'b' }]);
+    expect(breakdown.get()).toBe(value);
+    app.select('c', [{ zone: 'a' }]);
+    expect(app.selection('c')).toEqual([{ zone: 'a' }]);
+    expect(app.selection('x')).toEqual([]);
+    expect(breakdown.get()).toBe('a');
+  });
+
+  it('keeps the selection when clearing it sets a value the parameter refuses', () => {
+    const { app, breakdown } = inTurn(() => ({}), { kind: 'assign', value: 'c' });
+    const answer = app.select('c', []);
+    app.render(['c', 'x']);
+    expect(app.selection('c')).toEqual([{ zone: 'a' }]);
+    expect(answer).toMatch(/Breakdown/);
+    expect(breakdown.get()).toBe('b');
+  });
+
+  it('lets go of a sheet selected on another dashboard only when the dashboard of the click contains it too', () => {
+    const { st, breakdown } = store();
+    const sets = (chart: string) => [defineParameterAction({ id: `set-${chart}`, caption: 'Set', sources: { [chart]: 'zone' }, parameter: breakdown, combine: 'attr', clearing: { kind: 'keep' } })];
+    const app = dashboard(st, new HighlightStore(), { c: sets('c'), x: sets('x') }, ['c']);
+    app.select('c', [{ zone: 'a' }]);
+    app.render(['x']);
+    app.select('x', [{ zone: 'b' }]);
+    expect(app.selection('c')).toEqual([{ zone: 'a' }]);
+    app.render(['c', 'x']);
+    app.select('x', [{ zone: 'All' }]);
+    expect(app.selection('c')).toEqual([]);
+    app.select('c', [{ zone: 'a' }]);
+    expect(app.selection('c')).toEqual([{ zone: 'a' }]);
+    expect(breakdown.get()).toBe('a');
   });
 
   it('clears the selection and highlight of an unplanned filter co-source without writing an input', () => {

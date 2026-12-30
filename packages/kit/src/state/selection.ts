@@ -22,8 +22,9 @@ import type { FilterPredicate, Literal, ScalarType } from '../dax/contract.js';
 import { formatReal } from '../dax/literal.js';
 import type { Member } from '../grammar/scales.js';
 import type { SelectedMark, Selection, SelectionTuple } from '../grammar/Chart.js';
-import { highlights, type HighlightChange, type HighlightStore } from './highlights.js';
+import { highlights, type HighlightAction, type HighlightChange, type HighlightStore } from './highlights.js';
 import { InputValueError, inputs, type Filter, type InputStore } from './inputs.js';
+import type { ParameterAction } from './parameterActions.js';
 
 /** What clearing a selection does to its targets: keep the last selection's filter, show every row, show none. */
 export type ActionClearing = 'keepFiltered' | 'showAll' | 'excludeAll';
@@ -250,6 +251,24 @@ function isFilterAction(action: SelectionAction): action is FilterAction {
   return 'targets' in action && Array.isArray(action.targets);
 }
 
+function isHighlightAction(action: SelectionAction): action is HighlightAction {
+  return action.highlights !== undefined && 'sources' in action;
+}
+
+function isParameterAction(action: SelectionAction): action is ParameterAction {
+  return 'parameter' in action;
+}
+
+/**
+ * Whether a selection on `chart` that set the inputs `written` lets another sheet's selection go:
+ * it set a parameter the other had set, and each action of the other either sets a parameter that
+ * keeps its value when cleared or highlights from `chart` too.
+ */
+function replaces(chart: string, written: ReadonlySet<string>, actions: readonly SelectionAction[]): boolean {
+  return actions.some((a) => isParameterAction(a) && written.has(a.parameter.id))
+    && actions.every((a) => isParameterAction(a) ? a.clearing.kind === 'keep' : isHighlightAction(a) && Object.hasOwn(a.sources, chart));
+}
+
 function releases(f: FilterActionTarget, g: FilterActionTarget): boolean {
   return f.target !== undefined && f.target === g.target
     && f.unserved !== true && g.unserved !== true
@@ -319,8 +338,10 @@ class SelectionStore {
         cleared.add(chart);
       } else {
         const groups = scope.coSources?.filter((group) => group.includes(chart)) ?? [];
+        const written = new Set(own.flatMap(({ writes }) => writes.map(([id]) => id)));
         for (const other of peers) {
-          if (running.some((f) => Object.hasOwn(f.sources, other)) || groups.some((group) => group.includes(other))) cleared.add(other);
+          if (running.some((f) => Object.hasOwn(f.sources, other)) || groups.some((group) => group.includes(other))
+            || replaces(chart, written, this.sheets.get(other)?.source.actions ?? [])) cleared.add(other);
         }
       }
 
