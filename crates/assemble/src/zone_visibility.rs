@@ -1,22 +1,209 @@
-//! Zones whose visibility follows a value (Tableau's dynamic zone visibility): the app keeps them
-//! as they open, and says so.
+//! Zones whose visibility follows a value (Tableau's dynamic zone visibility).
+//!
+//! The app follows a parameter on a page when the zones it drives there take turns: those of one
+//! place stand in one container at one rectangle, and each value the parameter can take shows
+//! exactly one of them. `turns` holds the rest of the rule. No followed zone then moves another,
+//! so the layout plan holds for every value. The app keeps every other such zone as it opens, and
+//! names it where a parameter is known to decide about it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rfm_ir::app::{Blocker, Construct};
-use rfm_ir::layout::{DashboardPlan, ZoneContent};
-use rfm_ir::semantic::FieldKind;
-use rfm_ir::workbook::{FieldRef, GenericElement};
+use rfm_ir::app::{AppParameter, Blocker, Construct, FollowedParameter, SheetModule, ToggleState};
+use rfm_ir::calc::{BinaryOp, Expr};
+use rfm_ir::layout::{DashboardPlan, ZoneContent, ZonePlan};
+use rfm_ir::plan::{Literal, ParameterDomain, PlanInput};
+use rfm_ir::semantic::{ActionType, FieldKind};
+use rfm_ir::workbook::{Activation, FieldRef, GenericElement};
 use rfm_ir::{Diagnostic, NodeId, SupportLevel};
 
-use crate::{Builder, actions::field_caption, codes};
+use crate::actions::{field_caption, marks_carry};
+use crate::buttons::Toggles;
+use crate::{Builder, codes};
+
+/// A zone and the containers around it, from the inside out.
+pub(crate) fn path<'p>(
+    plan: &'p DashboardPlan,
+    zone: &'p ZonePlan,
+) -> impl Iterator<Item = &'p ZonePlan> {
+    std::iter::successors(Some(zone), |z| {
+        let parent = z.parent.as_ref()?;
+        plan.zones.iter().find(|other| other.id == *parent)
+    })
+}
+
+/// Whether `test` holds for a parameter's `value`: the parameter itself, or its comparison with a
+/// constant. `None` for any other test, and for texts that differ only in case.
+fn holds(test: &Expr, value: &Literal) -> Option<bool> {
+    let (op, constant) = match (test, value) {
+        (Expr::Paren(e), _) => return holds(&e.inner, value),
+        (Expr::Parameter(_), Literal::Boolean { value }) => return Some(*value),
+        (Expr::Binary(e), _) => match (&*e.left, &*e.right) {
+            (Expr::Parameter(_), other) | (other, Expr::Parameter(_)) => (e.op.normalized(), other),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    let equal = match (constant, value) {
+        (Expr::Boolean(c), Literal::Boolean { value }) => c.value == *value,
+        (Expr::Number(c), Literal::Integer { value }) => c.as_i64()? == *value,
+        (Expr::String(c), Literal::String { value }) => {
+            if c.value != *value && c.value.to_lowercase() == value.to_lowercase() {
+                return None;
+            }
+            c.value == *value
+        }
+        _ => return None,
+    };
+    match op {
+        BinaryOp::Eq => Some(equal),
+        BinaryOp::Ne => Some(!equal),
+        _ => None,
+    }
+}
 
 impl Builder<'_> {
+    /// Gives each zone of `plan` that takes turns with others by a parameter's value a state that
+    /// follows the parameter.
+    pub(crate) fn follow(&mut self, plan: &DashboardPlan, toggles: &mut Toggles) {
+        let drivers = self.zone_drivers(plan);
+        let mut followed = Vec::new();
+        for AppParameter { key, input, .. } in &self.app_inputs {
+            let turns = self.turns(plan, toggles, &drivers, input);
+            for (zone, values) in turns.unwrap_or_default() {
+                let input = key.clone();
+                followed.push((zone, FollowedParameter { input, values }));
+            }
+        }
+        for (zone, follows) in followed {
+            let state = ToggleState {
+                name: self.toggle_name(plan, &[zone]),
+                button: None,
+                follows: Some(follows),
+                initially_shown: zone.visibility.initially_visible,
+            };
+            toggles.followed.insert(zone.id.clone(), state);
+        }
+    }
+
+    /// The zones the parameter of `input` drives on the page, each with the values that show it.
+    /// `None` unless all of them take turns and a viewer can set the parameter there, so that no
+    /// value leaves the page half changed.
+    fn turns<'p>(
+        &self,
+        plan: &'p DashboardPlan,
+        toggles: &Toggles,
+        drivers: &BTreeMap<i64, NodeId>,
+        input: &PlanInput,
+    ) -> Option<Vec<(&'p ZonePlan, Vec<Literal>)>> {
+        let PlanInput::Parameter {
+            parameter,
+            domain,
+            default,
+            unread,
+            opening: None,
+            ..
+        } = input
+        else {
+            return None;
+        };
+        let values = match (domain, default) {
+            _ if !unread.is_empty() => return None,
+            (_, Literal::Boolean { .. }) => [false, true]
+                .map(|value| Literal::Boolean { value })
+                .to_vec(),
+            (
+                ParameterDomain::List { values },
+                Literal::Integer { .. } | Literal::String { .. },
+            ) => values.clone(),
+            _ => return None,
+        };
+        let driver = |zone: &ZonePlan| zone.zone_id.and_then(|id| drivers.get(&id));
+        let mut shows: Vec<(&ZonePlan, Vec<Literal>)> = Vec::new();
+        for zone in &plan.zones {
+            let Some(field) = driver(zone) else { continue };
+            let calc = self.inputs.model.field(field)?.calc.as_ref();
+            let reads =
+                calc.is_some_and(|c| c.dependencies.transitive.parameters.contains(parameter));
+            if field != parameter && !reads {
+                continue;
+            }
+            let mut on = Vec::new();
+            for value in &values {
+                let shown = match value {
+                    Literal::Boolean { value } if field == parameter => *value,
+                    _ => holds(calc?.expr.as_ref()?, value)?,
+                };
+                if shown {
+                    on.push(value.clone());
+                }
+            }
+            if on.contains(default) != zone.visibility.initially_visible {
+                return None;
+            }
+            shows.push((zone, on));
+        }
+        let same_place = |a: &ZonePlan, b: &ZonePlan| a.parent == b.parent && a.outer == b.outer;
+        let one_each = shows.iter().all(|(zone, _)| {
+            values.iter().all(|value| {
+                let here = shows
+                    .iter()
+                    .filter(|(z, on)| same_place(z, zone) && on.contains(value));
+                here.count() == 1
+            })
+        });
+        // No button and no other zone that a parameter drives decides about one of them or a zone
+        // inside it.
+        let alone = plan
+            .zones
+            .iter()
+            .filter(|zone| path(plan, zone).any(|z| shows.iter().any(|(s, _)| s.id == z.id)))
+            .all(|zone| {
+                zone.visibility.toggled_by.is_empty()
+                    && path(plan, zone).filter(|z| driver(z).is_some()).count() == 1
+            });
+        (!shows.is_empty() && one_each && alone && self.can_set(plan, toggles, parameter))
+            .then_some(shows)
+    }
+
+    /// Whether a viewer can set `parameter` on the page: by its control, or by a click on a sheet
+    /// the app draws.
+    fn can_set(&self, plan: &DashboardPlan, toggles: &Toggles, parameter: &NodeId) -> bool {
+        let model = self.inputs.model;
+        let clicked = |sheet: &NodeId| {
+            model.actions.iter().any(|a| {
+                a.action_type == ActionType::Parameter
+                    && a.activation == Some(Activation::Select)
+                    && a.parameter.as_ref() == Some(parameter)
+                    && a.sources.contains(sheet)
+                    && marks_carry(model, sheet, a)
+            })
+        };
+        plan.zones
+            .iter()
+            .filter(|z| z.visibility.initially_visible || toggles.shown_by(plan, z).is_some())
+            .any(|zone| match &zone.content {
+                Some(ZoneContent::Parameter {
+                    parameter: Some(shown),
+                    mode,
+                    ..
+                }) => {
+                    let control = self.parameter_control(shown, mode.as_deref(), true, None);
+                    self.parameter_field(shown).as_ref() == Some(parameter) && control.is_ok()
+                }
+                Some(ZoneContent::Worksheet { worksheet }) => {
+                    let drawn = |s: &SheetModule| s.id == *worksheet && s.blockers.is_empty();
+                    self.sheets.iter().any(drawn) && clicked(worksheet)
+                }
+                _ => false,
+            })
+    }
+
     /// One warning and one omission per field that shows or hides zones of `plan` by a parameter;
     /// `drawable` holds the zones that draw something, hidden or not.
     pub(crate) fn zone_visibility(
         &mut self,
         plan: &DashboardPlan,
+        toggles: &Toggles,
         drawable: &BTreeSet<NodeId>,
     ) -> Vec<Blocker> {
         let drivers = self.zone_drivers(plan);
@@ -24,7 +211,10 @@ impl Builder<'_> {
         for leaf in plan.zones.iter().filter(|z| drawable.contains(&z.id)) {
             let mut next = Some(leaf);
             while let Some(zone) = next {
-                let driver = zone.zone_id.and_then(|id| Some((id, drivers.get(&id)?)));
+                let driver = zone
+                    .zone_id
+                    .filter(|_| !toggles.followed.contains_key(&zone.id))
+                    .and_then(|id| Some((id, drivers.get(&id)?)));
                 if let Some((id, field)) = driver {
                     let shown = zone.visibility.initially_visible;
                     let zones = found.entry(field).or_default();

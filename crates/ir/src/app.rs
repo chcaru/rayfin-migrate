@@ -26,7 +26,8 @@ use serde::{Deserialize, Serialize};
 use crate::gates::NotEvaluable;
 use crate::layout::{Border, DashboardPlan, Edges, PageKind, PixelSize, Rect};
 use crate::plan::{
-    FusedColumn, ModuleInput, ModuleStatus, NamedMember, PlanInput, QueryTemplate, VariantCase,
+    FusedColumn, Literal, ModuleInput, ModuleStatus, NamedMember, PlanInput, QueryTemplate,
+    VariantCase,
 };
 use crate::visual::{
     AxisLines, Direction, LabelScope, LabelSide, ReferenceScope, ShelfKind, WorksheetPlan,
@@ -34,7 +35,7 @@ use crate::visual::{
 use crate::{Diagnostics, NodeId};
 
 /// Version of the assembly input's shape. Bump on any change a consumer could observe.
-pub const APP_INPUT_VERSION: u32 = 21;
+pub const APP_INPUT_VERSION: u32 = 22;
 
 /// The assembly input of one workbook.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -53,7 +54,8 @@ pub struct AppInput {
     /// One module per page, in the workbook's tab order: each dashboard, and each worksheet
     /// published as a tab of its own.
     pub dashboards: Vec<DashboardModule>,
-    /// One module per worksheet shown on a dashboard, in document order.
+    /// One module per worksheet a page shows when it opens, in document order, then one per
+    /// worksheet only a parameter's value shows.
     pub sheets: Vec<SheetModule>,
     /// The inputs the query modules read, in the data plan's order: the parameters a viewer can
     /// change (`state/parameters.ts`) and the clock, which the app reads itself (the kit's
@@ -174,9 +176,10 @@ pub struct DashboardModule {
     pub page: Option<PageSpec>,
     /// The zones that draw something, in drawing order. Zones that draw nothing (containers and
     /// blanks without a background or border) are left out; hidden zones are left out with a
-    /// diagnostic, unless a show/hide button of the dashboard shows them.
+    /// diagnostic, unless a show/hide button of the dashboard or a parameter's value shows them.
     pub zones: Vec<ZoneModule>,
-    /// The dashboard's show/hide states, one per show/hide button the app draws.
+    /// The dashboard's show/hide states: one per show/hide button the app draws, and one per zone
+    /// that follows a parameter and has something to draw.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub toggles: Vec<ToggleState>,
     /// Groups of selectable chart DOM IDs sharing an unplanned on-select filter action.
@@ -252,16 +255,31 @@ mod tests {
     }
 }
 
-/// Whether the zones a show/hide button toggles are shown: state of the dashboard component.
+/// Whether some zones are shown: state of the dashboard component that a show/hide button
+/// switches, or a test of a parameter's value. One of `button` and `follows` is present.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ToggleState {
     /// Name of the state (a camelCase identifier, unique in the dashboard).
     pub name: String,
     /// The button's zone in the layout plan.
-    pub button: NodeId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub button: Option<NodeId>,
+    /// The parameter's values that show the zones.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follows: Option<FollowedParameter>,
     /// The zones are shown when the dashboard opens.
     pub initially_shown: bool,
+}
+
+/// The values of a parameter that show some zones.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct FollowedParameter {
+    /// The parameter's key in [`AppInput::inputs`].
+    pub input: String,
+    /// The values that show the zones.
+    pub values: Vec<Literal>,
 }
 
 /// One zone of a dashboard as the app draws it.

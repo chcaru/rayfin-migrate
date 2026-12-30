@@ -470,9 +470,15 @@ pub fn live_data_with_coordinates(
             .into_iter()
             .find_map(|status| mine().find(|c| c.status == status));
             let Some(call) = call else {
+                let (reason, why) = if closed(input, &query.name) {
+                    let why = ": its worksheet is not on the page when it opens";
+                    (AppNotEvaluableReason::NoReference, why)
+                } else {
+                    (AppNotEvaluableReason::NoRender, "")
+                };
                 out.not_evaluable = Some(AppNotEvaluable {
-                    reason: AppNotEvaluableReason::NoRender,
-                    message: format!("the app did not send query {}", query.name),
+                    reason,
+                    message: format!("the app did not send query {}{why}", query.name),
                 });
                 return out;
             };
@@ -667,19 +673,37 @@ pub fn live_data_with_coordinates(
             out
         })
         .collect();
-    let (outcome, not_evaluable) = super::combine(
-        queries
-            .iter()
-            .map(|q| (q.outcome, q.not_evaluable.as_ref())),
-        "the app has no query",
-    );
+    let calls: Vec<LiveCallRecord> = calls.iter().map(LiveCall::record).collect();
+    let (outcome, not_evaluable) = app_outcome(input, &queries, &calls);
     LiveDataReport {
         app: input.app.package.clone(),
         outcome,
         not_evaluable,
         queries,
-        calls: calls.iter().map(LiveCall::record).collect(),
+        calls,
     }
+}
+
+/// Whether worksheets use `query` and all of them are closed when their pages open.
+fn closed(input: &AppInput, query: &str) -> bool {
+    let mut sheets = input.sheets.iter().filter(|s| s.query == query).peekable();
+    sheets.peek().is_some() && sheets.all(|s| super::opens_closed(input, s))
+}
+
+/// The app's outcome over its queries. One that only closed worksheets use counts only if the app
+/// sent it.
+fn app_outcome(
+    input: &AppInput,
+    queries: &[LiveQuery],
+    calls: &[LiveCallRecord],
+) -> (GateOutcome, Option<AppNotEvaluable>) {
+    super::combine(
+        queries
+            .iter()
+            .filter(|q| !closed(input, &q.query) || calls.iter().any(|c| c.query == q.query))
+            .map(|q| (q.outcome, q.not_evaluable.as_ref())),
+        "the app has no query for a worksheet that is open when its page opens",
+    )
 }
 
 impl LiveCall {
@@ -726,6 +750,7 @@ pub fn reference_undecided(g1_reason: &str) -> bool {
 /// hold keeps its reason and also records why G1 cannot judge a difference on those rows.
 #[must_use]
 pub fn held_by_g1(
+    input: &AppInput,
     mut report: LiveDataReport,
     held: &BTreeMap<String, (String, String)>,
 ) -> LiveDataReport {
@@ -760,13 +785,7 @@ pub fn held_by_g1(
             });
         }
     }
-    let (outcome, not_evaluable) = super::combine(
-        report
-            .queries
-            .iter()
-            .map(|q| (q.outcome, q.not_evaluable.as_ref())),
-        "the app has no query",
-    );
+    let (outcome, not_evaluable) = app_outcome(input, &report.queries, &report.calls);
     report.outcome = outcome;
     report.not_evaluable = not_evaluable;
     report
@@ -1014,6 +1033,107 @@ mod tests {
     }
 
     #[test]
+    fn an_unsent_query_for_a_closed_chart_has_no_opening_reference() {
+        use rfm_ir::app::{FollowedParameter, ToggleState, ZoneRender};
+        use rfm_ir::plan::Literal;
+
+        let mut input = golden();
+        let chart = input
+            .sheets
+            .iter()
+            .find(|s| s.name == "Sales by Region")
+            .unwrap();
+        let (sheet, name) = (chart.id.clone(), chart.query.clone());
+        let page = &mut input.dashboards[0];
+        let zone = page
+            .zones
+            .iter_mut()
+            .find(|z| matches!(&z.content, ZoneRender::Sheet { sheet: id, .. } if id == &sheet))
+            .unwrap();
+        zone.shown_by = Some("regionShown".to_owned());
+        page.toggles.push(ToggleState {
+            name: "regionShown".to_owned(),
+            button: None,
+            follows: Some(FollowedParameter {
+                input: "breakdown".to_owned(),
+                values: vec![Literal::String {
+                    value: "Segment".to_owned(),
+                }],
+            }),
+            initially_shown: false,
+        });
+        let mut calls = answers(&input);
+        let opened = live_data(&input, &calls).outcome;
+        assert_eq!(opened, GateOutcome::Pass);
+        let mut refused = answers(&input);
+        refused.iter_mut().find(|c| c.query == name).unwrap().result =
+            Err("no such column".to_owned());
+        assert_eq!(
+            live_data(&input, &refused).outcome,
+            GateOutcome::Fail,
+            "a query the app sent is judged"
+        );
+        calls.retain(|c| c.query != name);
+        let reason = |input: &AppInput| {
+            query(&live_data(input, &calls), &name)
+                .not_evaluable
+                .as_ref()
+                .unwrap()
+                .reason
+        };
+        assert_eq!(reason(&input), AppNotEvaluableReason::NoReference);
+        assert_eq!(
+            live_data(&input, &calls).outcome,
+            opened,
+            "a closed chart is left out"
+        );
+        assert_eq!(
+            held_by_g1(&input, live_data(&input, &calls), &BTreeMap::new()).outcome,
+            opened,
+            "also in the report a run writes, after G1's holds"
+        );
+
+        // The chart also stands open: beside the closed zone, on another page, or as a second
+        // worksheet of the same query. The page must then send it.
+        let is_chart = |z: &&rfm_ir::app::ZoneModule| matches!(&z.content, ZoneRender::Sheet { sheet: id, .. } if id == &sheet);
+        let mut open = input.dashboards[0]
+            .zones
+            .iter()
+            .find(is_chart)
+            .unwrap()
+            .clone();
+        open.shown_by = None;
+        for page in [0, 1] {
+            let mut input = input.clone();
+            input.dashboards[page].zones.push(open.clone());
+            assert_eq!(
+                reason(&input),
+                AppNotEvaluableReason::NoRender,
+                "page {page}"
+            );
+        }
+        let mut twin = input.clone();
+        twin.sheets
+            .iter_mut()
+            .find(|s| s.name == "Totals")
+            .unwrap()
+            .query = name.clone();
+        assert_eq!(reason(&twin), AppNotEvaluableReason::NoRender);
+
+        input.dashboards[0]
+            .toggles
+            .last_mut()
+            .unwrap()
+            .initially_shown = true;
+        assert_eq!(reason(&input), AppNotEvaluableReason::NoRender);
+        assert_ne!(
+            live_data(&input, &calls).outcome,
+            GateOutcome::Pass,
+            "an open chart the app did not ask for counts"
+        );
+    }
+
+    #[test]
     fn generated_coordinate_numbers_are_not_compared_for_an_outline() {
         let mut input = golden();
         let fixture = &mut input.fixtures[0];
@@ -1089,6 +1209,7 @@ mod tests {
         let mut wrong = calls.clone();
         wrong[0].result.as_mut().unwrap().rows[0][0] = json!("wrong business value");
         let report = held_by_g1(
+            &input,
             live_data_with_coordinates(&input, &wrong, &hold),
             &BTreeMap::from([(name.clone(), ("rowLimited".into(), "reference".into()))]),
         );
@@ -1615,7 +1736,7 @@ mod tests {
             ("totals".to_owned(), zone.clone()),
             ("sales-by-region".to_owned(), zone),
         ]);
-        let report = held_by_g1(report, &held);
+        let report = held_by_g1(&input, report, &held);
         assert_ne!(report.outcome, GateOutcome::Fail);
         for (name, found) in [
             ("totals", "the comparison differs on"),

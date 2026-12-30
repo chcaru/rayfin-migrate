@@ -1241,7 +1241,7 @@ pub(crate) fn field_caption(model: &SemanticModel, id: &NodeId) -> String {
 
 /// Whether `sheet`'s marks carry a value of the action's source field: a use of the field on
 /// the rows or columns shelf or on a marks-card channel (`rfm_pipeline::scenario`'s rule).
-fn marks_carry(model: &SemanticModel, sheet: &NodeId, action: &ActionInfo) -> bool {
+pub(crate) fn marks_carry(model: &SemanticModel, sheet: &NodeId, action: &ActionInfo) -> bool {
     let (Some(ws), Some(source)) = (model.worksheet(sheet), action.source_field.as_ref()) else {
         return false;
     };

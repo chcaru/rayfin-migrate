@@ -1605,6 +1605,81 @@ fn g4a_passes_a_faithful_render() {
     assert_eq!((lines.data[0].expected, lines.data[0].rendered), (18, 18));
 }
 
+#[test]
+fn opening_picture_checks_leave_out_a_chart_closed_by_a_parameter() {
+    use rfm_ir::app::{FollowedParameter, ToggleState};
+    use rfm_ir::plan::Literal;
+
+    let (mut input, capture, mut render, tableau) = evidence_setup();
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Sales by Region")
+        .unwrap();
+    let dom_id = sheet.dom_id.clone();
+    let charts = BTreeMap::from([(
+        sheet.id.as_str().to_owned(),
+        (dom_id.clone(), sheet.query.clone()),
+    )]);
+    let page = &mut input.dashboards[0];
+    let zone = page.zones.iter_mut().find(|z| z.dom_id == dom_id).unwrap();
+    zone.shown_by = Some("regionShown".to_owned());
+    page.toggles.push(ToggleState {
+        name: "regionShown".to_owned(),
+        button: None,
+        follows: Some(FollowedParameter {
+            input: "breakdown".to_owned(),
+            values: vec![Literal::String {
+                value: "Segment".to_owned(),
+            }],
+        }),
+        initially_shown: false,
+    });
+    retain(&mut render.dashboards[0].snapshot["charts"], |c| {
+        c["id"] != dom_id
+    });
+    render.dashboards[0].zones.remove(&dom_id);
+
+    let a = g4a(&input, Some(&capture), &render);
+    assert_eq!(a.outcome, GateOutcome::Pass, "{a:#?}");
+    let closed = worksheet(&a, "Sales by Region");
+    assert_eq!(
+        closed.not_evaluable.as_ref().unwrap().reason,
+        AppNotEvaluableReason::NoReference
+    );
+    let tableau = view(tableau);
+    let c = g4c(&input, &render, &tableau);
+    assert!(!c.dashboards[0].zones.iter().any(|z| z.zone == dom_id));
+    assert!(!dashboard_charts(&input.dashboards[0], &charts).contains_key(dom_id.as_str()));
+
+    // Only a zone that follows a parameter is left out: closed by a state that follows none,
+    // the same zone keeps its row.
+    let mut by_button = input.clone();
+    by_button.dashboards[0].toggles.last_mut().unwrap().follows = None;
+    let c = g4c(&by_button, &render, &tableau);
+    assert!(c.dashboards[0].zones.iter().any(|z| z.zone == dom_id));
+
+    input.dashboards[0]
+        .toggles
+        .last_mut()
+        .unwrap()
+        .initially_shown = true;
+    let a = g4a(&input, Some(&capture), &render);
+    assert_eq!(a.outcome, GateOutcome::NotEvaluable);
+    let missing = worksheet(&a, "Sales by Region")
+        .not_evaluable
+        .as_ref()
+        .unwrap();
+    assert_eq!(missing.reason, AppNotEvaluableReason::NoRender);
+    let b = g4b(&input, Some(&capture), &tableau, &render);
+    assert!(
+        b.dashboards[0].zones.iter().any(|z| {
+            z.zone == dom_id && z.issues.iter().any(|i| i.kind == G4bIssueKind::Missing)
+        })
+    );
+    assert!(dashboard_charts(&input.dashboards[0], &charts).contains_key(dom_id.as_str()));
+}
+
 /// The text table of Measure Values with a row total: its query, Tableau's total cells as shown
 /// (the dollars rounded) as its fixture, or none known, and one total mark per measure drawing
 /// `drawn` (sales, profit).

@@ -270,7 +270,7 @@ pub const CODES: &[CodeInfo] = &[
     },
     CodeInfo {
         code: ZONE_VISIBILITY,
-        meaning: "zones a parameter shows or hides stay as they open",
+        meaning: "zones a parameter shows or hides in Tableau stay as they open",
     },
     CodeInfo {
         code: NO_FIXTURE,

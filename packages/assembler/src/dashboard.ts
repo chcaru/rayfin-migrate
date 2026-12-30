@@ -2,11 +2,12 @@
 // zones, or `src/tabs/<Component>.tsx`, a worksheet published as a tab of its own, its view beside
 // the columns of legends and controls Tableau gives a lone worksheet. Each zone draws a sheet, text,
 // an image, a legend, a button, a control, or a placeholder. The states of its show/hide buttons are
-// the component's own; the zones a state shows are drawn while it is on.
+// the component's own, the others test a parameter's value; the zones a state shows are drawn while
+// it is on.
 
 import { attr, doc, Imports, literal, num, relative, str } from './code.js';
 import { formatCode, formatOf } from './formats.js';
-import { isTab, pageSpec, type AppInput, type Border, type ButtonFace, type DashboardModule, type Edges, type FieldUseSpec, type FilterShown, type LayerSpec, type ScaleModule, type ZoneModule, type ZoneRender } from './input.js';
+import { isTab, pageSpec, type AppInput, type Border, type ButtonFace, type DashboardModule, type Edges, type FieldUseSpec, type FilterShown, type LayerSpec, type ScaleModule, type ToggleState, type ZoneModule, type ZoneRender } from './input.js';
 import { measureNamesLegend, measureNamesMembers, type MeasureNamesBinding } from './measureNames.js';
 import { filterInputs, parameterInputs, valueCode } from './module.js';
 import { labelHooks, paragraphs, runStyle } from './text.js';
@@ -18,9 +19,7 @@ export function dashboardModule(input: AppInput, dashboard: DashboardModule, mea
   const imports = new Imports().type('react', 'ReactElement').value(KIT, 'Dashboard');
   // The faces of the fonts its text names, which the library's styles name too.
   imports.effect(relative(dashboard.file, 'theme/fonts.css'));
-  const toggles = dashboard.toggles ?? [];
-  if (toggles.length > 0) imports.value('react', 'useState');
-  const states = toggles.map((t) => `  const [${t.name}, ${setter(t.name)}] = useState(${String(t.initiallyShown)});\n`).join('');
+  const states = (dashboard.toggles ?? []).map((t) => stateLine(input, dashboard.file, t, imports)).join('');
   const texts = dashboard.zones.flatMap((z) => (z.content.kind === 'text' ? [z.content.paragraphs] : []));
   const labels = labelHooks(input.inputs ?? [], texts, dashboard.file, imports);
   const zones = shownGroups(dashboard.zones).map(({ shownBy, zones: group }) => {
@@ -57,6 +56,19 @@ function selectionScope(input: AppInput, dashboard: DashboardModule, imports: Im
   const coSources = groups.length === 0 ? '' : attr('coSources', `[${groups.map(array).join(', ')}]`, true);
   imports.value(KIT, 'SelectionScope');
   return `<SelectionScope${attr('sheets', array(ids), true)}${coSources}>\n${body}\n</SelectionScope>`;
+}
+
+/** The line that declares a show/hide state: the page's own, or a test of the parameter it follows. */
+function stateLine({ inputs = [] }: AppInput, from: string, { name, follows, initiallyShown }: ToggleState, imports: Imports): string {
+  if (follows === undefined) {
+    imports.value('react', 'useState');
+    return `  const [${name}, ${setter(name)}] = useState(${String(initiallyShown)});\n`;
+  }
+  const parameter = parameterInputs(inputs).find((p) => p.key === follows.input);
+  if (parameter === undefined) throw new Error(`no parameter ${follows.input} for the state ${name}`);
+  imports.value(KIT, 'oneOf', 'useInput').value(relative(from, 'state/parameters'), 'parameters');
+  const values = follows.values.map((v) => valueCode(parameter.input.valueType, v)).join(', ');
+  return `  const ${name} = oneOf(useInput(parameters.${follows.input})[0], [${values}]);\n`;
 }
 
 /** The setter of a show/hide state, as `useState` gives it: `set<State>`. */

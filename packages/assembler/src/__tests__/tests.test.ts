@@ -7,7 +7,7 @@ import { dashboardTest } from '../tests.js';
 const none = { top: 0, right: 0, bottom: 0, left: 0 };
 
 /** The generated test of a dashboard whose one zone is `content`, over a parameter captioned "Period". */
-function generated(content: ZoneRender, sheets: readonly SheetModule[] = [], renderings: ReadonlyMap<string, SheetRendering> = new Map()): string {
+function generated(content: ZoneRender, sheets: readonly SheetModule[] = [], renderings: ReadonlyMap<string, SheetRendering> = new Map(), more: Partial<DashboardModule> = {}): string {
   const dashboard: DashboardModule = {
     id: 'db:Overview',
     name: 'Overview',
@@ -16,6 +16,7 @@ function generated(content: ZoneRender, sheets: readonly SheetModule[] = [], ren
     domId: 'overview',
     plan: { size: { width: 200, height: 100 } },
     zones: [{ zone: 'zone:1', domId: 'overview-1', rect: { x: 0, y: 0, width: 200, height: 100 }, frame: { margin: none, padding: none }, content }],
+    ...more,
   };
   const input: AppInput = {
     version: 1,
@@ -56,6 +57,56 @@ describe('the title a generated test expects of a parameter control', () => {
 
   it('is empty when the control hides its title', () => {
     expect(generated({ kind: 'parameterControl', input: 'period', mode: 'dropdown', title: 'Select Period:', untitled: true })).toContain("['overview-1', 'parameter', '']");
+  });
+});
+
+describe('the zones a generated test expects at a parameter\'s values', () => {
+  it('are those each value shows, with the saved value set back before anything is expected', () => {
+    const control: ZoneRender = { kind: 'parameterControl', input: 'period', mode: 'dropdown' };
+    const zone = (domId: string, shownBy?: string): DashboardModule['zones'][number] => ({
+      zone: `zone:${domId}`,
+      domId,
+      rect: { x: 0, y: 0, width: 200, height: 100 },
+      frame: { margin: none, padding: none },
+      content: control,
+      ...(shownBy === undefined ? {} : { shownBy }),
+    });
+    const follows = (value: string) => ({ input: 'period', values: [{ kind: 'string', value }] }) as const;
+    const code = generated(control, [], new Map(), {
+      zones: [zone('always'), zone('month', 'monthShown'), zone('year', 'yearShown')],
+      toggles: [
+        { name: 'monthShown', follows: follows('Month'), initiallyShown: true },
+        { name: 'yearShown', follows: follows('Year'), initiallyShown: false },
+      ],
+    });
+    expect(code).toMatch(/period\.set\('Year'\);[^]*period\.set\('Month'\);[^]*expect\(zones\)\.toEqual\(\['always', 'year'\]\);/u);
+    expect(code.match(/shows the zones of Period/gu)).toHaveLength(1);
+  });
+
+  it('are one case for each other value, without the zones of a closed button or of another parameter\'s other values', () => {
+    const control: ZoneRender = { kind: 'parameterControl', input: 'period', mode: 'dropdown' };
+    const zone = (domId: string, shownBy?: string): DashboardModule['zones'][number] => ({
+      zone: `zone:${domId}`,
+      domId,
+      rect: { x: 0, y: 0, width: 200, height: 100 },
+      frame: { margin: none, padding: none },
+      content: control,
+      ...(shownBy === undefined ? {} : { shownBy }),
+    });
+    const follows = (input: string, ...values: string[]) => ({ input, values: values.map((value) => ({ kind: 'string', value }) as const) });
+    const code = generated(control, [], new Map(), {
+      zones: [zone('month', 'monthShown'), zone('year', 'yearShown'), zone('note', 'yearShownToo'), zone('panel', 'panelShown'), zone('east', 'eastShown'), zone('west', 'westShown')],
+      toggles: [
+        { name: 'monthShown', follows: follows('period', 'Month'), initiallyShown: true },
+        { name: 'yearShown', follows: follows('period', 'Year', 'Quarter'), initiallyShown: false },
+        { name: 'yearShownToo', follows: follows('period', 'Year'), initiallyShown: false },
+        { name: 'panelShown', button: 'menu', initiallyShown: false },
+        { name: 'eastShown', follows: follows('region', 'East'), initiallyShown: true },
+        { name: 'westShown', follows: follows('region', 'West'), initiallyShown: false },
+      ],
+    });
+    const cases = [...code.matchAll(/period\.set\(('[^']*')\); \}\);\n {4}const zones[^]*?toEqual\(\[(.*?)\]\);/gu)].map(([, value, zones]) => [value, zones]);
+    expect(cases).toEqual([["'Year'", "'year', 'note', 'east'"], ["'Quarter'", "'year', 'east'"]]);
   });
 });
 

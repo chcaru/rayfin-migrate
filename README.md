@@ -96,15 +96,16 @@ not authorship ([CONTRIBUTING.md](CONTRIBUTING.md)).
 ## Status
 
 This section was last updated with the changelog entry
-[Name Tableau zones kept in their opening state][latest-merge] (2026-12-26); later changes are
+[Follow a parameter that chooses between zones in one place][latest-merge] (2026-12-30); later changes are
 listed above that entry. The Tableau results below are for public workbooks, not your portfolio,
 and each row gives the date and the set it was measured on.
 
 | Measure | Result | Measured on |
 |---|---|---|
-| Worksheets planned without the data | **3,842 of 6,190 (62%)** | 2026-12-25 census, maps off, less one refusal confirmed in offline pairs |
-| Complete apps | **51 of 300 (17%)** | 2026-12-26, paired offline census replay, maps off |
-| Workbooks wholly migrated as planned | **26 of 300 (9%)** | 2026-12-26, paired offline census replay, maps off |
+| Worksheets planned without the data | **3,861 of 6,190 (62%)** | 2026-12-29, paired offline census, maps off |
+| Planned worksheets with a sheet module | **3,614 of 3,861 (94%)** | 2026-12-29, paired offline census, maps off |
+| Complete apps | **53 of 300 (18%)** | 2026-12-29, paired offline census, maps off |
+| Workbooks wholly migrated as planned | **27 of 300 (9%)** | 2026-12-29, paired offline census, maps off |
 | Values (2,583 ready) | **2,375 right; 20 wrong** | 2026-12-19, 135 workbooks |
 | Other ready worksheets | 117 not judged; 65 held; 6 refused | 2026-12-19, 135 workbooks |
 | Sample worksheets planned | 106 of 116 | 2026-12-23, 8 live samples |
@@ -126,11 +127,12 @@ and each row gives the date and the set it was measured on.
 A run with the data can refuse some of the worksheets planned without the data when a key
 repeats or text differs only in case.
 
-[latest-merge]: CHANGELOG.md#2026-12-26-name-tableau-zones-kept-in-their-opening-state
+[latest-merge]: CHANGELOG.md#2026-12-30-follow-a-parameter-that-chooses-between-zones-in-one-place
 
-The complete and wholly migrated counts come from a 2026-12-26 paired offline replay of the
-same 300 public Tableau workbooks with maps off, using the same saved data plans on both builds.
-The new counts reflect dashboard omissions named in the replay, not newly judged values.
+The planning and assembly counts come from a 2026-12-29 paired offline census of the same
+300 public Tableau workbooks with maps off. Both builds produced the same data plans. The
+assembly counts reflect which sheets and dashboard zones the app can draw, not newly judged
+values.
 A complete app draws every sheet without a placeholder or named omission on a sheet or dashboard.
 One such omission is a drawable dashboard zone that a recognized parameter condition shows or
 hides in Tableau and that the app keeps as it opens.
@@ -174,8 +176,10 @@ judged in the last large values rerun were right.
 - Row-level security and user filters.
 - Maps, except behind `--experimental-maps`.
 - A worksheet inside a tooltip, stories, forecasts, extensions.
-- The app does not follow Tableau's value-driven zone visibility. Changing the value does not
-  reveal a zone hidden at opening or hide a zone shown at opening.
+- The app follows a parameter that chooses between zones in one place, under the conditions in
+  [limits](docs/user/limits.md), item 8. It does not follow Tableau's other value-driven zone
+  visibility: changing the value does not reveal a zone hidden at opening or hide a zone shown
+  at opening.
 - Automatically finish what is left. `rayfin-migrate repair` lists the items, writes a brief for
   one item, and rechecks the resulting edit. You still drive the coding agent
   ([Finishing with an agent](docs/user/finishing-with-an-agent.md)).

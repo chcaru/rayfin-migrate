@@ -243,6 +243,20 @@ fn codes(input: &rfm_ir::app::AppInput) -> Vec<String> {
         .collect()
 }
 
+fn visibility_graph(bindings: &[(u8, u16, &str)]) -> String {
+    let mut nodes = String::new();
+    let mut edges = String::new();
+    for (i, (dashboard, zone, field)) in bindings.iter().enumerate() {
+        nodes += &format!(
+            "<dashboard-zone-visibility-node dashboard-identifier='{{00000000-0000-0000-0000-{dashboard:012}}}' \
+             visibility-input-guid='in{i}' zone-id='{zone}'/>\
+             <single-value-field-node fieldname='{field}' value-output-guid='out{i}'/>"
+        );
+        edges += &format!("<edge from='out{i}' to='in{i}'/>");
+    }
+    format!("<datagraph><graph><nodes>{nodes}</nodes><edges>{edges}</edges></graph></datagraph>")
+}
+
 fn visibility_fixture(zones: &str, bindings: &[(u8, u16, &str)]) -> AppInput {
     let dashboards: String = [1, 2]
         .into_iter()
@@ -254,31 +268,55 @@ fn visibility_fixture(zones: &str, bindings: &[(u8, u16, &str)]) -> AppInput {
             )
         })
         .collect();
-    let mut nodes = String::new();
-    let mut edges = String::new();
-    for (i, (dashboard, zone, field)) in bindings.iter().enumerate() {
-        nodes += &format!(
-            "<dashboard-zone-visibility-node dashboard-identifier='{{00000000-0000-0000-0000-00000000000{dashboard}}}' \
-             visibility-input-guid='in{i}' zone-id='{zone}'/>\
-             <single-value-field-node fieldname='{field}' value-output-guid='out{i}'/>"
-        );
-        edges += &format!("<edge from='out{i}' to='in{i}'/>");
-    }
     let twb = String::from_utf8(read("golden-orders.twb"))
         .unwrap()
         .replace("name='Totals'", "name='Totals / 100%'")
         .replace(
+            "<window class='worksheet' name='Monthly Sales'>",
+            "<window class='worksheet' hidden='true' name='Monthly Sales'>",
+        )
+        .replace(
             "<aliases enabled='yes' />",
             "<aliases enabled='yes' /><column datatype='boolean' name='[Show]' caption='Choice' \
              param-domain-type='any' role='dimension' type='nominal' value='true'>\
-             <calculation class='tableau' formula='true'/></column>",
+             <calculation class='tableau' formula='true'/></column>\
+             <column datatype='integer' name='[Tab]' caption='Tab' param-domain-type='list' \
+             role='measure' type='quantitative' value='1'><calculation class='tableau' formula='1'/>\
+             <members><member value='1'/><member value='2'/><member value='3'/></members></column>\
+             <column datatype='integer' name='[Odd]' caption='Odd' param-domain-type='list' \
+             role='measure' type='quantitative' value='9'><calculation class='tableau' formula='9'/>\
+             <members><member value='1'/><member value='2'/></members></column>",
         )
         .replace(
             "<column caption='Region'",
             "<column datatype='boolean' name='[Show]' caption='Choice'><calculation class='tableau' \
              formula='[Parameters].[Show]'/></column>\
+             <column datatype='boolean' name='[Hide]'><calculation class='tableau' \
+             formula='[Parameters].[Show] = false'/></column>\
              <column datatype='boolean' name='[Through]'><calculation class='tableau' \
              formula='[Show]'/></column>\
+             <column datatype='boolean' name='[Region Gate]'><calculation class='tableau' \
+             formula='[Parameters].[Parameter 1] = &quot;Region&quot;'/></column>\
+             <column datatype='boolean' name='[Shown]'><calculation class='tableau' \
+             formula='([Parameters].[Show])'/></column>\
+             <column datatype='boolean' name='[Not Shown]'><calculation class='tableau' \
+             formula='true &lt;&gt; [Parameters].[Show]'/></column>\
+             <column datatype='boolean' name='[Tab 1]'><calculation class='tableau' \
+             formula='[Parameters].[Tab] = 1'/></column>\
+             <column datatype='boolean' name='[Tab 2]'><calculation class='tableau' \
+             formula='2 = [Parameters].[Tab]'/></column>\
+             <column datatype='boolean' name='[Tab 3]'><calculation class='tableau' \
+             formula='[Parameters].[Tab] = 3'/></column>\
+             <column datatype='boolean' name='[Odd 1]'><calculation class='tableau' \
+             formula='[Parameters].[Odd] = 1'/></column>\
+             <column datatype='boolean' name='[Odd 2]'><calculation class='tableau' \
+             formula='[Parameters].[Odd] = 2'/></column>\
+             <column datatype='boolean' name='[Segment Gate]'><calculation class='tableau' \
+             formula='[Parameters].[Parameter 1] = &quot;Segment&quot;'/></column>\
+             <column datatype='boolean' name='[Lower Gate]'><calculation class='tableau' \
+             formula='[Parameters].[Parameter 1] = &quot;segment&quot;'/></column>\
+             <column datatype='boolean' name='[Not Lower Gate]'><calculation class='tableau' \
+             formula='[Parameters].[Parameter 1] &lt;&gt; &quot;segment&quot;'/></column>\
              <column datatype='boolean' name='[True]'><calculation class='tableau' formula='true'/></column>\
              <column datatype='boolean' name='[False]'><calculation class='tableau' formula='false'/></column>\
              <column datatype='boolean' name='[Missing Parameter]'><calculation class='tableau' \
@@ -286,10 +324,8 @@ fn visibility_fixture(zones: &str, bindings: &[(u8, u16, &str)]) -> AppInput {
         );
     let (before, dashboards_and_rest) = twb.split_once("<dashboards>").unwrap();
     let (_, after) = dashboards_and_rest.split_once("</dashboards>").unwrap();
-    let twb = format!(
-        "{before}<dashboards>{dashboards}</dashboards><datagraph><graph><nodes>{nodes}</nodes>\
-         <edges>{edges}</edges></graph></datagraph>{after}"
-    );
+    let graph = visibility_graph(bindings);
+    let twb = format!("{before}<dashboards>{dashboards}</dashboards>{graph}{after}");
     let fixture = TwbxBuilder::new()
         .file("visibility.twb", twb.as_bytes())
         .write_temp("visibility.twbx");
@@ -320,6 +356,665 @@ const CHOICE: &str = "[Parameters].[Show]";
 const CALC_CHOICE: &str = "[federated.golden].[Show]";
 const PREFIX: &str =
     "Tableau shows or hides zones of `D1` by `Choice`, which the app does not follow";
+const HIDE: &str = "[federated.golden].[Hide]";
+
+/// Two sheets at one place, and the control of the parameter that chooses between them. No other
+/// page shows the second: the workbook hides that worksheet's own tab.
+const TURNS: &str = "
+    <zone id='101' name='Totals / 100%' x='0' y='0' w='40000' h='40000'/>
+    <zone id='102' name='Sales by Region' hidden-by-user='true' x='0' y='0' w='40000' h='40000'/>
+    <zone id='103' type-v2='paramctrl' param='[Parameters].[Show]' x='50000' y='0' w='20000' h='10000'/>";
+
+/// Each zone of `D1` that follows a parameter: its number, the values that show it, and whether it
+/// is shown when the page opens.
+fn followed(input: &AppInput) -> Vec<Value> {
+    followed_in(input, "D1")
+}
+
+fn followed_in(input: &AppInput, dashboard: &str) -> Vec<Value> {
+    let dashboard = input
+        .dashboards
+        .iter()
+        .find(|d| d.name == dashboard)
+        .unwrap();
+    let json = serde_json::to_value(dashboard).unwrap();
+    let list = |value: &Value| value.as_array().cloned().unwrap_or_default();
+    let (planned, states) = (list(&json["plan"]["zones"]), list(&json["toggles"]));
+    let turn = |zone: &Value| {
+        let state = states.iter().find(|s| s["name"] == zone["shownBy"])?;
+        let planned = planned.iter().find(|z| z["id"] == zone["zone"])?;
+        let values = state["follows"]["values"].as_array()?;
+        Some(json!([planned["zoneId"], values, state["initiallyShown"]]))
+    };
+    list(&json["zones"]).iter().filter_map(turn).collect()
+}
+
+fn has_sheet(input: &AppInput, name: &str) -> bool {
+    input.sheets.iter().any(|s| s.name == name)
+}
+
+#[test]
+fn zones_that_take_turns_in_one_place_follow_the_parameter() {
+    let input = visibility_fixture(TURNS, &[(1, 101, CHOICE), (1, 102, HIDE)]);
+    assert_eq!(visibility_warnings(&input), [""; 0]);
+    let value = |value: bool| json!([{"kind": "boolean", "value": value}]);
+    assert_eq!(
+        followed(&input),
+        [
+            json!([101, value(true), true]),
+            json!([102, value(false), false]),
+        ]
+    );
+    assert!(has_sheet(&input, "Sales by Region"));
+}
+
+#[test]
+fn zones_that_do_not_take_turns_in_one_place_stay_as_they_open() {
+    let turns = vec![(1, 101, CHOICE), (1, 102, HIDE)];
+    let elsewhere = "<zone id='104' name='Monthly Sales' x='50000' y='20000' w='40000' h='40000'/>";
+    for (why, zones, bindings) in [
+        (
+            "the control of the parameter is hidden, and nothing else on the page sets it",
+            TURNS.replace(
+                "type-v2='paramctrl'",
+                "type-v2='paramctrl' hidden-by-user='true'",
+            ),
+            turns.clone(),
+        ),
+        (
+            "the zones stand at two rectangles",
+            TURNS.replace(
+                "hidden-by-user='true' x='0'",
+                "hidden-by-user='true' x='1000'",
+            ),
+            turns.clone(),
+        ),
+        (
+            "another zone of the page follows the parameter alone",
+            format!("{TURNS}{elsewhere}"),
+            [turns.clone(), vec![(1, 104, CHOICE)]].concat(),
+        ),
+        (
+            "the file saved the zones otherwise than the parameter's value",
+            TURNS.replace(
+                "name='Totals / 100%'",
+                "name='Totals / 100%' hidden-by-user='true'",
+            ),
+            turns,
+        ),
+        (
+            "one value shows no zone",
+            TURNS.to_owned(),
+            vec![(1, 101, CHOICE)],
+        ),
+        (
+            "a zone's test is no comparison of the parameter with a constant",
+            TURNS.to_owned(),
+            vec![(1, 101, "[federated.golden].[Through]"), (1, 102, HIDE)],
+        ),
+        (
+            "the app draws the parameter's only control as a placeholder",
+            TURNS.replace("type-v2='paramctrl'", "type-v2='paramctrl' mode='compact'"),
+            vec![(1, 101, CHOICE), (1, 102, HIDE)],
+        ),
+    ] {
+        let input = visibility_fixture(&zones, &bindings);
+        // The app holds the parameter in every row, so what refuses it is the row's own reason.
+        assert!(!input.inputs.is_empty(), "{why}");
+        assert_eq!(followed(&input), [Value::Null; 0], "{why}");
+        assert!(!visibility_warnings(&input).is_empty(), "{why}");
+        assert!(!has_sheet(&input, "Sales by Region"), "{why}");
+    }
+}
+
+/// A worksheet's zone at `place`, open or closed.
+fn sheet_zone(id: u16, name: &str, open: bool, place: &str) -> String {
+    let hidden = if open { "" } else { "hidden-by-user='true'" };
+    format!("<zone id='{id}' name='{name}' {hidden} {place}/>")
+}
+
+fn control(id: u16, parameter: &str, hidden: &str) -> String {
+    format!(
+        "<zone id='{id}' type-v2='paramctrl' param='[Parameters].[{parameter}]' {hidden} \
+         x='50000' y='0' w='20000' h='10000'/>"
+    )
+}
+
+/// Each followed zone of `D1` with the values that show it: `101 true`.
+fn shows(input: &AppInput) -> Vec<String> {
+    let text = |value: &Value| match &value["value"] {
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
+    };
+    let row = |zone: &Value| {
+        let values: Vec<String> = zone[1].as_array().unwrap().iter().map(text).collect();
+        format!("{} {}", zone[0], values.join("+"))
+    };
+    followed(input).iter().map(row).collect()
+}
+
+const HERE: &str = "x='0' y='0' w='40000' h='40000'";
+const THERE: &str = "x='0' y='50000' w='40000' h='40000'";
+
+#[test]
+fn turns_are_read_from_each_comparison_the_app_can_test() {
+    let calc = |name: &str| format!("[federated.golden].[{name}]");
+    let two = |place: &str| {
+        sheet_zone(101, "Totals / 100%", true, place)
+            + &sheet_zone(102, "Sales by Region", false, place)
+    };
+    let button = "<zone id='121' type-v2='dashboard-object' x='75000' y='0' w='20000' h='10000'>
+      <button action='' active-visual-state-index='1' button-type='text'>
+        <toggle-action>tabdoc:toggle-button-click-action zone-id=&quot;121&quot; zone-ids=[120]</toggle-action>
+        <button-visual-state><caption>Hide</caption></button-visual-state>
+        <button-visual-state><caption>Show</caption></button-visual-state>
+      </button>
+    </zone>";
+    for (why, zones, bindings, expected) in [
+        (
+            "parentheses, and a constant on the left that must not be equal",
+            two(HERE) + &control(120, "Show", ""),
+            vec![(101, calc("Shown")), (102, calc("Not Shown"))],
+            vec!["101 true", "102 false"],
+        ),
+        (
+            "three whole numbers, three zones",
+            two(HERE) + &sheet_zone(103, "Monthly Sales", false, HERE) + &control(120, "Tab", ""),
+            vec![
+                (101, calc("Tab 1")),
+                (102, calc("Tab 2")),
+                (103, calc("Tab 3")),
+            ],
+            vec!["101 1", "102 2", "103 3"],
+        ),
+        (
+            "texts",
+            two(HERE) + &control(120, "Parameter 1", ""),
+            vec![(101, calc("Region Gate")), (102, calc("Segment Gate"))],
+            vec!["101 Region", "102 Segment"],
+        ),
+        (
+            "two places, one zone in each at every value",
+            two(HERE)
+                + &sheet_zone(103, "Monthly Sales", false, THERE)
+                + &sheet_zone(104, "Segment Summary", true, THERE)
+                + &control(120, "Show", ""),
+            vec![
+                (101, CHOICE.to_owned()),
+                (102, calc("Hide")),
+                (103, calc("Hide")),
+                (104, CHOICE.to_owned()),
+            ],
+            vec!["101 true", "102 false", "103 false", "104 true"],
+        ),
+        (
+            "one place, zones with their own margins",
+            two(HERE).replacen(
+                "/>",
+                "><zone-style><format attr='margin' value='8'/></zone-style></zone>",
+                1,
+            ) + &control(120, "Show", ""),
+            vec![(101, CHOICE.to_owned()), (102, calc("Hide"))],
+            vec!["101 true", "102 false"],
+        ),
+        (
+            "a button brings in the control",
+            two(HERE) + &control(120, "Show", "hidden-by-user='true'") + button,
+            vec![(101, CHOICE.to_owned()), (102, calc("Hide"))],
+            vec!["101 true", "102 false"],
+        ),
+    ] {
+        let bindings: Vec<_> = bindings.iter().map(|(z, f)| (1, *z, f.as_str())).collect();
+        let input = visibility_fixture(&zones, &bindings);
+        assert_eq!(shows(&input), expected, "{why}");
+        assert_eq!(visibility_warnings(&input), [""; 0], "{why}");
+        assert!(has_sheet(&input, "Sales by Region"), "{why}");
+    }
+}
+
+#[test]
+fn a_parameter_the_app_cannot_follow_whole_changes_no_zone() {
+    let calc = |name: &str| format!("[federated.golden].[{name}]");
+    let two = sheet_zone(101, "Totals / 100%", true, HERE)
+        + &sheet_zone(102, "Sales by Region", false, HERE);
+    let boxed = |id: u16, zone: &str| {
+        format!("<zone id='{id}' type-v2='layout-flow' param='vert' {HERE}>{zone}</zone>")
+    };
+    let choice = || vec![(101, CHOICE.to_owned()), (102, calc("Hide"))];
+    let texts = |a: &str, b: &str| vec![(101, calc(a)), (102, calc(b))];
+    for (why, key, zones, bindings) in [
+        (
+            "two zones show at one value",
+            "choice",
+            two.clone() + &sheet_zone(103, "Monthly Sales", true, HERE) + &control(120, "Show", ""),
+            [choice(), vec![(103, CHOICE.to_owned())]].concat(),
+        ),
+        (
+            "the zones stand in two containers of one rectangle",
+            "choice",
+            boxed(110, &sheet_zone(101, "Totals / 100%", true, HERE))
+                + &boxed(111, &sheet_zone(102, "Sales by Region", false, HERE))
+                + &control(120, "Show", ""),
+            choice(),
+        ),
+        (
+            "another zone reads the parameter through a second calculation",
+            "choice",
+            two.clone()
+                + &sheet_zone(103, "Monthly Sales", true, THERE)
+                + &control(120, "Show", ""),
+            [choice(), vec![(103, calc("Through"))]].concat(),
+        ),
+        (
+            "another driver decides about the container around them",
+            "choice",
+            boxed(110, &two) + &control(120, "Show", ""),
+            [choice(), vec![(110, calc("Region Gate"))]].concat(),
+        ),
+        (
+            "a text of the tests differs from a value only in case",
+            "breakdown",
+            two.clone() + &control(120, "Parameter 1", ""),
+            texts("Not Lower Gate", "Lower Gate"),
+        ),
+        (
+            "the saved value is none of the parameter's values",
+            "odd",
+            two.replacen("' ", "' hidden-by-user='true' ", 1) + &control(120, "Odd", ""),
+            texts("Odd 1", "Odd 2"),
+        ),
+        (
+            "the page's only control sets another parameter",
+            "breakdown",
+            two.clone()
+                + &sheet_zone(103, "Sales by Breakdown", true, THERE)
+                + &control(120, "Show", "")
+                + "<zone id='122' type-v2='text' x='75000' y='0' w='20000' h='10000'><formatted-text>\
+                   <run>&lt;[Parameters].[Parameter 1]&gt;</run></formatted-text></zone>",
+            texts("Region Gate", "Segment Gate"),
+        ),
+    ] {
+        let bindings: Vec<_> = bindings.iter().map(|(z, f)| (1, *z, f.as_str())).collect();
+        let input = visibility_fixture(&zones, &bindings);
+        assert!(input.inputs.iter().any(|p| p.key == key), "{why}");
+        assert!(shows(&input).is_empty(), "{why}: {:?}", shows(&input));
+        assert!(!visibility_warnings(&input).is_empty(), "{why}");
+        assert!(!has_sheet(&input, "Sales by Region"), "{why}");
+    }
+}
+
+#[test]
+fn a_page_that_follows_one_parameter_still_names_the_zones_of_another() {
+    let calc = |name: &str| format!("[federated.golden].[{name}]");
+    let zones = sheet_zone(101, "Totals / 100%", true, HERE)
+        + &sheet_zone(102, "Sales by Region", false, HERE)
+        + &sheet_zone(103, "Monthly Sales", true, THERE)
+        + &control(120, "Show", "")
+        + &control(121, "Parameter 1", "");
+    let gate = calc("Region Gate");
+    let input = visibility_fixture(&zones, &[(1, 101, CHOICE), (1, 102, HIDE), (1, 103, &gate)]);
+    assert_eq!(shows(&input), ["101 true", "102 false"]);
+    let warnings = visibility_warnings(&input);
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(warnings[0].contains("zone 103") && !warnings[0].contains("zone 101"));
+}
+
+#[test]
+fn a_chart_that_opens_closed_shares_its_colours_with_its_legend() {
+    let legend = |hidden: &str, place: &str| {
+        format!(
+            "<zone id='104' name='Monthly Sales' param='[federated.golden].[none:Segment:nk]' \
+             type-v2='color' {hidden} {place}/>"
+        )
+    };
+    let chart = sheet_zone(
+        103,
+        "Monthly Sales",
+        false,
+        "x='0' y='0' w='40000' h='20000'",
+    );
+    let panel = |inside: &str| {
+        format!(
+            "<zone id='102' type-v2='layout-flow' param='vert' hidden-by-user='true' {HERE}>\
+             {chart}{inside}</zone>"
+        )
+    };
+    let closed = legend(
+        "hidden-by-user='true'",
+        "x='0' y='20000' w='40000' h='20000'",
+    );
+    for (why, inside, outside) in [
+        (
+            "the legend stays open beside it",
+            String::new(),
+            legend("", THERE),
+        ),
+        ("the legend is closed with it", closed, String::new()),
+    ] {
+        let zones = sheet_zone(101, "Totals / 100%", true, HERE)
+            + &panel(&inside)
+            + &outside
+            + &control(120, "Show", "");
+        let input = visibility_fixture(&zones, &[(1, 101, CHOICE), (1, 102, HIDE)]);
+        let sheet = input.sheets.iter().find(|s| s.name == "Monthly Sales");
+        let sheet = sheet.unwrap_or_else(|| panic!("{why}"));
+        let scale = input.scales.iter().find(|s| s.sheet == sheet.id).unwrap();
+        assert_ne!(scale.file, sheet.file, "{why}");
+        let page = input.dashboards.iter().find(|d| d.name == "D1").unwrap();
+        assert!(
+            page.zones.iter().any(|z| matches!(&z.content,
+                ZoneRender::Legend { scale: shown, .. } if *shown == scale.name)),
+            "{why}"
+        );
+    }
+}
+
+#[test]
+fn a_followed_zone_that_draws_nothing_adds_no_state() {
+    let empty = format!("<zone id='102' type-v2='empty' hidden-by-user='true' {HERE}/>");
+    let zones = sheet_zone(101, "Totals / 100%", true, HERE) + &empty + &control(120, "Show", "");
+    let input = visibility_fixture(&zones, &[(1, 101, CHOICE), (1, 102, HIDE)]);
+    assert_eq!(visibility_warnings(&input), [""; 0]);
+    assert_eq!(shows(&input), ["101 true"]);
+    let page = input.dashboards.iter().find(|d| d.name == "D1").unwrap();
+    assert_eq!(page.toggles.len(), 1, "{:?}", page.toggles);
+}
+
+#[test]
+fn a_click_sets_turns_only_from_a_drawn_sheet_whose_marks_carry_the_value() {
+    let gate = |value: &str| {
+        format!(
+            "<column datatype='boolean' name='[{value} Gate]'><calculation class='tableau' \
+             formula='[Parameters].[Parameter 1] = &quot;{value}&quot;'/></column>"
+        )
+    };
+    let text = |id: u16, hidden: &str| {
+        format!(
+            "<zone id='{id}' type-v2='text' {hidden} x='0' y='0' w='40000' h='40000'>\
+             <formatted-text><run>{id}</run></formatted-text></zone>"
+        )
+    };
+    let graph = visibility_graph(&[
+        (21, 101, "[federated.golden].[Region Gate]"),
+        (21, 102, "[federated.golden].[Segment Gate]"),
+    ]);
+    let action = "<edit-parameter-action caption='Pick' name='[Action2_Pick]'>\
+        <activation type='on-select'/>\
+        <source dashboard='Overview' type='sheet' worksheet='Sales by Region'/>\
+        <params><param name='source-field' value='[federated.golden].[none:Region:nk]'/>\
+        <param name='target-parameter' value='[Parameters].[Parameter 1]'/></params>\
+        <agg-type type='attr'/></edit-parameter-action></actions>";
+    let workbook = String::from_utf8(read("golden-orders.twb"))
+        .unwrap()
+        .replace(
+            "<column caption='Region'",
+            &format!(
+                "{}{}<column caption='Region'",
+                gate("Region"),
+                gate("Segment")
+            ),
+        )
+        .replacen(
+            "</zones>",
+            &format!(
+                "{}{}</zones>",
+                text(101, ""),
+                text(102, "hidden-by-user='true'")
+            ),
+            1,
+        )
+        .replace("</dashboards>", &format!("</dashboards>{graph}"))
+        .replacen("</actions>", action, 1);
+    let parameter = "name='[Parameter 1]'";
+    for (why, from, to, drawn, count) in [
+        ("as it stands", "", "", true, 2),
+        ("a placeholder has no marks", "", "", false, 0),
+        (
+            "pointing sets nothing",
+            "<activation type='on-select'/>",
+            "<activation type='on-hover'/>",
+            true,
+            0,
+        ),
+        (
+            "no mark carries the field",
+            "[none:Region:nk]'/><param",
+            "[none:Profit:nk]'/><param",
+            true,
+            0,
+        ),
+        (
+            "another parameter is set",
+            "[Parameters].[Parameter 1]'/></params>",
+            "[Parameters].[Parameter 2]'/></params>",
+            true,
+            0,
+        ),
+        (
+            "the parameter opens on a field's value, which is not known before the page asks",
+            parameter,
+            "name='[Parameter 1]' default-value-field='[federated.golden].[Region]'",
+            true,
+            0,
+        ),
+    ] {
+        assert!(workbook.contains(from), "{why}");
+        let twb = if from.is_empty() {
+            workbook.clone()
+        } else {
+            workbook.replace(from, to)
+        };
+        let (mut prepared, capture) = prepare_twb(twb);
+        let mut data = data(&prepared);
+        if !drawn {
+            leave_as_placeholder(&mut prepared, &mut data, "Sales by Region");
+        }
+        let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+        assert!(input.inputs.iter().any(|p| p.key == "breakdown"), "{why}");
+        assert_eq!(followed_in(&input, "Overview").len(), count, "{why}");
+    }
+}
+
+#[test]
+fn new_charts_and_states_come_in_the_order_of_their_zones() {
+    let zones = sheet_zone(101, "Totals / 100%", true, HERE)
+        + &sheet_zone(102, "Sales by Region", false, HERE)
+        + &sheet_zone(103, "Monthly Sales", false, HERE)
+        + &control(120, "Tab", "");
+    let calc = |n: u8| format!("[federated.golden].[Tab {n}]");
+    let (one, two, three) = (calc(1), calc(2), calc(3));
+    let input = visibility_fixture(&zones, &[(1, 101, &one), (1, 102, &two), (1, 103, &three)]);
+    let at = |name: &str| input.sheets.iter().position(|s| s.name == name).unwrap();
+    assert!(at("Totals / 100%") < at("Sales by Region"));
+    assert!(at("Sales by Region") < at("Monthly Sales"));
+    let page = input.dashboards.iter().find(|d| d.name == "D1").unwrap();
+    let values: Vec<_> = page
+        .toggles
+        .iter()
+        .map(|t| t.follows.as_ref().unwrap().values[0].clone())
+        .collect();
+    assert_eq!(
+        json!(values),
+        json!([{"kind": "integer", "value": 1}, {"kind": "integer", "value": 2}, {"kind": "integer", "value": 3}])
+    );
+}
+
+fn contained_turns(extra: &[(u8, u16, &str)]) -> AppInput {
+    let container = |id: u8, hidden: &str, zones: &str| {
+        format!(
+            "<zone id='{id}' type-v2='layout-flow' param='vert' {hidden} x='0' y='0' w='40000' h='40000'>\
+             {zones}</zone>"
+        )
+    };
+    let open = "<zone id='104' name='Totals / 100%' x='0' y='0' w='40000' h='20000'/>\
+        <zone id='105' name='Sales by Region' hidden-by-user='true' x='0' y='20000' w='40000' h='20000'/>";
+    let closed = "<zone id='106' name='Segment Summary' hidden-by-user='true' x='0' y='0' w='40000' h='40000'/>";
+    let zones = container(101, "", open)
+        + &container(102, "hidden-by-user='true'", closed)
+        + TURNS.lines().last().unwrap();
+    let bindings = [&[(1, 101, CHOICE), (1, 102, HIDE)][..], extra].concat();
+    visibility_fixture(&zones, &bindings)
+}
+
+#[test]
+fn a_zone_hidden_inside_one_that_follows_a_parameter_stays_hidden() {
+    let input = contained_turns(&[]);
+    assert_eq!(visibility_warnings(&input), [""; 0]);
+    assert!(has_sheet(&input, "Segment Summary"));
+    assert!(!has_sheet(&input, "Sales by Region"));
+}
+
+#[test]
+fn a_second_driver_on_the_path_prevents_turns() {
+    let input = contained_turns(&[(1, 104, "[federated.golden].[Region Gate]")]);
+    assert!(input.inputs.iter().any(|p| p.key == "choice"));
+    assert!(
+        followed(&input).is_empty(),
+        "another driver below a followed zone"
+    );
+    assert!(!visibility_warnings(&input).is_empty());
+}
+
+#[test]
+fn a_show_hide_button_on_the_path_prevents_turns() {
+    let button = "<zone id='104' type-v2='dashboard-object' x='55000' y='10000' w='20000' h='10000'>
+      <button action='' active-visual-state-index='0' button-type='text'>
+        <toggle-action>tabdoc:toggle-button-click-action zone-id=&quot;104&quot; zone-ids=[101]</toggle-action>
+        <button-visual-state><caption>Hide</caption></button-visual-state>
+        <button-visual-state><caption>Show</caption></button-visual-state>
+      </button>
+    </zone>";
+    let input = visibility_fixture(
+        &format!("{TURNS}{button}"),
+        &[(1, 101, CHOICE), (1, 102, HIDE)],
+    );
+    assert!(input.inputs.iter().any(|p| p.key == "choice"));
+    assert!(
+        followed(&input).is_empty(),
+        "a button toggles a followed zone"
+    );
+    assert!(!visibility_warnings(&input).is_empty());
+}
+
+#[test]
+fn a_show_hide_button_targeting_a_child_of_a_parameter_driven_zone_prevents_turns() {
+    let zones = |button: &str| {
+        format!(
+            "<zone id='101' type-v2='layout-flow' param='vert' x='0' y='0' w='40000' h='40000'>\
+             <zone id='104' name='Totals / 100%' x='0' y='0' w='40000' h='40000'/></zone>\
+             <zone id='102' name='Sales by Region' hidden-by-user='true' x='0' y='0' w='40000' h='40000'/>\
+             {}{button}",
+            TURNS.lines().last().unwrap()
+        )
+    };
+    let button = "<zone id='105' type-v2='dashboard-object' x='55000' y='10000' w='20000' h='10000'>
+      <button action='' active-visual-state-index='0' button-type='text'>
+        <toggle-action>tabdoc:toggle-button-click-action zone-id=&quot;105&quot; zone-ids=[104]</toggle-action>
+        <button-visual-state><caption>Hide</caption></button-visual-state>
+        <button-visual-state><caption>Show</caption></button-visual-state>
+      </button>
+    </zone>";
+    let bindings = [(1, 101, CHOICE), (1, 102, HIDE)];
+    let input = visibility_fixture(&zones(""), &bindings);
+    assert!(has_sheet(&input, "Sales by Region"));
+    let input = visibility_fixture(&zones(button), &bindings);
+    assert!(!has_sheet(&input, "Sales by Region"));
+    assert!(!visibility_warnings(&input).is_empty());
+}
+
+/// A show/hide button for `target`.
+fn show_hide_button(id: u16, hidden: &str, y: u32, target: u16) -> String {
+    format!(
+        "<zone id='{id}' type-v2='dashboard-object' {hidden} x='55000' y='{y}' w='20000' h='10000'>
+           <button action='' active-visual-state-index='0' button-type='text'>
+             <toggle-action>tabdoc:toggle-button-click-action zone-id=&quot;{id}&quot; zone-ids=[{target}]</toggle-action>
+             <button-visual-state><caption>Hide</caption></button-visual-state>
+             <button-visual-state><caption>Show</caption></button-visual-state>
+           </button>
+         </zone>"
+    )
+}
+
+#[test]
+fn show_hide_buttons_that_take_turns_keep_the_states_that_show_them() {
+    let text = |id: u16, y: u32| {
+        format!(
+            "<zone id='{id}' type-v2='text' x='0' y='{y}' w='20000' h='10000'>\
+             <formatted-text><run>T</run></formatted-text></zone>"
+        )
+    };
+    let zones = show_hide_button(301, "", 20000, 201)
+        + &show_hide_button(302, "hidden-by-user='true'", 20000, 202)
+        + &text(201, 20000)
+        + &text(202, 40000)
+        + TURNS.lines().last().unwrap();
+    let input = visibility_fixture(&zones, &[(1, 301, CHOICE), (1, 302, HIDE)]);
+    let page = input.dashboards.iter().find(|d| d.name == "D1").unwrap();
+    let used: std::collections::BTreeSet<_> = page
+        .zones
+        .iter()
+        .filter_map(|z| z.shown_by.clone())
+        .collect();
+    let declared: std::collections::BTreeSet<_> = page
+        .toggles
+        .iter()
+        .filter(|t| t.button.is_none() || used.contains(&t.name))
+        .map(|t| t.name.clone())
+        .collect();
+    assert_eq!(declared, used);
+    assert!(!used.is_empty());
+}
+
+#[test]
+fn a_parameter_action_sets_turns_only_on_its_sources_page() {
+    let workbook = String::from_utf8(read("golden-orders.twb")).unwrap();
+    let workbook = workbook.replace(
+        "<column caption='Region'",
+        "<column datatype='boolean' name='[Region Gate]'><calculation class='tableau' \
+         formula='[Parameters].[Parameter 1] = &quot;Region&quot;'/></column>\
+         <column datatype='boolean' name='[Segment Gate]'><calculation class='tableau' \
+         formula='[Parameters].[Parameter 1] = &quot;Segment&quot;'/></column>\
+         <column caption='Region'",
+    );
+    let workbook = workbook.replacen(
+        "</zones>",
+        "<zone id='101' type-v2='text' x='0' y='0' w='40000' h='40000'>\
+         <formatted-text><run>Region</run></formatted-text></zone>\
+         <zone id='102' type-v2='text' hidden-by-user='true' x='0' y='0' w='40000' h='40000'>\
+         <formatted-text><run>Segment</run></formatted-text></zone></zones>",
+        1,
+    );
+    let graph = visibility_graph(&[
+        (21, 101, "[federated.golden].[Region Gate]"),
+        (21, 102, "[federated.golden].[Segment Gate]"),
+    ]);
+    let workbook = workbook.replace("</dashboards>", &format!("</dashboards>{graph}"));
+    for (page, source, field, count) in [
+        ("Overview", "Sales by Region", "Region", 2),
+        ("Details", "Segment Summary", "Segment", 0),
+    ] {
+        let action = format!(
+            "<edit-parameter-action caption='Pick Breakdown' name='[Action2_Pick]'>\
+             <activation type='on-select'/><source dashboard='{page}' type='sheet' worksheet='{source}'/>\
+             <params><param name='source-field' value='[federated.golden].[none:{field}:nk]'/>\
+             <param name='target-parameter' value='[Parameters].[Parameter 1]'/></params>\
+             <agg-type type='attr'/></edit-parameter-action></actions>"
+        );
+        let (prepared, capture) = prepare_twb(workbook.replacen("</actions>", &action, 1));
+        let data = data(&prepared);
+        let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+        assert!(input.inputs.iter().any(|p| p.key == "breakdown"));
+        let source_id = format!("ws:{source}");
+        assert!(
+            input.actions.iter().any(|a| matches!(a,
+                rfm_ir::app::AppAction::Parameter { sources, .. }
+                    if sources.iter().any(|s| s.sheet.as_str() == source_id)
+            )),
+            "{page}: the app wires the action"
+        );
+        assert_eq!(followed_in(&input, "Overview").len(), count, "{page}");
+    }
+}
 
 #[test]
 fn zone_visibility_orders_hidden_zones_first_then_zone_numbers_not_labels() {

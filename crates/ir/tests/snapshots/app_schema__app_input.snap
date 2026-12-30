@@ -2530,14 +2530,14 @@ expression: "json_schema::<AppInput>()"
           "description": "The layout plan of the dashboard.\n\nExactly one of `plan` and `page` is present; read the page's kind and size through\n`page_spec`, never from `plan`."
         },
         "toggles": {
-          "description": "The dashboard's show/hide states, one per show/hide button the app draws.",
+          "description": "The dashboard's show/hide states: one per show/hide button the app draws, and one per zone\nthat follows a parameter and has something to draw.",
           "items": {
             "$ref": "#/$defs/ToggleState"
           },
           "type": "array"
         },
         "zones": {
-          "description": "The zones that draw something, in drawing order. Zones that draw nothing (containers and\nblanks without a background or border) are left out; hidden zones are left out with a\ndiagnostic, unless a show/hide button of the dashboard shows them.",
+          "description": "The zones that draw something, in drawing order. Zones that draw nothing (containers and\nblanks without a background or border) are left out; hidden zones are left out with a\ndiagnostic, unless a show/hide button of the dashboard or a parameter's value shows them.",
           "items": {
             "$ref": "#/$defs/ZoneModule"
           },
@@ -4100,6 +4100,27 @@ expression: "json_schema::<AppInput>()"
         "query",
         "columns",
         "rows"
+      ],
+      "type": "object"
+    },
+    "FollowedParameter": {
+      "description": "The values of a parameter that show some zones.",
+      "properties": {
+        "input": {
+          "description": "The parameter's key in [`AppInput::inputs`].",
+          "type": "string"
+        },
+        "values": {
+          "description": "The values that show the zones.",
+          "items": {
+            "$ref": "#/$defs/Literal"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "input",
+        "values"
       ],
       "type": "object"
     },
@@ -11756,11 +11777,29 @@ expression: "json_schema::<AppInput>()"
       "type": "object"
     },
     "ToggleState": {
-      "description": "Whether the zones a show/hide button toggles are shown: state of the dashboard component.",
+      "description": "Whether some zones are shown: state of the dashboard component that a show/hide button\nswitches, or a test of a parameter's value. One of `button` and `follows` is present.",
       "properties": {
         "button": {
-          "$ref": "#/$defs/NodeId",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NodeId"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "description": "The button's zone in the layout plan."
+        },
+        "follows": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FollowedParameter"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The parameter's values that show the zones."
         },
         "initiallyShown": {
           "description": "The zones are shown when the dashboard opens.",
@@ -11773,7 +11812,6 @@ expression: "json_schema::<AppInput>()"
       },
       "required": [
         "name",
-        "button",
         "initiallyShown"
       ],
       "type": "object"
@@ -13164,7 +13202,7 @@ expression: "json_schema::<AppInput>()"
       "type": "array"
     },
     "sheets": {
-      "description": "One module per worksheet shown on a dashboard, in document order.",
+      "description": "One module per worksheet a page shows when it opens, in document order, then one per\nworksheet only a parameter's value shows.",
       "items": {
         "$ref": "#/$defs/SheetModule"
       },

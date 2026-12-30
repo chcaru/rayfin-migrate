@@ -31,13 +31,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use rfm_ir::app::{AppInput, ZoneRender};
+use rfm_ir::NodeId;
+use rfm_ir::app::{AppInput, ZoneModule, ZoneRender};
 use rfm_ir::gates::{
     AppNotEvaluable, AppNotEvaluableReason, DataMode, Evidence, G1Report, G3Check, G3Clicked,
     G3Expected, G3Finding, G3NotScenario, G3Report, G3Scenario, G3Sheet, GateOutcome, temporal,
 };
 use rfm_ir::oracle::Failure;
-use rfm_ir::plan::InputValue;
+use rfm_ir::plan::{InputValue, Literal, PlanInput};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -480,6 +481,59 @@ pub struct DashboardSheet {
     pub placeholder: bool,
     /// Whether its query was not planned (its module fails when run, whatever the state).
     pub unplanned: bool,
+    /// The values that show it, one entry per zone; empty when a zone shows it at every value.
+    pub shown_when: Vec<ShownWhen>,
+}
+
+/// The values of a parameter that show a zone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShownWhen {
+    /// The parameter's input id.
+    pub input: String,
+    /// Its value when the dashboard opens.
+    pub saved: Literal,
+    /// The values that show the zone.
+    pub values: Vec<Literal>,
+}
+
+impl DashboardSheet {
+    /// Whether the page shows the sheet with the inputs at `set`, the others at their saved values.
+    fn shown(&self, set: &BTreeMap<String, InputValue>) -> bool {
+        let holds = |w: &ShownWhen| {
+            let value = set.get(&w.input).and_then(InputValue::literal);
+            w.values.contains(value.unwrap_or(&w.saved))
+        };
+        self.shown_when.is_empty() || self.shown_when.iter().any(holds)
+    }
+}
+
+/// The values that show `sheet` on the dashboard, as [`DashboardSheet::shown_when`] holds them.
+fn shown_when(
+    input: &AppInput,
+    dashboard: &rfm_ir::app::DashboardModule,
+    sheet: &NodeId,
+) -> Vec<ShownWhen> {
+    let when = |zone: &ZoneModule| {
+        let name = zone.shown_by.as_ref()?;
+        let state = dashboard.toggles.iter().find(|t| t.name == *name)?;
+        let follows = state.follows.as_ref()?;
+        let parameter = input.inputs.iter().find(|p| p.key == follows.input)?;
+        let PlanInput::Parameter { id, default, .. } = &parameter.input else {
+            return None;
+        };
+        Some(ShownWhen {
+            input: id.clone(),
+            saved: default.clone(),
+            values: follows.values.clone(),
+        })
+    };
+    dashboard
+        .zones
+        .iter()
+        .filter(|z| matches!(&z.content, ZoneRender::Sheet { sheet: id, .. } if id == sheet))
+        .map(when)
+        .collect::<Option<_>>()
+        .unwrap_or_default()
 }
 
 fn dashboard_sheets(
@@ -505,6 +559,7 @@ fn dashboard_sheets(
                 .iter()
                 .find(|q| q.name == sheet.query)
                 .is_none_or(|q| q.dax.is_none()),
+            shown_when: shown_when(input, dashboard, &sheet.id),
         })
         .collect()
 }
@@ -941,11 +996,19 @@ pub fn judge(
             G3Expected::NotRun {
                 reason: "the sheet has no planned query: it shows no rows in any state".to_owned(),
             }
+        } else if !sheet.shown(&case.set) {
+            G3Expected::NotRun {
+                reason: "the sheet is not on the page in this state".to_owned(),
+            }
+        } else if let Some(expected) = case.expected.get(&sheet.query) {
+            expected.clone()
+        } else if sheet.shown(&BTreeMap::new()) {
+            G3Expected::Silent
         } else {
-            case.expected
-                .get(&sheet.query)
-                .cloned()
-                .unwrap_or(G3Expected::Silent)
+            G3Expected::NotRun {
+                reason: "the scenario puts the sheet on the page and changes no input it reads"
+                    .to_owned(),
+            }
         };
         let mut judged = judge_sheet(&case.scenario, sheet, expected, &own, values);
         if let Some(chart) = expected_highlights
@@ -1592,7 +1655,6 @@ impl Drop for Tab {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rfm_ir::plan::Literal;
 
     fn sheet(query: &str) -> DashboardSheet {
         DashboardSheet {
@@ -1600,7 +1662,109 @@ mod tests {
             query: query.to_owned(),
             placeholder: false,
             unplanned: false,
+            shown_when: Vec::new(),
         }
+    }
+
+    /// A sheet on the page while `p` is `value`; the page opens with `p` at 1.
+    fn at(query: &str, value: i64) -> DashboardSheet {
+        DashboardSheet {
+            shown_when: vec![ShownWhen {
+                input: "p".to_owned(),
+                saved: Literal::Integer { value: 1 },
+                values: vec![Literal::Integer { value }],
+            }],
+            ..sheet(query)
+        }
+    }
+
+    #[test]
+    fn a_sheet_that_takes_turns_is_judged_in_the_states_that_show_it() {
+        // `p` goes from 1 to 2: `a` leaves the page, `b` and `c` come onto it, `d` stays.
+        let case = case(&[("a", query("EVALUATE a")), ("b", query("EVALUATE b"))]);
+        let sheets = [at("a", 1), at("b", 2), at("c", 2), sheet("d")];
+        let events = vec![
+            issued("b", "EVALUATE b"),
+            drawn("b", "EVALUATE b"),
+            issued("c", "EVALUATE c"),
+            drawn("c", "EVALUATE c"),
+        ];
+        let judged = judge(&case, "D", &sheets, observed(events, None), None);
+        assert_eq!(judged.outcome, GateOutcome::Pass, "{judged:?}");
+        assert_eq!(checks(&judged), []);
+        // A page that does not follow the value: the sheet it should show asks for nothing.
+        let judged = judge(&case, "D", &sheets, observed(Vec::new(), None), None);
+        assert_eq!(checks(&judged), [("b".to_owned(), G3Check::Text)]);
+        // An expected highlight state, here none, of the chart that left the page is not judged.
+        let case = with_highlights(case, vec![chart("a", G3HighlightExpect::None)]);
+        let judged = judge(&case, "D", &sheets, observed(Vec::new(), None), None);
+        assert_eq!(judged.sheets[0].highlight, Some(GateOutcome::NotEvaluable));
+        let G3Expected::NotRun { reason } = &judged.sheets[0].expected else {
+            panic!("{judged:?}");
+        };
+        assert_eq!(judged.sheets[0].highlight_reason.as_ref(), Some(reason));
+    }
+
+    #[test]
+    fn the_values_that_show_a_sheet_are_read_from_its_zones() {
+        use rfm_ir::app::{FollowedParameter, ToggleState};
+
+        let mut input: AppInput = serde_json::from_str(include_str!(
+            "../../../assemble/tests/golden/app-input.json"
+        ))
+        .unwrap();
+        let sheet = |input: &AppInput| {
+            let sheets = dashboard_sheets(input, &input.dashboards[0]);
+            sheets
+                .into_iter()
+                .find(|s| s.worksheet == "Sales by Region")
+                .unwrap()
+        };
+        assert_eq!(sheet(&input).shown_when, []);
+
+        let text = |value: &str| Literal::String {
+            value: value.to_owned(),
+        };
+        let state = |name: &str, value: &str| ToggleState {
+            name: name.to_owned(),
+            button: None,
+            follows: Some(FollowedParameter {
+                input: "breakdown".to_owned(),
+                values: vec![text(value)],
+            }),
+            initially_shown: value == "Region",
+        };
+        let page = &mut input.dashboards[0];
+        page.toggles = vec![state("first", "Region"), state("second", "Segment")];
+        let zone = page
+            .zones
+            .iter_mut()
+            .find(|z| z.dom_id == "sales-by-region")
+            .unwrap();
+        zone.shown_by = Some("second".to_owned());
+        let mut other = zone.clone();
+        let when = |value: &str| ShownWhen {
+            input: "fld:Parameters/Parameter 1".to_owned(),
+            saved: text("Region"),
+            values: vec![text(value)],
+        };
+        let closed = sheet(&input);
+        assert_eq!(closed.shown_when, [when("Segment")]);
+        let set = |value: &str| {
+            BTreeMap::from([("fld:Parameters/Parameter 1".to_owned(), text(value).into())])
+        };
+        assert!(!closed.shown(&BTreeMap::new()) && closed.shown(&set("Segment")));
+
+        // A second zone of the page shows it at the other value: one of the two is always there.
+        other.shown_by = Some("first".to_owned());
+        input.dashboards[0].zones.push(other);
+        let either = sheet(&input);
+        assert_eq!(either.shown_when, [when("Segment"), when("Region")]);
+        assert!(either.shown(&set("Region")) && either.shown(&set("Segment")));
+
+        // The second zone shows it at every value.
+        input.dashboards[0].zones.last_mut().unwrap().shown_by = None;
+        assert_eq!(sheet(&input).shown_when, []);
     }
 
     fn case(expected: &[(&str, G3Expected)]) -> G3Case {

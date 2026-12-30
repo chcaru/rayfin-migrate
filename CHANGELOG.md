@@ -10,6 +10,48 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-30: Follow a parameter that chooses between zones in one place
+
+On rerun, a dashboard on which a parameter chooses which of several zones to show now follows
+that parameter. Before, the app kept the zone open in the saved workbook and did not draw the
+others. Zones that take turns with each other must stand in the same container at the same
+rectangle. Each value must show exactly one zone in each such place, and a viewer must be able to
+set the parameter on that dashboard by its control or a click. The parameter must be a yes/no value
+or have a list of whole numbers or texts. Each zone's condition must be the parameter itself or its
+comparison with one value. The whole rule is in [limits](docs/user/limits.md), item 8.
+
+A parameter is followed on a dashboard for all its zones or for none. Panels that open where
+nothing else takes their place, zones that move others, and other zones that do not meet the rule
+stay as saved. The app still names recognized omissions (`zoneVisibility`, `ASM0206`). Whether a
+second click on the mark that opened a panel closes it again depends on that mark
+([limits](docs/user/limits.md), item 12).
+
+The new charts are drawn and ask for rows when their zone opens. If a new chart shares its query
+with a chart already open, the page fetches the rows with the first request. The picture checks
+judge only the dashboard as it opens; no changed page was compared with Tableau's picture. The live
+data check does not count a query that only charts closed at opening use, unless the app sent it.
+An interaction check can now fail where it had no result before, because a worksheet that was
+missing is now judged.
+
+A click on a mark now works when it filters by a yes/no field, or sets a yes/no parameter from one,
+whose value reaches the app as the text `True` or `False`. Before, the app refused the whole click
+with an error on the chart. A click is still refused when the app refuses another of its actions.
+
+Across 300 public workbooks, 10 dashboards in 10 workbooks follow a parameter this way.
+85 worksheets get a chart they did not have, 73 on one dashboard. Ten more, which the tool
+cannot plan, show a notice with the reason. On three dashboards only images, legends, notices
+or a chart the app already had change. The app removes 26 of 254 notes on these conditions.
+No worksheet's own query changes, and none newly plans. In two workbooks, charts that were already
+open (three in all) now share their query with a chart that opens closed. Complete apps rise from
+51 to 53; workbooks wholly migrated as planned rise from 26 to 27. These are counts from planning
+and assembly without the data, not a check of the new charts' values or pictures.
+
+**Regenerate saved assembly input.** This assembler accepts only app input version 22.
+`rayfin-migrate run` regenerates it and rebuilds the app. If you kept an `app-input.json` to
+assemble later, regenerate it from the workbook or with `rayfin-migrate power-bi app-input`
+from the Power BI project, then assemble and build again. Already-built apps do not need to be
+redeployed unless you want these changes in them.
+
 ## 2026-12-29: Let every click count when two worksheets set one parameter in turn
 
 On a rerun, going back and forth between two worksheets of a dashboard that set the same parameter

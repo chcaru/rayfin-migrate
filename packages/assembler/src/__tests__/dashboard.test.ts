@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { dashboardModule } from '../dashboard.js';
-import { pageSpec, type AppDomain, type AppInput, type AppParameter, type DashboardModule, type FilterShown, type SheetModule, type ZoneRender } from '../input.js';
+import { pageSpec, type AppDomain, type AppInput, type AppParameter, type DashboardModule, type FilterShown, type Literal, type PlanInput, type SheetModule, type ZoneRender } from '../input.js';
 import { domainModule } from '../query.js';
 
 type FilterControl = Extract<ZoneRender, { kind: 'filterControl' }>;
@@ -58,6 +58,57 @@ it('writes an empty page without importing Zone', () => {
   const source = dashboardModule(input, dashboard);
   expect(source).toContain('<Dashboard id="empty" width={200} height={100}>');
   expect(source).not.toMatch(/\bZone\b/u);
+});
+
+it('reads the state of a zone that follows a parameter from its value, and keeps none of its own', () => {
+  const zone = (domId: string, shownBy: string): DashboardModule['zones'][number] => ({
+    zone: `zone:${domId}`,
+    domId,
+    rect: { x: 0, y: 0, width: 200, height: 100 },
+    frame: { margin: none, padding: none },
+    shownBy,
+    content: { kind: 'futureZone' } as unknown as ZoneRender,
+  });
+  const text = (value: string) => ({ kind: 'string', value }) as const;
+  const dashboard: DashboardModule = {
+    id: 'db:Overview',
+    name: 'Overview',
+    component: 'Overview',
+    file: 'src/dashboards/Overview.tsx',
+    domId: 'overview',
+    page: { kind: 'dashboard', size: { width: 200, height: 100 } },
+    zones: [zone('month', 'monthShown'), zone('longer', 'longerShown')],
+    toggles: [
+      { name: 'monthShown', follows: { input: 'period', values: [text('Month')] }, initiallyShown: true },
+      { name: 'longerShown', follows: { input: 'period', values: [text('Quarter'), text('Year')] }, initiallyShown: false },
+    ],
+  };
+  const input: AppInput = {
+    version: 1,
+    workbook: 'Orders.twbx',
+    app: { title: 'Orders', package: 'orders', connector: 'orders', envPrefix: 'ORDERS' },
+    dashboards: [dashboard],
+    sheets: [],
+    queries: [],
+    inputs: [{ key: 'period', input: { kind: 'parameter', id: 'parameter:Period', parameter: 'Period', caption: 'Period', valueType: 'string', domain: { kind: 'any' }, default: text('Month') } }],
+    diagnostics: [],
+  };
+  const source = dashboardModule(input, dashboard);
+  expect(source).toContain("const monthShown = oneOf(useInput(parameters.period)[0], ['Month']);");
+  expect(source).toContain("const longerShown = oneOf(useInput(parameters.period)[0], ['Quarter', 'Year']);");
+  expect(source).toContain('{longerShown && ');
+  expect(source).not.toContain('useState');
+
+  // A yes/no value and a whole number are written as such: `oneOf` compares without converting.
+  const of = (valueType: 'boolean' | 'integer', values: readonly Literal[], saved: Literal): string => {
+    const page: DashboardModule = { ...dashboard, zones: [zone('month', 'monthShown')], toggles: [{ name: 'monthShown', follows: { input: 'period', values: [...values] }, initiallyShown: true }] };
+    const parameter: PlanInput = { kind: 'parameter', id: 'parameter:Period', parameter: 'Period', caption: 'Period', valueType, domain: { kind: 'any' }, default: saved };
+    return dashboardModule({ ...input, dashboards: [page], inputs: [{ key: 'period', input: parameter }] }, page);
+  };
+  const yes = { kind: 'boolean', value: true } as const;
+  const whole = (value: number) => ({ kind: 'integer', value }) as const;
+  expect(of('boolean', [yes], yes)).toContain('oneOf(useInput(parameters.period)[0], [true]);');
+  expect(of('integer', [whole(1), whole(3), whole(4)], whole(1))).toContain('oneOf(useInput(parameters.period)[0], [1, 3, 4]);');
 });
 
 const unwired = (mode: 'slider' | 'dropdown' | 'list', shown: FilterShown, multiple = false): FilterControl => ({

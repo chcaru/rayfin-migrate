@@ -2328,6 +2328,7 @@ impl Run<'_> {
         );
         let c = g4::g4c_rows(input, &render, &self.view, g4::Rows::Live(&calls));
         let d = g4::held_by_g1(
+            input,
             g4::live_data_with_coordinates(input, &calls, &coordinates),
             &held,
         );

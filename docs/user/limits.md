@@ -27,12 +27,24 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
    but does not drive an agent ([Finishing with an agent](finishing-with-an-agent.md)).
 7. **Two workspaces in one live batch** is unit-tested only. Several site time zones is a
    setting in the manifest (`time_zones`); the tool does not discover them.
-8. **Zones that Tableau shows or hides by a value (dynamic zone visibility)** do not follow
-   that value in the app. A change to the value does not reveal a zone hidden at opening or
-   hide a zone shown at opening. The app names this omission (`zoneVisibility`) when it
-   matches the driver of a drawable zone to a parameter or a calculation that reads one.
-   It does not name a zone driven by a calculation that reads no parameter or by a field
-   it cannot match. Ordinary show/hide buttons are a separate control.
+8. **Zones that Tableau shows or hides by a value (dynamic zone visibility)** follow that value
+   in the app only when they take turns. The value must be a yes/no parameter, or one with a list
+   of whole numbers or texts, that a viewer can set on that dashboard. A click can count as a way to
+   set it even when the app leaves its action out. If nothing else there sets the parameter, these
+   zones then cannot be changed on that dashboard, and only the missing action is named. Zones that
+   take turns with each other must stand in the same container at the same rectangle, and each value
+   must show exactly one zone in each such place. The conditions must be plain tests of the
+   parameter and agree with the saved visibility. No other condition that reads a parameter, and no
+   show/hide button, may act on these zones, on a zone inside them or on a container around them.
+   What the app draws inside a panel that opens closed comes up with that panel, also when it was
+   hidden on its own. The app follows a parameter on a dashboard for all its zones or for none.
+   Every other such zone stays as it opens: changing the value does not reveal a zone hidden at
+   opening or hide a zone shown at opening. That includes a panel that opens where nothing else
+   takes its place, and zones that move others. The app names this omission (`zoneVisibility`) when
+   it matches the driver of a drawable zone to a parameter or a calculation that reads one. It does
+   not name a zone driven by a calculation that reads no parameter or by a field it cannot match.
+   Ordinary show/hide buttons are a separate control. Whether a second click on the mark that opened
+   a panel closes it again depends on that mark: see item 12.
 9. **Sideways scrolling.** Where a chart with many repeated columns is too wide for its zone, the
    app draws narrower columns, also where Tableau would let you scroll sideways. Its column headers
    can then be cut short, down to a single "…". Some charts stay wider than their zone: a chart

@@ -3,8 +3,8 @@
 // marks and channels, and the text, image, KPI and legend components.
 
 import { doc, Imports, relative, str, templateText } from './code.js';
-import { isTab, pageSpec, type AppInput, type ChartSpec, type DashboardModule, type FieldUseSpec, type LayerSpec, type QueryModule, type ShelfItem, type ZoneModule } from './input.js';
-import { parameterInputs } from './module.js';
+import { isTab, pageSpec, type AppInput, type ChartSpec, type DashboardModule, type FieldUseSpec, type LayerSpec, type Literal, type QueryModule, type ShelfItem, type ZoneModule } from './input.js';
+import { parameterInputs, valueCode } from './module.js';
 import { readsUnwritten } from './query.js';
 import { composite, type SheetRendering } from './select.js';
 import { labelArgs } from './text.js';
@@ -235,6 +235,25 @@ export function dashboardTest(input: AppInput, dashboard: DashboardModule, rende
     fireEvent.click(container.querySelector(${str(`[data-rfm-button="${button.domId}"]`)}) ?? expect.unreachable(${str(`no button ${button.domId}`)}));
     expect([...container.querySelectorAll('[data-rfm-zone]')].map((zone) => zone.getAttribute('data-rfm-zone'))).toEqual([${after.join(', ')}]);
   });`);
+  }
+
+  for (const { key, input: parameter } of parameterInputs(input.inputs ?? [])) {
+    const written = (value: Literal): string => valueCode(parameter.valueType, value);
+    const shows = new Map(toggles.flatMap((t) => (t.follows?.input === key ? [[t.name, t.follows.values.map(written)] as const] : [])));
+    const saved = written(parameter.default);
+    for (const value of new Set([...shows.values()].flat())) {
+      if (value === saved) continue;
+      imports.value('@testing-library/react', 'act').value(relative(file, 'state/parameters'), 'parameters');
+      const after = dashboard.zones.filter((zone) => shows.get(zone.shownBy ?? '')?.includes(value) ?? drawn(zone)).map((z) => str(z.domId));
+      // The parameters' store outlives a test, so the saved value is set back before anything is expected.
+      cases.push(`  it(${str(`shows the zones of ${parameter.caption} at ${value}`)}, () => {
+    const container = renderDashboard();
+    act(() => { parameters.${key}.set(${value}); });
+    const zones = [...container.querySelectorAll('[data-rfm-zone]')].map((zone) => zone.getAttribute('data-rfm-zone'));
+    act(() => { parameters.${key}.set(${saved}); });
+    expect(zones).toEqual([${after.join(', ')}]);
+  });`);
+    }
   }
 
   const code = `${imports.toString()}

@@ -13,12 +13,13 @@
 
 use std::collections::BTreeMap;
 
-use rfm_ir::app::{ButtonFace, Construct, Run, ToggleState, ZoneRender};
+use rfm_ir::app::{ButtonFace, Construct, Run, ToggleState, ZoneModule, ZoneRender};
 use rfm_ir::layout::{ButtonStatePlan, DashboardPlan, ZoneContent, ZoneKind, ZonePlan};
 use rfm_ir::workbook::dashboard::Zone;
 use rfm_ir::{Diagnostic, NodeId, SupportLevel};
 
 use crate::names::{camel, pascal};
+use crate::zone_visibility::path;
 use crate::{Builder, codes, object_label, zone_label};
 
 /// The caption font attributes a face carries.
@@ -31,13 +32,15 @@ const FONT_ATTRIBUTES: &[&str] = &[
     "underline",
 ];
 
-/// The show/hide buttons of one dashboard.
+/// The show/hide states of one dashboard.
 #[derive(Default)]
 pub(crate) struct Toggles {
     /// The buttons the app draws, by the button's zone.
     drawn: BTreeMap<NodeId, Toggle>,
     /// The buttons drawn as placeholders, with the reason.
     refused: BTreeMap<NodeId, String>,
+    /// The states that follow a parameter, by the zone it drives.
+    pub(crate) followed: BTreeMap<NodeId, ToggleState>,
 }
 
 struct Toggle {
@@ -47,18 +50,21 @@ struct Toggle {
 }
 
 impl Toggles {
-    /// The states, in drawing order of their buttons.
-    pub(crate) fn states(&self, plan: &DashboardPlan) -> Vec<ToggleState> {
-        let mut buttons: Vec<&ZonePlan> = plan
-            .zones
+    /// The states of the drawn buttons, and those that follow a parameter and show a zone of
+    /// `drawn`, in drawing order of the buttons and the driven zones.
+    pub(crate) fn states(&self, plan: &DashboardPlan, drawn: &[ZoneModule]) -> Vec<ToggleState> {
+        let mut zones: Vec<&ZonePlan> = plan.zones.iter().collect();
+        zones.sort_by_key(|z| z.z);
+        let used = |s: &&ToggleState| drawn.iter().any(|z| z.shown_by.as_ref() == Some(&s.name));
+        zones
             .iter()
-            .filter(|z| self.drawn.contains_key(&z.id))
-            .collect();
-        buttons.sort_by_key(|z| z.z);
-        buttons
-            .iter()
-            .filter_map(|z| self.drawn.get(&z.id))
-            .map(|t| t.state.clone())
+            .flat_map(|z| {
+                let button = self.drawn.get(&z.id).map(|t| &t.state);
+                button
+                    .into_iter()
+                    .chain(self.followed.get(&z.id).filter(used))
+            })
+            .cloned()
             .collect()
     }
 
@@ -68,6 +74,15 @@ impl Toggles {
     /// one outside the button's zones, or hidden under a state that opens shown, hides for
     /// another reason.
     pub(crate) fn shown_by(&self, plan: &DashboardPlan, zone: &ZonePlan) -> Option<String> {
+        let zones: Vec<&ZonePlan> = path(plan, zone).collect();
+        let followed = |(at, z): (usize, &&ZonePlan)| Some((at, self.followed.get(&z.id)?));
+        if let Some((at, state)) = zones.iter().enumerate().find_map(followed) {
+            // A closed zone is marked as hidden with all that is in it. What is around it is open,
+            // since the zone it takes turns with stands open there; the check is only a guard.
+            let around = if state.initially_shown { 0 } else { at + 1 };
+            let hidden = zones[around..].iter().any(|z| z.visibility.hidden);
+            return (!hidden).then(|| state.name.clone());
+        }
         let [button] = zone.visibility.toggled_by.as_slice() else {
             return None;
         };
@@ -187,7 +202,8 @@ impl Builder<'_> {
         Ok(Toggle {
             state: ToggleState {
                 name,
-                button: button.id.clone(),
+                button: Some(button.id.clone()),
+                follows: None,
                 initially_shown,
             },
 
@@ -198,7 +214,7 @@ impl Builder<'_> {
 
     /// A readable state name: the toggled zone's name in the workbook, else `panel<zone id>`,
     /// then `Shown`. The setter's name (`set…`) is reserved with it.
-    fn toggle_name(&mut self, plan: &DashboardPlan, targets: &[&ZonePlan]) -> String {
+    pub(crate) fn toggle_name(&mut self, plan: &DashboardPlan, targets: &[&ZonePlan]) -> String {
         let named = match targets {
             [only] => self
                 .workbook_zone(plan, &only.id)

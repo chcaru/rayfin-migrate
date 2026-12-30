@@ -303,13 +303,32 @@ fn g4b_dashboard(
 }
 
 /// The show/hide state that keeps `zone` hidden when the dashboard opens, if any.
-fn hidden_by<'a>(dashboard: &'a DashboardModule, zone: &ZoneModule) -> Option<&'a str> {
+pub(crate) fn hidden_by<'a>(dashboard: &'a DashboardModule, zone: &ZoneModule) -> Option<&'a str> {
     let name = zone.shown_by.as_deref()?;
     dashboard
         .toggles
         .iter()
         .find(|t| t.name == name && !t.initially_shown)
         .map(|t| t.name.as_str())
+}
+
+/// Whether a parameter's value hides `zone` when the dashboard opens.
+fn swapped_out(dashboard: &DashboardModule, zone: &ZoneModule) -> bool {
+    hidden_by(dashboard, zone).is_some_and(|name| {
+        let mut states = dashboard.toggles.iter();
+        states.any(|t| t.name == name && t.follows.is_some())
+    })
+}
+
+/// Whether every zone that shows `sheet` is hidden when its dashboard opens.
+fn opens_closed(input: &AppInput, sheet: &SheetModule) -> bool {
+    let of = |z: &&ZoneModule| matches!(&z.content, ZoneRender::Sheet { sheet: id, .. } if *id == sheet.id);
+    let mut hidden = input
+        .dashboards
+        .iter()
+        .flat_map(|d| d.zones.iter().filter(of).map(|z| hidden_by(d, z).is_some()))
+        .peekable();
+    hidden.peek().is_some() && hidden.all(|h| h)
 }
 
 /// A zone hidden when the dashboard opens: not in the page, and hidden in Tableau's view too.
@@ -2151,12 +2170,14 @@ pub fn g4a_with_geography(
     let (outcome, not_evaluable) = combine(
         worksheets
             .iter()
-            .filter(|w| {
-                layers
-                    .get(w.worksheet.as_str())
-                    .is_none_or(|s| s.layer != LibraryLayer::Composite || s.grammar)
+            .zip(&input.sheets)
+            .filter(|(w, sheet)| {
+                !opens_closed(input, sheet)
+                    && layers
+                        .get(w.worksheet.as_str())
+                        .is_none_or(|s| s.layer != LibraryLayer::Composite || s.grammar)
             })
-            .map(|w| (w.outcome, w.not_evaluable.as_ref())),
+            .map(|(w, _)| (w.outcome, w.not_evaluable.as_ref())),
         "the app draws no worksheet with the chart grammar",
     );
     G4aReport {
@@ -2281,6 +2302,12 @@ fn undrawn_because(
 ) -> Option<AppNotEvaluable> {
     if chart.is_some_and(|c| c["status"] == "rendered" && c["grammar"].is_object()) {
         return None;
+    }
+    if opens_closed(input, sheet) {
+        return Some(AppNotEvaluable {
+            reason: AppNotEvaluableReason::NoReference,
+            message: format!("chart {} is not on the page when it opens", sheet.dom_id),
+        });
     }
     let pages: Vec<&DashboardRender> = input
         .dashboards

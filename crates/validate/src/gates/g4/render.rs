@@ -327,8 +327,8 @@ pub(crate) fn page_url(origin: &str, dom_id: &str, live: bool) -> String {
     format!("{origin}/fixture.html{query}#{dom_id}")
 }
 
-/// The chart ids a dashboard's sheet zones draw with the chart grammar, each with the query module
-/// its sheet reads.
+/// The chart ids a dashboard's sheet zones draw with the chart grammar when it opens, each with the
+/// query module its sheet reads.
 pub(crate) fn dashboard_charts<'a>(
     dashboard: &rfm_ir::app::DashboardModule,
     charts: &'a BTreeMap<String, (String, String)>,
@@ -336,6 +336,7 @@ pub(crate) fn dashboard_charts<'a>(
     dashboard
         .zones
         .iter()
+        .filter(|zone| super::hidden_by(dashboard, zone).is_none())
         .filter_map(|zone| match &zone.content {
             ZoneRender::Sheet { sheet, .. } => charts.get(sheet.as_str()),
             _ => None,

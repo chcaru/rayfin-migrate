@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { selectionHandler } from '../../test-support/selection.js';
 import type { Literal } from '../dax/contract.js';
 import type { SelectedMark, Selection } from '../grammar/Chart.js';
+import { defineQuery } from '../query.js';
 import { defineHighlightAction, HighlightStore, highlights } from './highlights.js';
 import { inputs, InputStore, InputValueError } from './inputs.js';
 import { defineParameterAction, type ParameterClearing } from './parameterActions.js';
@@ -181,7 +182,13 @@ describe('filter actions', () => {
 
   it('reads a boolean carried as text', () => {
     expect(memberLiteral('boolean', 'true')).toEqual({ kind: 'boolean', value: true });
+    expect(memberLiteral('boolean', 'True')).toEqual({ kind: 'boolean', value: true });
+    expect(memberLiteral('boolean', 'False')).toEqual({ kind: 'boolean', value: false });
     expect(() => memberLiteral('boolean', 'yes')).toThrow(InputValueError);
+    // The text a query's text field carries for a boolean, whatever case that is.
+    const flags = defineQuery({ name: 'flags', text: 'EVALUATE Flags', fields: { flag: { column: 'Flags[Flag]', type: 'string' } } });
+    const rows = flags.decode({ columns: [{ name: 'Flags[Flag]' }], rows: [[true], [false]] });
+    expect(rows.map((r) => memberLiteral('boolean', r.flag))).toEqual([{ kind: 'boolean', value: true }, { kind: 'boolean', value: false }]);
   });
 });
 

@@ -38,7 +38,7 @@ use serde_json::{Value, json};
 
 use crate::gates::g4::{
     CallStatus, DashboardRender, Extras, LiveCall, LiveEndpoint, QueryRunner, StaticServer,
-    dashboard_charts, expected_charts, observe, page_url,
+    dashboard_charts, expected_charts, hidden_by, observe, page_url,
 };
 use crate::gates::g6::{FRONTEND, read_source_map};
 use crate::oracle::cdp::{Cdp, CdpError};
@@ -364,6 +364,7 @@ fn plan(
     let sheets: Vec<&SheetModule> = dashboard
         .zones
         .iter()
+        .filter(|zone| hidden_by(dashboard, zone).is_none())
         .filter_map(|zone| match &zone.content {
             ZoneRender::Sheet { sheet, .. } => input
                 .sheets
@@ -1812,6 +1813,33 @@ mod tests {
         assert!(
             reason.contains(&format!("{first} is drawn as a placeholder")),
             "{reason}"
+        );
+
+        let sheet = &input.sheets[0].id;
+        let page = &mut input.dashboards[0];
+        let mut closed = false;
+        for zone in &mut page.zones {
+            if matches!(&zone.content, ZoneRender::Sheet { sheet: id, .. } if id == sheet) {
+                zone.shown_by = Some("panelShown".to_owned());
+                closed = true;
+            }
+        }
+        assert!(closed, "the blocked sheet has a zone on the timed page");
+        page.toggles.push(rfm_ir::app::ToggleState {
+            name: "panelShown".to_owned(),
+            button: None,
+            follows: Some(rfm_ir::app::FollowedParameter {
+                input: "breakdown".to_owned(),
+                values: vec![rfm_ir::plan::Literal::String {
+                    value: "Segment".to_owned(),
+                }],
+            }),
+            initially_shown: false,
+        });
+        assert_eq!(
+            not_timed(&input),
+            None,
+            "the blocked sheet is not on the opening page"
         );
 
         let mut input = golden();

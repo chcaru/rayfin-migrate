@@ -101,7 +101,7 @@ function isoDate(d: Date): string {
 /**
  * A selected mark's value as a literal of the column's type: dates and date-times by their UTC
  * fields (as the result decodes them), a date-time to the second; a boolean also as the text
- * `true` or `false`, as a query's text field carries it.
+ * `True` or `False`, as a query's text field carries it, or in lower case.
  * @throws {InputValueError} for a value not of the type.
  */
 export function memberLiteral(type: ScalarType, value: Member): Literal {
@@ -114,7 +114,8 @@ export function memberLiteral(type: ScalarType, value: Member): Literal {
       return typeof value === 'string' ? { kind: 'string', value } : bad();
     case 'boolean':
       if (typeof value === 'boolean') return { kind: 'boolean', value };
-      return value === 'true' || value === 'false' ? { kind: 'boolean', value: value === 'true' } : bad();
+      if (value === 'True' || value === 'true') return { kind: 'boolean', value: true };
+      return value === 'False' || value === 'false' ? { kind: 'boolean', value: false } : bad();
     case 'integer':
       return typeof value === 'number' && Number.isSafeInteger(value) ? { kind: 'integer', value } : bad();
     case 'real':

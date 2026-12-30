@@ -876,6 +876,9 @@ fn g4c_dashboard(
         return out;
     }
     for (index, zone) in dashboard.zones.iter().enumerate() {
+        if super::swapped_out(dashboard, zone) {
+            continue;
+        }
         let sheet = zone_sheet(input, zone);
         let mut checks = zone_checks(&pair, zone);
         let mut mark_colours = None;

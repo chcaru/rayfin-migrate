@@ -37,6 +37,10 @@ const SCHEMA_VERSIONS: &[(u32, &str)] = &[
         21,
         "ac37af43ac1d6051efb461ed0ee78afe1319b136c852432433fae17d604a6447",
     ),
+    (
+        22,
+        "d655d56fb3d0eb81ee1b5294b5a2169cf72d9f97e205d641fc9590f175f35326",
+    ),
 ];
 
 #[test]

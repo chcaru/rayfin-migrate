@@ -337,16 +337,18 @@ impl<'a> Builder<'a> {
         self.openings();
         (self.text_inputs, self.field_inputs) = self.text_inputs();
         self.field_constants = self.field_constants();
-        let legends = legends(layout);
-        for shown in shown_sheets(layout) {
-            let empty = BTreeSet::new();
-            let legends = legends.get(&shown.id).unwrap_or(&empty);
-            self.sheet(&shown, legends);
-        }
+        let zones = layout.dashboards.iter().flat_map(|d| &d.zones);
+        self.sheets_of(zones.filter(|z| z.visibility.initially_visible));
 
         let mut dashboards = Vec::new();
         for (plan, (component, file, dom_id)) in layout.dashboards.iter().zip(headers) {
-            let toggles = self.toggles(plan);
+            let mut toggles = self.toggles(plan);
+            self.follow(plan, &mut toggles);
+            self.sheets_of(
+                plan.zones.iter().filter(|z| {
+                    z.visibility.initially_visible || toggles.shown_by(plan, z).is_some()
+                }),
+            );
             let mut drawable = BTreeSet::new();
             let zones = self.zones(plan, &app.title, &toggles, &mut drawable);
             let module = DashboardModule {
@@ -357,10 +359,10 @@ impl<'a> Builder<'a> {
                 dom_id,
                 plan: Some(plan.clone()),
                 page: None,
+                toggles: toggles.states(plan, &zones),
                 zones,
-                toggles: toggles.states(plan),
                 co_sources: Vec::new(),
-                omissions: self.zone_visibility(plan, &drawable),
+                omissions: self.zone_visibility(plan, &toggles, &drawable),
             };
             dashboards.push((tab_order(workbook, plan), module));
         }
@@ -616,6 +618,17 @@ impl<'a> Builder<'a> {
             });
         }
         (fused, requests)
+    }
+
+    /// Makes the modules of the worksheets `zones` show, except those already made.
+    fn sheets_of<'p>(&mut self, zones: impl Iterator<Item = &'p ZonePlan> + Clone) {
+        let legends = legends(zones.clone());
+        for shown in shown_sheets(zones) {
+            if self.sheets.iter().all(|s| s.id != shown.id) {
+                let legends = legends.get(&shown.id).cloned().unwrap_or_default();
+                self.sheet(&shown, &legends);
+            }
+        }
     }
 
     /// Worksheets published on their own that have no page (every tab the layout plans is one),
@@ -3140,14 +3153,13 @@ fn identity(file_name: &str) -> AppIdentity {
     }
 }
 
-/// The worksheets the pages show when they open, in page and zone order, each with the first
-/// zone that shows its title, else the first that shows it: the sheet's module draws that title,
-/// and a zone that hides it says so.
-fn shown_sheets(layout: &LayoutPlan) -> Vec<ShownSheet<'_>> {
-    let mut out: Vec<ShownSheet<'_>> = Vec::new();
-    for zone in layout.dashboards.iter().flat_map(|d| &d.zones) {
-        if let (ZoneKind::Worksheet, Some(ZoneContent::Worksheet { worksheet }), true) =
-            (&zone.kind, &zone.content, zone.visibility.initially_visible)
+/// The worksheets `zones` show, in order, each with the first zone that shows its title, else the
+/// first that shows it: the sheet's module draws that title, and a zone that hides it says so.
+fn shown_sheets<'p>(zones: impl Iterator<Item = &'p ZonePlan>) -> Vec<ShownSheet<'p>> {
+    let mut out: Vec<ShownSheet<'p>> = Vec::new();
+    for zone in zones {
+        if let (ZoneKind::Worksheet, Some(ZoneContent::Worksheet { worksheet })) =
+            (&zone.kind, &zone.content)
         {
             let titled = |zone: &ZonePlan| zone.title.as_ref().is_some_and(|t| t.shown);
             match out.iter_mut().find(|s| &s.id == worksheet) {
@@ -3163,10 +3175,10 @@ fn shown_sheets(layout: &LayoutPlan) -> Vec<ShownSheet<'_>> {
     out
 }
 
-/// Per worksheet, the Tableau ids of the fields whose color legend a visible zone shows.
-fn legends(layout: &LayoutPlan) -> BTreeMap<NodeId, BTreeSet<String>> {
+/// Per worksheet, the Tableau ids of the fields whose color legend one of `zones` shows.
+fn legends<'p>(zones: impl Iterator<Item = &'p ZonePlan>) -> BTreeMap<NodeId, BTreeSet<String>> {
     let mut out: BTreeMap<NodeId, BTreeSet<String>> = BTreeMap::new();
-    for zone in layout.dashboards.iter().flat_map(|d| &d.zones) {
+    for zone in zones {
         if let (
             ZoneKind::ColorLegend,
             Some(ZoneContent::Field {
@@ -3174,8 +3186,7 @@ fn legends(layout: &LayoutPlan) -> BTreeMap<NodeId, BTreeSet<String>> {
                 worksheet: Some(worksheet),
                 ..
             }),
-            true,
-        ) = (&zone.kind, &zone.content, zone.visibility.initially_visible)
+        ) = (&zone.kind, &zone.content)
         {
             out.entry(worksheet.clone())
                 .or_default()
