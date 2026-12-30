@@ -10,6 +10,23 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-30: Wait two frames before capturing isolated marks
+
+The picture check now waits for two animation frames after isolating the app's marks and setting a
+transparent background, before capturing the marks-only picture. A 500 ms timer lets capture
+proceed if the callbacks do not finish. The ordinary picture is taken before the wait.
+
+On one machine with Edge 159.0.4402.78, a script repeated these steps on two pages of public
+workbooks. Without the wait the marks-only picture came out in two versions: 35 and 5 of 40 runs on
+a dashboard, 14 and 6 of 20 runs on a worksheet tab. With it, all 40 and all 20 runs gave one
+version. The picture check's own capture code then gave that version in 20 of 20 runs of each page,
+and its ordinary pictures were byte for byte those the script took without the wait. The wait took a
+median of 21.3 ms per marks-only picture on the dashboard and 22.7 ms on the worksheet tab. The
+cause inside the browser is not established. On a rerun the check's counts of mark pixels can change
+slightly. On these two pages no verdict or reason changed: the check scored 4 of the dashboard's 20
+runs with the wait and 1 of the worksheet tab's 20, and the other runs gave the same pictures and
+page measurements.
+
 ## 2026-12-30: Follow a parameter that chooses between zones in one place
 
 On rerun, a dashboard on which a parameter chooses which of several zones to show now follows

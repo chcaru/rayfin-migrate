@@ -727,6 +727,19 @@ fn capture(tab: &Tab, take: Take, out: &mut DashboardRender) -> Result<(), CdpEr
             "Emulation.setDefaultBackgroundColorOverride",
             json!({ "color": { "r": 0, "g": 0, "b": 0, "a": 0 } }),
         )?;
+        // Without two animation frames here, the pictures of two runs of one page could differ by a
+        // few pixels. The timer ends the wait on a page that draws no frame.
+        tab.call(
+            "Runtime.evaluate",
+            json!({
+                "expression": "new Promise(resolve => { \
+                    const timer = setTimeout(() => resolve(false), 500); \
+                    requestAnimationFrame(() => requestAnimationFrame(() => { \
+                        clearTimeout(timer); resolve(true); \
+                    })); })",
+                "awaitPromise": true, "returnByValue": true
+            }),
+        )?;
         let shot = screenshot(tab, rect)?;
         tab.call("Emulation.setDefaultBackgroundColorOverride", json!({}))?;
         evaluate("globalThis.__rfmProbe.isolateMarks(false)".into())?.ok();
@@ -955,6 +968,114 @@ impl Drop for Tab {
 mod tests {
     use super::*;
     use crate::gates::evidence::similarity::Image;
+
+    #[test]
+    fn marks_capture_waits_after_isolation_and_background_override() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let peer = std::thread::spawn(move || {
+            let mut socket = tungstenite::accept(listener.accept().unwrap().0).unwrap();
+            let picture = |data| ("Page.captureScreenshot", "", false, json!({ "data": data }));
+            let mut backgrounds = [
+                json!({ "color": { "r": 0, "g": 0, "b": 0, "a": 0 } }),
+                json!({}),
+            ]
+            .into_iter();
+            for (method, expression, await_promise, result) in [
+                (
+                    "Runtime.evaluate",
+                    ".evidence(",
+                    false,
+                    json!({ "result": { "value": {} } }),
+                ),
+                (
+                    "Runtime.evaluate",
+                    "getBoundingClientRect",
+                    false,
+                    json!({ "result": { "value": [{ "x": 0, "y": 0, "width": 2, "height": 2 }, 2, 2, 2] } }),
+                ),
+                picture("AA=="),
+                picture("AA=="),
+                ("Runtime.evaluate", "isolateMarks(true)", false, json!({})),
+                (
+                    "Emulation.setDefaultBackgroundColorOverride",
+                    "",
+                    false,
+                    json!({}),
+                ),
+                (
+                    "Runtime.evaluate",
+                    "resolve(false), 500); requestAnimationFrame(() => requestAnimationFrame(",
+                    true,
+                    json!({ "result": { "value": true } }),
+                ),
+                picture("AQ=="),
+                picture("AQ=="),
+                (
+                    "Emulation.setDefaultBackgroundColorOverride",
+                    "",
+                    false,
+                    json!({}),
+                ),
+                ("Runtime.evaluate", "isolateMarks(false)", false, json!({})),
+                ("Target.closeTarget", "", false, json!({})),
+            ] {
+                let message = socket.read().unwrap();
+                let request: Value = serde_json::from_str(message.to_text().unwrap()).unwrap();
+                assert_eq!(
+                    request["method"], method,
+                    "expected {method} ({expression}) next, got {request}"
+                );
+                let params = &request["params"];
+                assert!(
+                    params["expression"]
+                        .as_str()
+                        .unwrap_or("")
+                        .contains(expression),
+                    "expected {expression} in {request}"
+                );
+                assert_eq!(
+                    params["awaitPromise"].as_bool().unwrap_or(false),
+                    await_promise,
+                    "{request}"
+                );
+                if method == "Emulation.setDefaultBackgroundColorOverride" {
+                    assert_eq!(*params, backgrounds.next().unwrap());
+                }
+                socket
+                    .send(tungstenite::Message::text(
+                        json!({ "id": request["id"], "result": result }).to_string(),
+                    ))
+                    .unwrap();
+            }
+        });
+        let cdp = Arc::new(
+            Cdp::connect(&format!("ws://{addr}/devtools/browser/fake"), CALL_TIMEOUT).unwrap(),
+        );
+        let tab = Tab {
+            cdp,
+            target: "t".into(),
+            session: "s".into(),
+        };
+        let mut out = DashboardRender {
+            dom_id: "d".into(),
+            ..DashboardRender::default()
+        };
+        let result = capture(
+            &tab,
+            Take {
+                evidence: true,
+                screenshot: true,
+            },
+            &mut out,
+        );
+        drop(tab);
+        peer.join().unwrap();
+        result.unwrap();
+        assert!(out.evidence_failures.is_empty());
+        assert_eq!(out.screenshot.as_deref(), Some([0].as_slice()));
+        assert_eq!(out.marks.as_deref(), Some([1].as_slice()));
+    }
 
     const PICTURE_PAGE: &str = r"<!doctype html><meta charset='utf-8'>
 <link rel='icon' href='data:,'>

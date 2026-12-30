@@ -90,6 +90,12 @@ validation reads their full text, not the truncation.
 
 The request floor and the speed design behind G5 are in [performance.md](performance.md).
 
+Before the app's marks-only picture, G4c waits for two animation frames (or a 500 ms fallback) once
+the marks are isolated on a transparent background. When a script repeated these steps on two public
+pages (one machine, Edge 159.0.4402.78), the picture came out in two versions without the wait (35
+and 5 of 40 runs on a dashboard, 14 and 6 of 20 on a worksheet tab) and in one with it. In G4c's
+capture the wait took a median of 21.3 and 22.7 ms. The cause inside the browser is not established.
+
 For a marks card whose labels are reserved for selected or highlighted marks, G4a still compares
 the channel bindings but expects no label text or style, as the plan hides the label overlay.
 G4c does not check for missing mark labels as such; removing the overlay can still affect its
