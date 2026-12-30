@@ -29,13 +29,16 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
    setting in the manifest (`time_zones`); the tool does not discover them.
 8. **Zones that Tableau shows or hides by a value (dynamic zone visibility)** follow that value
    in the app only when they take turns. The value must be a yes/no parameter, or one with a list
-   of whole numbers or texts, that a viewer can set on that dashboard. A click can count as a way to
-   set it even when the app leaves its action out. If nothing else there sets the parameter, these
-   zones then cannot be changed on that dashboard, and only the missing action is named. Zones that
-   take turns with each other must stand in the same container at the same rectangle, and each value
-   must show exactly one zone in each such place. The conditions must be plain tests of the
-   parameter and agree with the saved visibility. No other condition that reads a parameter, and no
-   show/hide button, may act on these zones, on a zone inside them or on a container around them.
+   of whole numbers or texts, that a viewer can set on that dashboard. A click on a chart counts
+   as a way to set it only when the app answers the action that sets it and refuses no other
+   action of that chart. The app does not foresee every refusal. It still counts a click on a chart
+   whose marks lack a field that a filter action there needs, and a click with a value that the
+   parameter does not allow. It can also miss the refusal of an action that filters a chart closed
+   at opening or the list of values of a filter control. Zones that take turns with each other must
+   stand in the same container at the same rectangle, and each value must show exactly one zone in
+   each such place. The conditions must be plain tests of the parameter and agree with the saved
+   visibility. No other condition that reads a parameter, and no show/hide button, may act on these
+   zones, on a zone inside them or on a container around them.
    What the app draws inside a panel that opens closed comes up with that panel, also when it was
    hidden on its own. The app follows a parameter on a dashboard for all its zones or for none.
    Every other such zone stays as it opens: changing the value does not reveal a zone hidden at

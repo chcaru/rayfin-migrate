@@ -402,11 +402,10 @@ impl<'a> Builder<'a> {
         }
     }
 
-    /// The workbook's actions as the drawn charts answer them, and each
-    /// source chart's selection registration; a refusal on a source is an omission of its sheet.
-    fn actions(&mut self) -> (Vec<rfm_ir::app::AppAction>, Vec<rfm_ir::app::AppSelection>) {
+    /// The workbook's actions as the charts and value lists made so far answer them.
+    fn built_actions(&self, values: &mut Namespace) -> actions::Built {
         let record = self.inputs.data.map_or(&[][..], DataQueries::actions);
-        let built = actions::build(
+        actions::build(
             &actions::Context {
                 model: self.inputs.model,
                 workbook: self.inputs.workbook,
@@ -418,8 +417,16 @@ impl<'a> Builder<'a> {
                 inputs: &self.app_inputs,
                 undrawn: &self.map_undrawn,
             },
-            &mut self.values,
-        );
+            values,
+        )
+    }
+
+    /// The workbook's actions as the drawn charts answer them, and each
+    /// source chart's selection registration; a refusal on a source is an omission of its sheet.
+    fn actions(&mut self) -> (Vec<rfm_ir::app::AppAction>, Vec<rfm_ir::app::AppSelection>) {
+        let mut values = std::mem::take(&mut self.values);
+        let built = self.built_actions(&mut values);
+        self.values = values;
         for diagnostic in built.diagnostics {
             self.diagnostics.push(diagnostic);
         }

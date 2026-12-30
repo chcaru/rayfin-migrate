@@ -721,7 +721,7 @@ fn a_followed_zone_that_draws_nothing_adds_no_state() {
 }
 
 #[test]
-fn a_click_sets_turns_only_from_a_drawn_sheet_whose_marks_carry_the_value() {
+fn a_click_sets_turns_only_when_the_app_answers_it() {
     let gate = |value: &str| {
         format!(
             "<column datatype='boolean' name='[{value} Gate]'><calculation class='tableau' \
@@ -766,6 +766,22 @@ fn a_click_sets_turns_only_from_a_drawn_sheet_whose_marks_carry_the_value() {
         .replace("</dashboards>", &format!("</dashboards>{graph}"))
         .replacen("</actions>", action, 1);
     let parameter = "name='[Parameter 1]'";
+    let another = |activation: &str, parameter: u8, aggregation: &str| {
+        format!(
+            "<edit-parameter-action caption='Pick again' name='[Action3_Pick]'>\
+             <activation type='{activation}'/>\
+             <source dashboard='Overview' type='sheet' worksheet='Sales by Region'/>\
+             <params><param name='source-field' value='[federated.golden].[none:Region:nk]'/>\
+             <param name='target-parameter' value='[Parameters].[Parameter {parameter}]'/></params>\
+             <agg-type type='{aggregation}'/></edit-parameter-action></actions>"
+        )
+    };
+    let disagree = another("on-select", 1, "max");
+    let refused = another("on-select", 2, "median");
+    let hover = another("on-hover", 2, "median");
+    let elsewhere = refused
+        .replace("'Sales by Region'", "'Monthly Sales'")
+        .replace("[none:Region:nk]", "[none:Segment:nk]");
     for (why, from, to, drawn, count) in [
         ("as it stands", "", "", true, 2),
         ("a placeholder has no marks", "", "", false, 0),
@@ -797,6 +813,41 @@ fn a_click_sets_turns_only_from_a_drawn_sheet_whose_marks_carry_the_value() {
             true,
             0,
         ),
+        (
+            "an unknown aggregation is refused",
+            "<agg-type type='attr'/>",
+            "<agg-type type='median'/>",
+            true,
+            0,
+        ),
+        (
+            "two setters of the same parameter disagree",
+            "</actions>",
+            &disagree,
+            true,
+            0,
+        ),
+        (
+            "a refused setter of another parameter stops the click",
+            "</actions>",
+            &refused,
+            true,
+            0,
+        ),
+        (
+            "a refused action of another chart does not stop the click",
+            "</actions>",
+            &elsewhere,
+            true,
+            2,
+        ),
+        (
+            "an action left out on hover does not stop the click",
+            "</actions>",
+            &hover,
+            true,
+            2,
+        ),
     ] {
         assert!(workbook.contains(from), "{why}");
         let twb = if from.is_empty() {
@@ -812,6 +863,7 @@ fn a_click_sets_turns_only_from_a_drawn_sheet_whose_marks_carry_the_value() {
         let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
         assert!(input.inputs.iter().any(|p| p.key == "breakdown"), "{why}");
         assert_eq!(followed_in(&input, "Overview").len(), count, "{why}");
+        assert_eq!(visibility_warnings(&input).is_empty(), count > 0, "{why}");
     }
 }
 

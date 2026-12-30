@@ -8,16 +8,17 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rfm_ir::app::{AppParameter, Blocker, Construct, FollowedParameter, SheetModule, ToggleState};
+use rfm_ir::app::{AppAction, AppParameter, Blocker, Construct, FollowedParameter, ToggleState};
 use rfm_ir::calc::{BinaryOp, Expr};
 use rfm_ir::layout::{DashboardPlan, ZoneContent, ZonePlan};
 use rfm_ir::plan::{Literal, ParameterDomain, PlanInput};
-use rfm_ir::semantic::{ActionType, FieldKind};
-use rfm_ir::workbook::{Activation, FieldRef, GenericElement};
+use rfm_ir::semantic::FieldKind;
+use rfm_ir::workbook::{FieldRef, GenericElement};
 use rfm_ir::{Diagnostic, NodeId, SupportLevel};
 
-use crate::actions::{field_caption, marks_carry};
+use crate::actions::field_caption;
 use crate::buttons::Toggles;
+use crate::names::Namespace;
 use crate::{Builder, codes};
 
 /// A zone and the containers around it, from the inside out.
@@ -68,7 +69,7 @@ impl Builder<'_> {
         let drivers = self.zone_drivers(plan);
         let mut followed = Vec::new();
         for AppParameter { key, input, .. } in &self.app_inputs {
-            let turns = self.turns(plan, toggles, &drivers, input);
+            let turns = self.turns(plan, toggles, &drivers, key, input);
             for (zone, values) in turns.unwrap_or_default() {
                 let input = key.clone();
                 followed.push((zone, FollowedParameter { input, values }));
@@ -93,6 +94,7 @@ impl Builder<'_> {
         plan: &'p DashboardPlan,
         toggles: &Toggles,
         drivers: &BTreeMap<i64, NodeId>,
+        key: &str,
         input: &PlanInput,
     ) -> Option<Vec<(&'p ZonePlan, Vec<Literal>)>> {
         let PlanInput::Parameter {
@@ -161,22 +163,36 @@ impl Builder<'_> {
                 zone.visibility.toggled_by.is_empty()
                     && path(plan, zone).filter(|z| driver(z).is_some()).count() == 1
             });
-        (!shows.is_empty() && one_each && alone && self.can_set(plan, toggles, parameter))
+        (!shows.is_empty() && one_each && alone && self.can_set(plan, toggles, key, parameter))
             .then_some(shows)
     }
 
-    /// Whether a viewer can set `parameter` on the page: by its control, or by a click on a sheet
-    /// the app draws.
-    fn can_set(&self, plan: &DashboardPlan, toggles: &Toggles, parameter: &NodeId) -> bool {
-        let model = self.inputs.model;
+    /// Whether a viewer can set `parameter`, the input `key`, on the page: by its control, or by a
+    /// click that the app answers. A click applies all actions of its chart or none, so one that
+    /// is refused stops the others.
+    fn can_set(
+        &self,
+        plan: &DashboardPlan,
+        toggles: &Toggles,
+        key: &str,
+        parameter: &NodeId,
+    ) -> bool {
+        // Only what is served or refused is read: these names are not the app's. The app can still
+        // refuse a filter action served or left out here, once every chart and value list is made.
+        // It also refuses a mark that lacks a field of a served one, which is not asked here.
+        let actions = self.built_actions(&mut Namespace::new()).actions;
         let clicked = |sheet: &NodeId| {
-            model.actions.iter().any(|a| {
-                a.action_type == ActionType::Parameter
-                    && a.activation == Some(Activation::Select)
-                    && a.parameter.as_ref() == Some(parameter)
-                    && a.sources.contains(sheet)
-                    && marks_carry(model, sheet, a)
-            })
+            let sets = |action: &AppAction| match action {
+                AppAction::Parameter {
+                    parameter, sources, ..
+                } => parameter == key && sources.iter().any(|s| s.sheet == *sheet),
+                _ => false,
+            };
+            let stops = |action: &AppAction| match action {
+                AppAction::Refused { sources, .. } => sources.contains(sheet),
+                _ => false,
+            };
+            actions.iter().any(sets) && !actions.iter().any(stops)
         };
         plan.zones
             .iter()
@@ -190,10 +206,7 @@ impl Builder<'_> {
                     let control = self.parameter_control(shown, mode.as_deref(), true, None);
                     self.parameter_field(shown).as_ref() == Some(parameter) && control.is_ok()
                 }
-                Some(ZoneContent::Worksheet { worksheet }) => {
-                    let drawn = |s: &SheetModule| s.id == *worksheet && s.blockers.is_empty();
-                    self.sheets.iter().any(drawn) && clicked(worksheet)
-                }
+                Some(ZoneContent::Worksheet { worksheet }) => clicked(worksheet),
                 _ => false,
             })
     }

@@ -10,6 +10,20 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-30: Ask the app's actions whether a click can set a parameter
+
+The app follows a parameter that chooses between zones only on a dashboard where a viewer can
+set it. A click on a chart counted as such a way even when the app refuses that click, for example
+for an aggregation it does not know. Where nothing else on that dashboard set the parameter,
+nothing there changed the zones, and the app had no note on them. Now the tool asks the app's own
+actions: a click counts only when one of them sets the parameter from that chart and none of that
+chart's actions is refused, because a click applies all its actions or none. On rerun, a dashboard
+where nothing else sets the parameter keeps its zones as saved, also when another dashboard sets
+it, and names them again (`zoneVisibility`, `ASM0206`). [Limits](docs/user/limits.md), item 8,
+names refusals that this can still miss.
+
+No app of the 300 public workbooks changes. The app input version stays 22.
+
 ## 2026-12-30: Wait two frames before capturing isolated marks
 
 The picture check now waits for two animation frames after isolating the app's marks and setting a
