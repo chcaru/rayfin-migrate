@@ -60,6 +60,35 @@ it('writes an empty page without importing Zone', () => {
   expect(source).not.toMatch(/\bZone\b/u);
 });
 
+it('places a sheet zone inside the state of its show/hide button', () => {
+  const sheet: SheetModule = {
+    id: 'ws:Details', domId: 'details', name: 'Details',
+    component: 'Details', file: 'sheets/Details', query: 'details', plan: null,
+  };
+  const rect = { x: 0, y: 0, width: 20, height: 20 };
+  const frame = { margin: none, padding: none };
+  const dashboard: DashboardModule = {
+    id: 'db:Example', name: 'Example', component: 'Example', file: 'dashboards/Example', domId: 'example',
+    page: { kind: 'dashboard', size: { width: 200, height: 100 } },
+    toggles: [{ name: 'panelShown', button: 'toggle-panel', initiallyShown: false }],
+    zones: [
+      { zone: 'zone:1', domId: 'toggle-panel', rect, frame, content: {
+        kind: 'showHideButton', toggle: 'panelShown', whenHidden: {}, whenShown: {},
+      } },
+      { zone: 'zone:2', domId: 'panel-sheet', rect: { ...rect, x: 20 }, frame, shownBy: 'panelShown', content: { kind: 'sheet', sheet: sheet.id } },
+    ],
+  };
+  const input: AppInput = {
+    version: 22, workbook: 'Example', app: { title: 'Example', package: 'example', connector: 'example', envPrefix: 'EXAMPLE' },
+    dashboards: [dashboard], sheets: [sheet], queries: [], diagnostics: [],
+  };
+  const source = dashboardModule(input, dashboard);
+  expect(source).toContain('useState(false)');
+  expect(source).toContain('<ShowHideButton id="toggle-panel" shown={panelShown} onToggle={setPanelShown}');
+  expect(source).toMatch(/\{panelShown && <Zone id="panel-sheet"[^>]*>\n<Details \/>\n<\/Zone>\}/u);
+  expect(source.match(/<Details \/>/gu)).toHaveLength(1);
+});
+
 it('reads the state of a zone that follows a parameter from its value, and keeps none of its own', () => {
   const zone = (domId: string, shownBy: string): DashboardModule['zones'][number] => ({
     zone: `zone:${domId}`,

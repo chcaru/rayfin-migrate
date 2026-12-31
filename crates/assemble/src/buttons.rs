@@ -9,7 +9,9 @@
 //!
 //! What the app cannot do the same way stays a placeholder with the reason: a target that is not
 //! a dashboard of the app, an image that is not packaged, and a show/hide button over a tiled zone
-//! (hiding a tiled zone lays the dashboard out again, which the layout plan does not give).
+//! (hiding a tiled zone lays the dashboard out again, which the layout plan does not give), over
+//! zones that open in different states or over a zone that another button toggles too. A button
+//! that is itself hidden when the dashboard opens is left out (`ASM0003`).
 
 use std::collections::BTreeMap;
 
@@ -169,13 +171,6 @@ impl Builder<'_> {
             if zone.visibility.toggled_by.len() > 1 {
                 return Err(format!(
                     "zone {} is toggled by another button as well",
-                    zone_label(zone)
-                ));
-            }
-            if zone.kind == ZoneKind::Worksheet && !zone.visibility.initially_visible {
-                return Err(format!(
-                    "it shows worksheet zone {}, which is hidden when the dashboard opens and so \
-                     has no sheet module",
                     zone_label(zone)
                 ));
             }

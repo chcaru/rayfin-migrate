@@ -1606,7 +1606,7 @@ fn g4a_passes_a_faithful_render() {
 }
 
 #[test]
-fn opening_picture_checks_leave_out_a_chart_closed_by_a_parameter() {
+fn opening_picture_checks_leave_out_a_closed_chart() {
     use rfm_ir::app::{FollowedParameter, ToggleState};
     use rfm_ir::plan::Literal;
 
@@ -1652,12 +1652,13 @@ fn opening_picture_checks_leave_out_a_chart_closed_by_a_parameter() {
     assert!(!c.dashboards[0].zones.iter().any(|z| z.zone == dom_id));
     assert!(!dashboard_charts(&input.dashboards[0], &charts).contains_key(dom_id.as_str()));
 
-    // Only a zone that follows a parameter is left out: closed by a state that follows none,
-    // the same zone keeps its row.
+    // At opening, a chart behind a button is equally absent.
     let mut by_button = input.clone();
-    by_button.dashboards[0].toggles.last_mut().unwrap().follows = None;
+    let state = by_button.dashboards[0].toggles.last_mut().unwrap();
+    state.follows = None;
+    state.button = Some(NodeId::parse("zone:Overview/show-region").unwrap());
     let c = g4c(&by_button, &render, &tableau);
-    assert!(c.dashboards[0].zones.iter().any(|z| z.zone == dom_id));
+    assert!(!c.dashboards[0].zones.iter().any(|z| z.zone == dom_id));
 
     input.dashboards[0]
         .toggles
@@ -1678,6 +1679,44 @@ fn opening_picture_checks_leave_out_a_chart_closed_by_a_parameter() {
         })
     );
     assert!(dashboard_charts(&input.dashboards[0], &charts).contains_key(dom_id.as_str()));
+}
+
+#[test]
+fn opening_picture_checks_keep_a_text_row_closed_by_a_button_only() {
+    use rfm_ir::app::{FollowedParameter, ToggleState};
+
+    let (mut input, _, mut render, tableau) = evidence_setup();
+    let page = &mut input.dashboards[0];
+    let zone = page
+        .zones
+        .iter_mut()
+        .find(|z| matches!(z.content, ZoneRender::Text { .. }))
+        .unwrap();
+    let dom_id = zone.dom_id.clone();
+    zone.shown_by = Some("notesShown".to_owned());
+    page.toggles.push(ToggleState {
+        name: "notesShown".to_owned(),
+        button: Some(NodeId::parse("zone:Overview/show-notes").unwrap()),
+        follows: None,
+        initially_shown: false,
+    });
+    render.dashboards[0].zones.remove(&dom_id);
+    retain(&mut render.dashboards[0].evidence["texts"], |t| {
+        t["zone"] != dom_id
+    });
+    let tableau = view(tableau);
+    let c = g4c(&input, &render, &tableau);
+    assert!(c.dashboards[0].zones.iter().any(|z| z.zone == dom_id));
+
+    // Closed by a parameter's value, the same row is left out.
+    let state = input.dashboards[0].toggles.last_mut().unwrap();
+    state.button = None;
+    state.follows = Some(FollowedParameter {
+        input: "breakdown".to_owned(),
+        values: Vec::new(),
+    });
+    let c = g4c(&input, &render, &tableau);
+    assert!(!c.dashboards[0].zones.iter().any(|z| z.zone == dom_id));
 }
 
 /// The text table of Measure Values with a row total: its query, Tableau's total cells as shown

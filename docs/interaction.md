@@ -376,8 +376,10 @@ State lives in `state/`:
   out use `highlightTarget`. A filter action the data plan cannot serve uses
   `filterTargetUnplanned` (no worksheet it filters is planned with its filter),
   `filterSourceUnplanned` (the drawn source has no planned query) or `filterTargetNotDrawn` (no
-  worksheet it filters is drawn from a planned query). A parameter action uses `parameterUnread`
-  when nothing the app draws reads the parameter. One that sets the parameter the same way from
+  worksheet it filters is drawn from a planned query). The app leaves a filter action out as
+  `selectionFieldAbsent` on a source whose click also sets a parameter, when no mark there carries
+  all its fields. A parameter action uses `parameterUnread` when nothing the app draws reads
+  the parameter. One that sets the parameter the same way from
   the same marks as another is not left out: the other is wired for it on that source, lists it
   in `standsFor`, and an info diagnostic names the pair (`parameterDuplicate`), since a selection
   applies the two once. A source the app draws as a placeholder has no marks to

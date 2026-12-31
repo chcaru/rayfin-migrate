@@ -627,9 +627,11 @@ impl<'a> Builder<'a> {
         (fused, requests)
     }
 
-    /// Makes the modules of the worksheets `zones` show, except those already made.
-    fn sheets_of<'p>(&mut self, zones: impl Iterator<Item = &'p ZonePlan> + Clone) {
-        let legends = legends(zones.clone());
+    /// Makes the modules of the worksheets `zones` show, except those already made. A scale is
+    /// shared for a legend of any page, open or closed: the module is not made again for it.
+    fn sheets_of<'p>(&mut self, zones: impl Iterator<Item = &'p ZonePlan>) {
+        let layout = self.inputs.layout;
+        let legends = legends(layout.dashboards.iter().flat_map(|d| &d.zones));
         for shown in shown_sheets(zones) {
             if self.sheets.iter().all(|s| s.id != shown.id) {
                 let legends = legends.get(&shown.id).cloned().unwrap_or_default();

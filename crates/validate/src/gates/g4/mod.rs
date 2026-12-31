@@ -312,11 +312,13 @@ pub(crate) fn hidden_by<'a>(dashboard: &'a DashboardModule, zone: &ZoneModule) -
         .map(|t| t.name.as_str())
 }
 
-/// Whether a parameter's value hides `zone` when the dashboard opens.
+/// Whether the pictures of the opening page leave `zone` out: a parameter's value hides it, or it
+/// draws a sheet that opens closed.
 fn swapped_out(dashboard: &DashboardModule, zone: &ZoneModule) -> bool {
     hidden_by(dashboard, zone).is_some_and(|name| {
         let mut states = dashboard.toggles.iter();
-        states.any(|t| t.name == name && t.follows.is_some())
+        matches!(zone.content, ZoneRender::Sheet { .. })
+            || states.any(|t| t.name == name && t.follows.is_some())
     })
 }
 

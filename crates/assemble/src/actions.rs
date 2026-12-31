@@ -24,7 +24,9 @@
 //! or `highlightTarget`. A filter action the data plan cannot serve is left out as
 //! `filterTargetUnplanned` (absent from the plan's record: no worksheet it filters is planned
 //! with its filter), `filterSourceUnplanned` (a drawn source with no planned query) or
-//! `filterTargetNotDrawn` (no worksheet it filters is drawn from a planned query); a parameter
+//! `filterTargetNotDrawn` (no worksheet it filters is drawn from a planned query); one it can
+//! serve as `selectionFieldAbsent`, on a source whose click also sets a parameter, when no mark
+//! there carries all its fields; a parameter
 //! action as `parameterUnread` (nothing the app draws reads the parameter). A parameter action
 //! that sets the parameter the same way from the same marks as another is not left out: the
 //! other is wired for it on that source and lists it (`standsFor`), and an info diagnostic names
@@ -314,6 +316,7 @@ pub fn build(cx: &Context<'_>, values: &mut Namespace) -> Built {
     }
     let mut duplicates = Vec::new();
     refuse_conflicts(cx, &sources, &mut parameters, &mut duplicates);
+    keep_parameter_clicks(&sources, &parameters, &mut drafts, &mut left_out);
     drafts.extend(parameters);
     drafts.sort_by(|a, b| a.id().cmp(b.id()));
 
@@ -1446,6 +1449,59 @@ fn parameter_action<'s>(
     }
 }
 
+/// Leaves out a filter action on a source whose click sets a parameter, when no mark there carries
+/// all its fields: the kit would refuse the whole click. It refuses nothing on marks without a
+/// dimension, where a click changes nothing, so a source with only such marks keeps the action.
+fn keep_parameter_clicks<'s>(
+    sources: &'s BTreeMap<&NodeId, Source<'s>>,
+    parameters: &[Draft],
+    drafts: &mut Vec<Draft>,
+    left_out: &mut Vec<LeftOut<'s>>,
+) {
+    let mut setters: BTreeSet<&NodeId> = BTreeSet::new();
+    for draft in parameters {
+        if matches!(draft, Draft::Parameter { .. }) {
+            setters.extend(draft.sources());
+        }
+    }
+    for draft in drafts.iter_mut() {
+        let Draft::Filter {
+            caption,
+            sources: served,
+            targets,
+            ..
+        } = draft
+        else {
+            continue;
+        };
+        let unread = |s: &AppActionSource| {
+            setters.contains(&s.sheet)
+                && s.panes.iter().any(|p| !p.no_dimension)
+                && s.panes.iter().all(|p| !p.absent.is_empty())
+                && targets
+                    .iter()
+                    .any(|t| !t.unserved && (t.sources.is_empty() || t.sources.contains(&s.sheet)))
+        };
+        let whole = served.iter().all(unread);
+        for source in served.iter().filter(|s| unread(s)) {
+            left_out.extend(sources.get(&source.sheet).map(|source| {
+                LeftOut {
+                    source,
+                    caption: caption.clone(),
+                    construct: "selectionFieldAbsent",
+                    reason:
+                        "no mark of it carries the action's field, and keeping it would stop the \
+                         parameter action of the same click"
+                            .to_owned(),
+                    whole,
+                }
+            }));
+        }
+        served.retain(|s| !unread(s));
+    }
+    drafts.retain(|d| !matches!(d, Draft::Filter { sources, .. } if sources.is_empty()));
+}
+
 /// Refuses, on a source, the parameter actions that set one parameter differently: which one
 /// Tableau applies last is not established. Actions that set it the same way are kept once: the
 /// first by id is wired on that source and lists the others (`standsFor`), each named by an info
@@ -1600,6 +1656,110 @@ mod tests {
         let (prepared, mut input) = golden();
         input.dashboards[0].plan = None;
         set_co_sources(&prepared.model, &[], &[], &[], &mut input.dashboards);
+    }
+
+    #[test]
+    fn a_filter_is_left_out_only_where_the_app_would_refuse_the_click() {
+        let (_, input) = golden();
+        let [
+            AppAction::Filter {
+                id,
+                sources,
+                targets,
+                ..
+            },
+        ] = input.actions.as_slice()
+        else {
+            panic!("the golden action is a filter");
+        };
+        let sheet = sources[0].sheet.clone();
+        let pane = |absent: &[&str], no_dimension| AppActionPane {
+            pane: 0,
+            fields: Vec::new(),
+            absent: absent.iter().map(|&a| a.to_owned()).collect(),
+            no_dimension,
+        };
+        let unread = pane(&["Segment"], false);
+        let target = targets[0].clone();
+        let unserved = AppActionTarget {
+            unserved: true,
+            ..target.clone()
+        };
+        let of_another = AppActionTarget {
+            sources: vec!["ws:Totals".parse().unwrap()],
+            ..target.clone()
+        };
+        for (why, panes, target, stays) in [
+            (
+                "no mark carries the field",
+                vec![unread.clone()],
+                target.clone(),
+                false,
+            ),
+            (
+                "the marks of one pane carry the field",
+                vec![unread.clone(), pane(&[], false)],
+                target.clone(),
+                true,
+            ),
+            (
+                "a click on a mark with a dimension would be refused",
+                vec![unread.clone(), pane(&["Segment"], true)],
+                target.clone(),
+                false,
+            ),
+            (
+                "this chart is among those that set the target",
+                vec![unread.clone()],
+                AppActionTarget {
+                    sources: vec![sheet.clone()],
+                    ..target.clone()
+                },
+                false,
+            ),
+            (
+                "no query serves the target",
+                vec![unread.clone()],
+                unserved,
+                true,
+            ),
+            (
+                "another chart sets the target",
+                vec![unread],
+                of_another,
+                true,
+            ),
+            (
+                "a click on marks without a dimension changes nothing",
+                vec![pane(&["Segment"], true)],
+                target,
+                true,
+            ),
+        ] {
+            let parameters = [Draft::Parameter {
+                id: "action:pick".parse().unwrap(),
+                caption: "Pick".to_owned(),
+                sources: vec![AppParameterSource {
+                    sheet: sheet.clone(),
+                    field: "region".to_owned(),
+                    stands_for: Vec::new(),
+                }],
+                parameter: "breakdown".to_owned(),
+                combine: ParameterCombine::Attr,
+                clearing: AppParameterClearing::Keep,
+            }];
+            let mut drafts = vec![Draft::Filter {
+                id: id.clone(),
+                caption: "Filter".to_owned(),
+                sources: vec![AppActionSource {
+                    sheet: sheet.clone(),
+                    panes,
+                }],
+                targets: vec![target],
+            }];
+            keep_parameter_clicks(&BTreeMap::new(), &parameters, &mut drafts, &mut Vec::new());
+            assert_eq!(!drafts.is_empty(), stays, "{why}");
+        }
     }
 
     #[test]

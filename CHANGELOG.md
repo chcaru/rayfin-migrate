@@ -10,6 +10,35 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-31: Open floating show/hide panels that contain charts
+
+On rerun, a show/hide button over floating zones is drawn even when the panel contains a chart
+not shown anywhere else. Before, the button showed a grey notice and the panel stayed out of the
+app. The panel starts closed. A chart in it asks for rows when it is first opened, unless another
+chart that shares its query asked before: that request brings the rows of both.
+A chart the tool refuses appears in the panel as a notice.
+
+Of 300 public workbooks, 18 gain 44 buttons and 62 worksheets, 48 of them with a query with maps
+off. Complete apps rise from 53 to 54. Forty buttons are still not drawn: 27 show a notice, and
+13 that are themselves hidden when the dashboard opens are left out. The picture checks judge
+only the dashboard as it opens, not the opened panel.
+G3 no longer expects a query from a closed chart shown only by a press:
+before, it could treat that chart as always visible when a scenario changed a value it reads.
+
+In one workbook a click on a newly drawn year chart sets the year but leaves that chart and the
+page's tab bar, which works before this change, without rows. In a browser, with prepared answers
+in place of a data source, a click in the chart's place, Escape, and closing and opening the panel
+did not bring them back. By the code, loading the page again does.
+
+If a click on a chart sets a parameter but none of its marks can answer a filter action of the
+same click, the app leaves that filter out on this chart and names it (`selectionFieldAbsent`), so
+the parameter is still set. Some clicks that did nothing can now show a refusal, select marks or
+filter a chart in a newly drawn panel. The drawn buttons and some other zones change DOM IDs.
+In one workbook another zone lies over three of the new buttons, as in the workbook itself: they
+answer the keyboard, and a pointer hardly or not at all.
+With experimental maps on, a map can take the pointer from a control in an opened panel over its
+drawing area ([limits](docs/user/limits.md), item 4).
+
 ## 2026-12-30: Ask the app's actions whether a click can set a parameter
 
 The app follows a parameter that chooses between zones only on a dashboard where a viewer can

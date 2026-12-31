@@ -13,7 +13,8 @@ use std::path::PathBuf;
 
 use rfm_assemble::data::{DataQueries, SheetData};
 use rfm_ir::app::{
-    AppAction, AppActionSource, AppHighlightTarget, AppInput, Blocker, Construct, ZoneRender,
+    AppAction, AppActionSource, AppHighlightTarget, AppInput, Blocker, ButtonFace, Construct,
+    DashboardModule, ToggleState, ZoneRender,
 };
 use rfm_ir::gates::{LibraryLayer, SheetLayer};
 use rfm_ir::oracle::{
@@ -720,8 +721,14 @@ fn a_followed_zone_that_draws_nothing_adds_no_state() {
     assert_eq!(page.toggles.len(), 1, "{:?}", page.toggles);
 }
 
-#[test]
-fn a_click_sets_turns_only_when_the_app_answers_it() {
+const PICK_REGION: &str = "<edit-parameter-action caption='Pick' name='[Action2_Pick]'>\
+    <activation type='on-select'/>\
+    <source dashboard='Overview' type='sheet' worksheet='Sales by Region'/>\
+    <params><param name='source-field' value='[federated.golden].[none:Region:nk]'/>\
+    <param name='target-parameter' value='[Parameters].[Parameter 1]'/></params>\
+    <agg-type type='attr'/></edit-parameter-action></actions>";
+
+fn turns_by_click_workbook(action: &str) -> String {
     let gate = |value: &str| {
         format!(
             "<column datatype='boolean' name='[{value} Gate]'><calculation class='tableau' \
@@ -738,13 +745,7 @@ fn a_click_sets_turns_only_when_the_app_answers_it() {
         (21, 101, "[federated.golden].[Region Gate]"),
         (21, 102, "[federated.golden].[Segment Gate]"),
     ]);
-    let action = "<edit-parameter-action caption='Pick' name='[Action2_Pick]'>\
-        <activation type='on-select'/>\
-        <source dashboard='Overview' type='sheet' worksheet='Sales by Region'/>\
-        <params><param name='source-field' value='[federated.golden].[none:Region:nk]'/>\
-        <param name='target-parameter' value='[Parameters].[Parameter 1]'/></params>\
-        <agg-type type='attr'/></edit-parameter-action></actions>";
-    let workbook = String::from_utf8(read("golden-orders.twb"))
+    String::from_utf8(read("golden-orders.twb"))
         .unwrap()
         .replace(
             "<column caption='Region'",
@@ -764,7 +765,12 @@ fn a_click_sets_turns_only_when_the_app_answers_it() {
             1,
         )
         .replace("</dashboards>", &format!("</dashboards>{graph}"))
-        .replacen("</actions>", action, 1);
+        .replacen("</actions>", action, 1)
+}
+
+#[test]
+fn a_click_sets_turns_only_when_the_app_answers_it() {
+    let workbook = turns_by_click_workbook(PICK_REGION);
     let parameter = "name='[Parameter 1]'";
     let another = |activation: &str, parameter: u8, aggregation: &str| {
         format!(
@@ -865,6 +871,122 @@ fn a_click_sets_turns_only_when_the_app_answers_it() {
         assert_eq!(followed_in(&input, "Overview").len(), count, "{why}");
         assert_eq!(visibility_warnings(&input).is_empty(), count > 0, "{why}");
     }
+}
+
+/// The workbook with the golden filter action on the segment, which no mark of its chart carries.
+fn filter_on_the_segment(workbook: &str) -> String {
+    workbook
+        .replace(
+            "<command command='tsc:tsl-filter'>",
+            "<link caption='' expression='tsl:Totals?%5Bfederated.golden%5D.%5BSegment%5D\
+             ~s0=&lt;[federated.golden].[none:Segment:nk]~na&gt;'/><command command='tsc:tsl-filter'>",
+        )
+        .replace("<param name='special-fields' value='all' />", "")
+}
+
+fn check_filter_beside_parameter(pick: bool, missing: bool) {
+    let mut workbook = turns_by_click_workbook(if pick { PICK_REGION } else { "</actions>" });
+    if missing {
+        workbook = filter_on_the_segment(&workbook);
+    }
+    let (prepared, capture) = prepare_twb(workbook);
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Sales by Region")
+        .unwrap();
+    let expected_omission = pick && missing;
+    let wired = input.actions.iter().any(|action| {
+        matches!(action, AppAction::Filter { caption, sources, .. }
+            if caption == "Filter Totals by Region" && sources.iter().any(|s| s.sheet == sheet.id))
+    });
+    assert_eq!(wired, !expected_omission);
+    assert_eq!(
+        sheet.omissions.iter().any(|o| {
+            o.detail.contains("Filter Totals by Region")
+                && o.detail.contains("selectionFieldAbsent")
+        }),
+        expected_omission
+    );
+    if pick {
+        assert!(input.actions.iter().any(|action| {
+            matches!(action, AppAction::Parameter { parameter, sources, .. }
+                if parameter == "breakdown" && sources.iter().any(|s| s.sheet == sheet.id))
+        }));
+        assert_eq!(followed_in(&input, "Overview").len(), 2);
+        assert!(visibility_warnings(&input).is_empty());
+    }
+}
+
+#[test]
+fn a_filter_no_mark_can_read_stays_beside_a_refused_parameter_action() {
+    let median = PICK_REGION.replace("'attr'", "'median'");
+    let differently = PICK_REGION.replace(
+        "</actions>",
+        &PICK_REGION
+            .replace("Action2", "Action3")
+            .replace("'attr'", "'max'"),
+    );
+    for actions in [median, differently] {
+        let workbook = filter_on_the_segment(&turns_by_click_workbook(&actions));
+        let (prepared, capture) = prepare_twb(workbook);
+        let data = data(&prepared);
+        let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+        assert!(
+            input
+                .actions
+                .iter()
+                .any(|action| matches!(action, AppAction::Filter { .. })),
+            "{:?}",
+            input.actions
+        );
+        let refused = |action: &AppAction| matches!(action, AppAction::Refused { .. });
+        assert!(input.actions.iter().any(refused), "{:?}", input.actions);
+    }
+}
+
+#[test]
+fn a_filter_is_left_out_only_on_the_chart_whose_marks_cannot_answer_it() {
+    // Without a worksheet, every chart of the dashboard is a source; only one sets the parameter.
+    let one = "<source dashboard='Overview' type='sheet' worksheet='Sales by Region' />";
+    let workbook = turns_by_click_workbook(PICK_REGION);
+    assert!(workbook.contains(one));
+    let all = workbook.replace(one, "<source dashboard='Overview' type='sheet' />");
+    let (prepared, capture) = prepare_twb(filter_on_the_segment(&all));
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let sources = input.actions.iter().find_map(|action| match action {
+        AppAction::Filter { sources, .. } => Some(sources),
+        _ => None,
+    });
+    let sources: Vec<&str> = sources.unwrap().iter().map(|s| s.sheet.as_str()).collect();
+    // `Totals` carries no segment either, and its click sets nothing.
+    assert_eq!(sources, ["ws:Monthly Sales", "ws:Totals"]);
+    let left_out = actions_left_out(&input, "ws:Sales by Region", "Filter Totals by Region");
+    let [left_out] = left_out.as_slice() else {
+        panic!("{left_out:?}")
+    };
+    assert!(
+        left_out.contains("is left out on this worksheet (selectionFieldAbsent)"),
+        "{left_out}"
+    );
+}
+
+#[test]
+fn a_filter_no_mark_can_read_is_left_out_beside_a_parameter_action() {
+    check_filter_beside_parameter(true, true);
+}
+
+#[test]
+fn a_filter_no_mark_can_read_stays_without_a_parameter_action() {
+    check_filter_beside_parameter(false, true);
+}
+
+#[test]
+fn a_filter_the_marks_can_read_stays_beside_a_parameter_action() {
+    check_filter_beside_parameter(true, false);
 }
 
 #[test]
@@ -985,6 +1107,210 @@ fn show_hide_button(id: u16, hidden: &str, y: u32, target: u16) -> String {
            </button>
          </zone>"
     )
+}
+
+/// The page's tiled root, with nothing in it: the first zone of a page never floats.
+const ROOT: &str = "<zone id='100' type-v2='layout-basic' x='0' y='0' w='100000' h='100000'/>";
+
+/// The state of a page's one show/hide button, and the numbers of the zones that it shows.
+fn one_button<'a>(
+    input: &'a AppInput,
+    page: &str,
+) -> (&'a DashboardModule, &'a ToggleState, Vec<i64>) {
+    let page = input.dashboards.iter().find(|d| d.name == page).unwrap();
+    let [state] = page.toggles.as_slice() else {
+        panic!("one state: {:?}", page.toggles)
+    };
+    let shown = |z: &&rfm_ir::app::ZoneModule| z.shown_by.as_ref() == Some(&state.name);
+    let zones = page.zones.iter().filter(shown).filter_map(|z| z.zone_id);
+    (page, state, zones.collect())
+}
+
+#[test]
+fn a_button_opens_a_chart_that_no_other_place_shows() {
+    let chart = sheet_zone(101, "Sales by Region", false, HERE);
+    let button = show_hide_button(301, "", 20000, 101);
+    let input = visibility_fixture(&format!("{ROOT}{chart}{button}"), &[]);
+    assert!(has_sheet(&input, "Sales by Region"));
+    let (page, state, shown) = one_button(&input, "D1");
+    assert!(state.button.is_some() && state.follows.is_none() && !state.initially_shown);
+    assert_eq!(shown, [101]);
+    let zone = |id| page.zones.iter().find(|z| z.zone_id == Some(id)).unwrap();
+    let ZoneRender::Sheet { sheet, .. } = &zone(101).content else {
+        panic!("{:?}", zone(101).content)
+    };
+    assert_eq!(sheet.as_str(), "ws:Sales by Region");
+    let ZoneRender::ShowHideButton {
+        toggle,
+        when_shown,
+        when_hidden,
+    } = &zone(301).content
+    else {
+        panic!("{:?}", zone(301).content)
+    };
+    let caption = |face: &ButtonFace| face.caption.as_ref().unwrap().text.clone();
+    assert_eq!(*toggle, state.name);
+    assert_eq!(
+        [caption(when_hidden), caption(when_shown)],
+        ["Hide", "Show"]
+    );
+}
+
+#[test]
+fn a_button_over_a_container_brings_its_chart_and_its_text() {
+    let chart = sheet_zone(
+        101,
+        "Sales by Region",
+        false,
+        "x='0' y='0' w='40000' h='20000'",
+    );
+    let panel = format!(
+        "<zone id='102' type-v2='layout-flow' param='vert' hidden-by-user='true' {HERE}>{chart}\
+         <zone id='103' type-v2='text' hidden-by-user='true' x='0' y='20000' w='40000' h='20000'>\
+         <formatted-text><run>Notes</run></formatted-text></zone>\
+         <zone-style><format attr='background-color' value='#f4f6f8'/></zone-style></zone>"
+    );
+    let button = show_hide_button(301, "", 20000, 102);
+    let input = visibility_fixture(&format!("{ROOT}{panel}{button}"), &[]);
+    for page in ["D1", "D2"] {
+        assert_eq!(one_button(&input, page).2, [102, 101, 103], "{page}");
+    }
+    assert!(has_sheet(&input, "Sales by Region"));
+}
+
+#[test]
+fn a_button_opens_a_panel_whose_chart_is_refused() {
+    let zones = sheet_zone(101, "Segment Shapes", false, HERE)
+        + &show_hide_button(301, "", 20000, 101)
+        + "</zones>";
+    let own_tab = "<window class='worksheet' name='Segment Shapes'>";
+    let workbook = String::from_utf8(read("golden-orders.twb")).unwrap();
+    assert!(workbook.contains(own_tab));
+    let workbook = workbook
+        .replace(own_tab, &own_tab.replace(" name", " hidden='true' name"))
+        .replacen("</zones>", &zones, 1);
+    for refused in [false, true] {
+        let (mut prepared, capture) = prepare_twb(workbook.clone());
+        let mut data = data(&prepared);
+        if refused {
+            leave_segment_shapes_as_placeholder(&mut prepared, &mut data);
+        }
+        let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+        assert_eq!(one_button(&input, "Overview").2, [101], "{refused}");
+        let sheet = input
+            .sheets
+            .iter()
+            .find(|s| s.name == "Segment Shapes")
+            .unwrap();
+        assert_eq!(!sheet.blockers.is_empty(), refused, "{:?}", sheet.blockers);
+        let query = input.queries.iter().find(|q| q.sheet == sheet.id).unwrap();
+        assert_eq!(query.dax.is_none(), refused);
+    }
+}
+
+/// The chart stands open and only the button opens its legend. The chart's module is made before
+/// the page's buttons are read, and the legend needs its colours in a module of their own.
+#[test]
+fn a_legend_behind_a_button_shares_the_colours_of_an_open_chart() {
+    use rfm_ir::visual::{ColorScheme, MemberAssignment};
+
+    let open = "<zone h='30000' id='12' name='Monthly Sales' param='[federated.golden].[none:Segment:nk]' type-v2='color' w='16000' x='84000' y='12000' />";
+    let own_tab = "<window class='worksheet' name='Monthly Sales'>";
+    let workbook = String::from_utf8(read("golden-orders.twb")).unwrap();
+    assert!(workbook.contains(open) && workbook.contains(own_tab));
+    let closed = "<zone id='101' name='Monthly Sales' param='[federated.golden].[none:Segment:nk]' \
+                  type-v2='color' hidden-by-user='true'";
+    let button = show_hide_button(301, "", 20000, 101);
+    let workbook = workbook
+        .replace(open, "")
+        .replace(own_tab, &own_tab.replace(" name", " hidden='true' name"))
+        .replacen("</zones>", &format!("{closed} {HERE}/>{button}</zones>"), 1);
+    for assigned in [true, false] {
+        let (mut prepared, capture) = prepare_twb(workbook.clone());
+        if assigned {
+            let mut plans = prepared.visual.worksheets.iter_mut();
+            let plan = plans.find(|w| w.name == "Monthly Sales").unwrap();
+            plan.layers[0].color.as_mut().unwrap().scheme = Some(ColorScheme::Categorical {
+                palette: None,
+                assignments: vec![MemberAssignment {
+                    member: "\"Consumer\"".to_owned(),
+                    value: "#123456".to_owned(),
+                }],
+            });
+        }
+        let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+        let (page, _, shown) = one_button(&input, "Overview");
+        assert_eq!(shown, [101], "{assigned}");
+        let legend = page.zones.iter().find(|z| z.zone_id == Some(101)).unwrap();
+        let ZoneRender::Legend { scale, .. } = &legend.content else {
+            panic!("{assigned}: {:?}", legend.content)
+        };
+        let scale = input.scales.iter().find(|s| s.name == *scale).unwrap();
+        let sheet = input.sheets.iter().find(|s| s.id == scale.sheet).unwrap();
+        assert_eq!(sheet.name, "Monthly Sales");
+        assert_ne!(scale.file, sheet.file, "{assigned}");
+    }
+}
+
+#[test]
+fn a_chart_behind_two_buttons_on_two_pages_has_one_module() {
+    let chart = sheet_zone(101, "Sales by Region", false, HERE);
+    let button = show_hide_button(301, "", 20000, 101);
+    let input = visibility_fixture(&format!("{ROOT}{chart}{button}"), &[]);
+    let modules = input.sheets.iter().filter(|s| s.name == "Sales by Region");
+    assert_eq!(modules.count(), 1);
+    let (_, first, on_first) = one_button(&input, "D1");
+    let (_, second, on_second) = one_button(&input, "D2");
+    assert_eq!((on_first, on_second), (vec![101], vec![101]));
+    assert_ne!(first.button, second.button);
+}
+
+#[test]
+fn a_button_over_a_tiled_chart_stays_a_placeholder() {
+    // Without the root, the chart is the page's first zone and so its tiled root.
+    let chart = sheet_zone(101, "Sales by Region", false, HERE);
+    let button = show_hide_button(301, "", 20000, 101);
+    let input = visibility_fixture(&format!("{chart}{button}"), &[]);
+    assert!(!has_sheet(&input, "Sales by Region"));
+    assert!(input.dashboards.iter().all(|d| d.toggles.is_empty()));
+    let said = |d: &&rfm_ir::Diagnostic| {
+        d.code.as_str() == "ASM0201" && d.message.contains("it shows and hides a tiled zone")
+    };
+    assert_eq!(input.diagnostics.iter().filter(said).count(), 2);
+}
+
+#[test]
+fn a_button_the_app_does_not_draw_brings_no_chart() {
+    let chart = sheet_zone(101, "Sales by Region", false, HERE);
+    let button = show_hide_button(301, "", 20000, 101);
+    let open = "<zone id='102' type-v2='text' x='0' y='60000' w='40000' h='20000'>\
+                <formatted-text><run>Open</run></formatted-text></zone>";
+    let third = "<button-visual-state><caption>More</caption></button-visual-state></button>";
+    for (why, zones) in [
+        (
+            "a second button opens the chart as well",
+            format!("{button}{}", show_hide_button(302, "", 40000, 101)),
+        ),
+        (
+            "the button is hidden",
+            show_hide_button(301, "hidden-by-user='true'", 20000, 101),
+        ),
+        (
+            "the zones it toggles open in two states",
+            format!("{open}{}", button.replace("[101]", "[101,102]")),
+        ),
+        (
+            "the button has three faces",
+            button.replace("</button>", third),
+        ),
+    ] {
+        let input = visibility_fixture(&format!("{ROOT}{chart}{zones}"), &[]);
+        assert!(!has_sheet(&input, "Sales by Region"), "{why}");
+        for page in ["D1", "D2"] {
+            let page = input.dashboards.iter().find(|d| d.name == page).unwrap();
+            assert!(page.toggles.is_empty(), "{why}");
+        }
+    }
 }
 
 #[test]

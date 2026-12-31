@@ -96,16 +96,16 @@ not authorship ([CONTRIBUTING.md](CONTRIBUTING.md)).
 ## Status
 
 This section was last updated with the changelog entry
-[Follow a parameter that chooses between zones in one place][latest-merge] (2026-12-30); later changes are
+[Open floating show/hide panels that contain charts][latest-merge] (2026-12-31); later changes are
 listed above that entry. The Tableau results below are for public workbooks, not your portfolio,
 and each row gives the date and the set it was measured on.
 
 | Measure | Result | Measured on |
 |---|---|---|
-| Worksheets planned without the data | **3,861 of 6,190 (62%)** | 2026-12-29, paired offline census, maps off |
-| Planned worksheets with a sheet module | **3,614 of 3,861 (94%)** | 2026-12-29, paired offline census, maps off |
-| Complete apps | **53 of 300 (18%)** | 2026-12-29, paired offline census, maps off |
-| Workbooks wholly migrated as planned | **27 of 300 (9%)** | 2026-12-29, paired offline census, maps off |
+| Worksheets planned without the data | **3,861 of 6,190 (62%)** | 2026-12-30, paired offline census, maps off |
+| Planned worksheets with a sheet module | **3,662 of 3,861 (95%)** | 2026-12-30, paired offline census, maps off |
+| Complete apps | **54 of 300 (18%)** | 2026-12-30, paired offline census, maps off |
+| Workbooks wholly migrated as planned | **27 of 300 (9%)** | 2026-12-30, paired offline census, maps off |
 | Values (2,583 ready) | **2,375 right; 20 wrong** | 2026-12-19, 135 workbooks |
 | Other ready worksheets | 117 not judged; 65 held; 6 refused | 2026-12-19, 135 workbooks |
 | Sample worksheets planned | 106 of 116 | 2026-12-23, 8 live samples |
@@ -127,9 +127,9 @@ and each row gives the date and the set it was measured on.
 A run with the data can refuse some of the worksheets planned without the data when a key
 repeats or text differs only in case.
 
-[latest-merge]: CHANGELOG.md#2026-12-30-follow-a-parameter-that-chooses-between-zones-in-one-place
+[latest-merge]: CHANGELOG.md#2026-12-31-open-floating-showhide-panels-that-contain-charts
 
-The planning and assembly counts come from a 2026-12-29 paired offline census of the same
+The planning and assembly counts come from a 2026-12-30 paired offline census of the same
 300 public Tableau workbooks with maps off. Both builds produced the same data plans. The
 assembly counts reflect which sheets and dashboard zones the app can draw, not newly judged
 values.

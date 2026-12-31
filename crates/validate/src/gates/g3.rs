@@ -32,7 +32,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use rfm_ir::NodeId;
-use rfm_ir::app::{AppInput, ZoneModule, ZoneRender};
+use rfm_ir::app::{AppInput, ZoneRender};
 use rfm_ir::gates::{
     AppNotEvaluable, AppNotEvaluableReason, DataMode, Evidence, G1Report, G3Check, G3Clicked,
     G3Expected, G3Finding, G3NotScenario, G3Report, G3Scenario, G3Sheet, GateOutcome, temporal,
@@ -481,8 +481,9 @@ pub struct DashboardSheet {
     pub placeholder: bool,
     /// Whether its query was not planned (its module fails when run, whatever the state).
     pub unplanned: bool,
-    /// The values that show it, one entry per zone; empty when a zone shows it at every value.
-    pub shown_when: Vec<ShownWhen>,
+    /// The values that show it, one entry per zone a parameter shows; `None` when a zone shows it
+    /// at every value. Empty when only a press of a show/hide button shows it.
+    pub shown_when: Option<Vec<ShownWhen>>,
 }
 
 /// The values of a parameter that show a zone.
@@ -503,7 +504,9 @@ impl DashboardSheet {
             let value = set.get(&w.input).and_then(InputValue::literal);
             w.values.contains(value.unwrap_or(&w.saved))
         };
-        self.shown_when.is_empty() || self.shown_when.iter().any(holds)
+        self.shown_when
+            .as_ref()
+            .is_none_or(|when| when.iter().any(holds))
     }
 }
 
@@ -512,28 +515,32 @@ fn shown_when(
     input: &AppInput,
     dashboard: &rfm_ir::app::DashboardModule,
     sheet: &NodeId,
-) -> Vec<ShownWhen> {
-    let when = |zone: &ZoneModule| {
+) -> Option<Vec<ShownWhen>> {
+    let mut out = Vec::new();
+    for zone in &dashboard.zones {
+        if !matches!(&zone.content, ZoneRender::Sheet { sheet: id, .. } if id == sheet) {
+            continue;
+        }
         let name = zone.shown_by.as_ref()?;
         let state = dashboard.toggles.iter().find(|t| t.name == *name)?;
-        let follows = state.follows.as_ref()?;
+        let Some(follows) = &state.follows else {
+            // No judged scenario presses a button, so the zone stays as it opens.
+            if state.initially_shown {
+                return None;
+            }
+            continue;
+        };
         let parameter = input.inputs.iter().find(|p| p.key == follows.input)?;
         let PlanInput::Parameter { id, default, .. } = &parameter.input else {
             return None;
         };
-        Some(ShownWhen {
+        out.push(ShownWhen {
             input: id.clone(),
             saved: default.clone(),
             values: follows.values.clone(),
-        })
-    };
-    dashboard
-        .zones
-        .iter()
-        .filter(|z| matches!(&z.content, ZoneRender::Sheet { sheet: id, .. } if id == sheet))
-        .map(when)
-        .collect::<Option<_>>()
-        .unwrap_or_default()
+        });
+    }
+    Some(out)
 }
 
 fn dashboard_sheets(
@@ -956,6 +963,18 @@ pub fn judge(
     };
     if let Some(reason) = &case.unknown {
         scenario.failure = Some(format!("the inputs' state is not known: {reason}"));
+        return scenario;
+    }
+    let only_a_press = |s: &DashboardSheet| s.shown_when.as_ref().is_some_and(Vec::is_empty);
+    if let Some(click) = case.clicks.iter().find(|c| {
+        sheets
+            .iter()
+            .any(|s| s.worksheet == c.worksheet && only_a_press(s))
+    }) {
+        scenario.failure = Some(format!(
+            "`{}` was clicked, and here only a show/hide button that no scenario presses opens it",
+            click.worksheet
+        ));
         return scenario;
     }
     let Observed { events, highlights } = match observation {
@@ -1662,18 +1681,18 @@ mod tests {
             query: query.to_owned(),
             placeholder: false,
             unplanned: false,
-            shown_when: Vec::new(),
+            shown_when: None,
         }
     }
 
     /// A sheet on the page while `p` is `value`; the page opens with `p` at 1.
     fn at(query: &str, value: i64) -> DashboardSheet {
         DashboardSheet {
-            shown_when: vec![ShownWhen {
+            shown_when: Some(vec![ShownWhen {
                 input: "p".to_owned(),
                 saved: Literal::Integer { value: 1 },
                 values: vec![Literal::Integer { value }],
-            }],
+            }]),
             ..sheet(query)
         }
     }
@@ -1705,22 +1724,42 @@ mod tests {
         assert_eq!(judged.sheets[0].highlight_reason.as_ref(), Some(reason));
     }
 
+    fn visibility_input() -> AppInput {
+        serde_json::from_str(include_str!(
+            "../../../assemble/tests/golden/app-input.json"
+        ))
+        .unwrap()
+    }
+
+    fn region_sheet(input: &AppInput) -> DashboardSheet {
+        dashboard_sheets(input, &input.dashboards[0])
+            .into_iter()
+            .find(|s| s.worksheet == "Sales by Region")
+            .unwrap()
+    }
+
+    fn button_shows_region(input: &mut AppInput) {
+        let page = &mut input.dashboards[0];
+        let zone = page
+            .zones
+            .iter_mut()
+            .find(|z| z.dom_id == "sales-by-region")
+            .unwrap();
+        zone.shown_by = Some("regionPressed".to_owned());
+        page.toggles.push(rfm_ir::app::ToggleState {
+            name: "regionPressed".to_owned(),
+            button: Some(NodeId::parse("zone:Overview/show-region").unwrap()),
+            follows: None,
+            initially_shown: false,
+        });
+    }
+
     #[test]
     fn the_values_that_show_a_sheet_are_read_from_its_zones() {
         use rfm_ir::app::{FollowedParameter, ToggleState};
 
-        let mut input: AppInput = serde_json::from_str(include_str!(
-            "../../../assemble/tests/golden/app-input.json"
-        ))
-        .unwrap();
-        let sheet = |input: &AppInput| {
-            let sheets = dashboard_sheets(input, &input.dashboards[0]);
-            sheets
-                .into_iter()
-                .find(|s| s.worksheet == "Sales by Region")
-                .unwrap()
-        };
-        assert_eq!(sheet(&input).shown_when, []);
+        let mut input = visibility_input();
+        assert_eq!(region_sheet(&input).shown_when, None);
 
         let text = |value: &str| Literal::String {
             value: value.to_owned(),
@@ -1748,8 +1787,8 @@ mod tests {
             saved: text("Region"),
             values: vec![text(value)],
         };
-        let closed = sheet(&input);
-        assert_eq!(closed.shown_when, [when("Segment")]);
+        let closed = region_sheet(&input);
+        assert_eq!(closed.shown_when, Some(vec![when("Segment")]));
         let set = |value: &str| {
             BTreeMap::from([("fld:Parameters/Parameter 1".to_owned(), text(value).into())])
         };
@@ -1757,14 +1796,76 @@ mod tests {
 
         // A second zone of the page shows it at the other value: one of the two is always there.
         other.shown_by = Some("first".to_owned());
-        input.dashboards[0].zones.push(other);
-        let either = sheet(&input);
-        assert_eq!(either.shown_when, [when("Segment"), when("Region")]);
+        input.dashboards[0].zones.push(other.clone());
+        let either = region_sheet(&input);
+        assert_eq!(
+            either.shown_when,
+            Some(vec![when("Segment"), when("Region")])
+        );
         assert!(either.shown(&set("Region")) && either.shown(&set("Segment")));
 
         // The second zone shows it at every value.
         input.dashboards[0].zones.last_mut().unwrap().shown_by = None;
-        assert_eq!(sheet(&input).shown_when, []);
+        assert_eq!(region_sheet(&input).shown_when, None);
+
+        input.dashboards[0].zones.pop();
+        button_shows_region(&mut input);
+        let press = region_sheet(&input);
+        assert_eq!(press.shown_when, Some(vec![]));
+        assert!(!press.shown(&BTreeMap::new()) && !press.shown(&set("Segment")));
+
+        other.shown_by = Some("second".to_owned());
+        input.dashboards[0].zones.push(other);
+        assert_eq!(region_sheet(&input).shown_when, Some(vec![when("Segment")]));
+        input.dashboards[0]
+            .toggles
+            .last_mut()
+            .unwrap()
+            .initially_shown = true;
+        assert_eq!(region_sheet(&input).shown_when, None);
+    }
+
+    #[test]
+    fn a_chart_only_a_button_opens_is_not_judged_when_its_input_changes() {
+        let mut input = visibility_input();
+        button_shows_region(&mut input);
+        let sheet = region_sheet(&input);
+        let case = case(&[(&sheet.query, query("EVALUATE 2"))]);
+        let judged = judge(&case, "D", &[sheet], observed(Vec::new(), None), None);
+        assert!(matches!(
+            &judged.sheets[0].expected,
+            G3Expected::NotRun { reason } if reason == "the sheet is not on the page in this state"
+        ));
+        assert_eq!(judged.outcome, GateOutcome::NotEvaluable);
+    }
+
+    #[test]
+    fn a_click_on_a_chart_only_a_button_opens_is_not_judged() {
+        let mut input = visibility_input();
+        button_shows_region(&mut input);
+        let sheets = dashboard_sheets(&input, &input.dashboards[0]);
+        let mut case = case(&[]);
+        case.clicks = vec![G3Click {
+            worksheet: "Sales by Region".to_owned(),
+            chart: "sales-by-region".to_owned(),
+            ..clicked("region")
+        }];
+        // The page has no such chart until the button is pressed, so the click cannot be made.
+        let missing = || Err(Undriven::Failed("the chart is not on the page".to_owned()));
+        let judged = judge(&case, "Overview", &sheets, missing(), None);
+        assert_eq!(judged.outcome, GateOutcome::NotEvaluable, "{judged:?}");
+        assert!(judged.failure.unwrap().contains("show/hide button"));
+        // The same failure on a chart that is on the page stays a failure.
+        case.clicks[0].worksheet = "Totals".to_owned();
+        let judged = judge(&case, "Overview", &sheets, missing(), None);
+        assert_eq!(judged.outcome, GateOutcome::Fail);
+        // So it does on a chart that a parameter's value opens.
+        let turned = DashboardSheet {
+            worksheet: "Totals".to_owned(),
+            ..at("totals", 2)
+        };
+        let judged = judge(&case, "Overview", &[turned], missing(), None);
+        assert_eq!(judged.outcome, GateOutcome::Fail);
     }
 
     fn case(expected: &[(&str, G3Expected)]) -> G3Case {
