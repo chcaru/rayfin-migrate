@@ -96,14 +96,14 @@ not authorship ([CONTRIBUTING.md](CONTRIBUTING.md)).
 ## Status
 
 This section was last updated with the changelog entry
-[Open floating show/hide panels that contain charts][latest-merge] (2026-12-31); later changes are
+[Open floating panels controlled by a Tableau parameter][latest-merge] (2026-12-31); later changes are
 listed above that entry. The Tableau results below are for public workbooks, not your portfolio,
 and each row gives the date and the set it was measured on.
 
 | Measure | Result | Measured on |
 |---|---|---|
 | Worksheets planned without the data | **3,861 of 6,190 (62%)** | 2026-12-30, paired offline census, maps off |
-| Planned worksheets with a sheet module | **3,662 of 3,861 (95%)** | 2026-12-30, paired offline census, maps off |
+| Planned worksheets with a sheet module | **3,695 of 3,861 (96%)** | 2026-12-30, paired offline census, maps off |
 | Complete apps | **54 of 300 (18%)** | 2026-12-30, paired offline census, maps off |
 | Workbooks wholly migrated as planned | **27 of 300 (9%)** | 2026-12-30, paired offline census, maps off |
 | Values (2,583 ready) | **2,375 right; 20 wrong** | 2026-12-19, 135 workbooks |
@@ -127,7 +127,7 @@ and each row gives the date and the set it was measured on.
 A run with the data can refuse some of the worksheets planned without the data when a key
 repeats or text differs only in case.
 
-[latest-merge]: CHANGELOG.md#2026-12-31-open-floating-showhide-panels-that-contain-charts
+[latest-merge]: CHANGELOG.md#2026-12-31-open-floating-panels-controlled-by-a-tableau-parameter
 
 The planning and assembly counts come from a 2026-12-30 paired offline census of the same
 300 public Tableau workbooks with maps off. Both builds produced the same data plans. The

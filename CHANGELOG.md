@@ -10,6 +10,46 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-31: Open floating panels controlled by a Tableau parameter
+
+After you rerun a workbook, a panel that floats directly on a dashboard can open over the page when
+a parameter shows it, also when no other zone takes turns with it. Before, the app kept such a panel
+as the workbook saved it and named the omission: a closed one was left out, an open one stayed open.
+The panel now comes and goes with the parameter, however the viewer sets it, and lies over the page
+in the workbook's order. Where it has a fill or content, even if translucent, the page behind it
+does not answer the pointer, except a map ([limits](docs/user/limits.md), item 4).
+
+Where some value leaves such a place empty, the app follows the parameter only if the viewer can set
+it again while a panel is open: either its control or a chart with a planned query and a wired
+action must remain in reach. The app does not check that the chart shows a mark at that value, or
+that the action sets a closing value. If nothing remains in reach, the panel stays as saved and the
+omission is named. None of the 300 public workbooks has a panel held back by this check; that
+behavior was tested on made-up dashboards.
+
+In the offline census of 300 public workbooks, four dashboards follow six more parameters.
+The apps gain 58 worksheets, 33 with a query and 25 as notices in the finished app.
+The same four inputs change with or without maps. The picture checks judge dashboards as they
+open, not opened panels. In a browser, on one of the four with prepared answers in place of a data
+source, clicks opened and closed three panels. With the first open, a click on its content and one
+on its translucent rim did not reach the page behind it.
+
+The app uses the saved rectangles. In full captures of three panels of one dashboard, Tableau laid
+out parts of two differently when they opened. Panels inside containers that open where nothing else
+takes their place, and zones that move others, are still not followed.
+
+A parameter with a list of more than 100 values is no longer followed, also where its zones take
+turns in one place. Before, such zones were followed with a list of any length; now they stay as
+saved and the omission is named. None of the 300 public workbooks loses a zone by this.
+
+Of the 13 hidden show/hide buttons left out in [Open floating show/hide panels that contain
+charts](#2026-12-31-open-floating-showhide-panels-that-contain-charts), three now show a notice
+when their parameter-controlled panel opens. Of the 40 buttons still not drawn, 30 show notices
+and 10 are left out; the 159 drawn buttons are unchanged.
+
+This closes, for panels that float on the dashboard itself, the limit listed in the entry "Follow a
+parameter that chooses between zones in one place" that a panel stays as saved when it opens where
+nothing else takes its place. That entry now says it only of panels inside a container.
+
 ## 2026-12-31: Let Enter select marks on layered charts with no dimensions
 
 In generated Tableau apps, pressing Enter or Space on a chart with several layers can select a
@@ -112,11 +152,11 @@ set the parameter on that dashboard by its control or a click. The parameter mus
 or have a list of whole numbers or texts. Each zone's condition must be the parameter itself or its
 comparison with one value. The whole rule is in [limits](docs/user/limits.md), item 8.
 
-A parameter is followed on a dashboard for all its zones or for none. Panels that open where
-nothing else takes their place, zones that move others, and other zones that do not meet the rule
-stay as saved. The app still names recognized omissions (`zoneVisibility`, `ASM0206`). Whether a
-second click on the mark that opened a panel closes it again depends on that mark
-([limits](docs/user/limits.md), item 12).
+A parameter is followed on a dashboard for all its zones or for none. Panels inside a container
+that open where nothing else takes their place, zones that move others, and other zones that do
+not meet the rule stay as saved. The app still names recognized omissions (`zoneVisibility`,
+`ASM0206`). Whether a second click on the mark that opened a panel closes it again depends on that
+mark ([limits](docs/user/limits.md), item 12).
 
 The new charts are drawn and ask for rows when their zone opens. If a new chart shares its query
 with a chart already open, the page fetches the rows with the first request. The picture checks

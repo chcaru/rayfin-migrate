@@ -259,6 +259,14 @@ fn visibility_graph(bindings: &[(u8, u16, &str)]) -> String {
 }
 
 fn visibility_fixture(zones: &str, bindings: &[(u8, u16, &str)]) -> AppInput {
+    visibility_fixture_with(zones, bindings, std::convert::identity)
+}
+
+fn visibility_fixture_with(
+    zones: &str,
+    bindings: &[(u8, u16, &str)],
+    edit: impl FnOnce(String) -> String,
+) -> AppInput {
     let dashboards: String = [1, 2]
         .into_iter()
         .map(|id| {
@@ -326,7 +334,9 @@ fn visibility_fixture(zones: &str, bindings: &[(u8, u16, &str)]) -> AppInput {
     let (before, dashboards_and_rest) = twb.split_once("<dashboards>").unwrap();
     let (_, after) = dashboards_and_rest.split_once("</dashboards>").unwrap();
     let graph = visibility_graph(bindings);
-    let twb = format!("{before}<dashboards>{dashboards}</dashboards>{graph}{after}");
+    let twb = edit(format!(
+        "{before}<dashboards>{dashboards}</dashboards>{graph}{after}"
+    ));
     let fixture = TwbxBuilder::new()
         .file("visibility.twb", twb.as_bytes())
         .write_temp("visibility.twbx");
@@ -412,7 +422,6 @@ fn zones_that_take_turns_in_one_place_follow_the_parameter() {
 #[test]
 fn zones_that_do_not_take_turns_in_one_place_stay_as_they_open() {
     let turns = vec![(1, 101, CHOICE), (1, 102, HIDE)];
-    let elsewhere = "<zone id='104' name='Monthly Sales' x='50000' y='20000' w='40000' h='40000'/>";
     for (why, zones, bindings) in [
         (
             "the control of the parameter is hidden, and nothing else on the page sets it",
@@ -423,17 +432,12 @@ fn zones_that_do_not_take_turns_in_one_place_stay_as_they_open() {
             turns.clone(),
         ),
         (
-            "the zones stand at two rectangles",
+            "the zones stand at two rectangles and one is tiled",
             TURNS.replace(
                 "hidden-by-user='true' x='0'",
                 "hidden-by-user='true' x='1000'",
             ),
             turns.clone(),
-        ),
-        (
-            "another zone of the page follows the parameter alone",
-            format!("{TURNS}{elsewhere}"),
-            [turns.clone(), vec![(1, 104, CHOICE)]].concat(),
         ),
         (
             "the file saved the zones otherwise than the parameter's value",
@@ -444,7 +448,7 @@ fn zones_that_do_not_take_turns_in_one_place_stay_as_they_open() {
             turns,
         ),
         (
-            "one value shows no zone",
+            "one value shows no zone at the tiled place",
             TURNS.to_owned(),
             vec![(1, 101, CHOICE)],
         ),
@@ -496,6 +500,597 @@ fn shows(input: &AppInput) -> Vec<String> {
 
 const HERE: &str = "x='0' y='0' w='40000' h='40000'";
 const THERE: &str = "x='0' y='50000' w='40000' h='40000'";
+
+#[test]
+fn a_panel_that_floats_on_the_page_opens_where_nothing_stands() {
+    let panel = sheet_zone(102, "Sales by Region", false, HERE);
+    let zones = format!("{ROOT}{panel}{}", control(120, "Show", ""));
+    let input = visibility_fixture(&zones, &[(1, 102, HIDE)]);
+    assert_eq!(shows(&input), ["102 false"]);
+    assert_eq!(visibility_warnings(&input), [""; 0]);
+    assert!(has_sheet(&input, "Sales by Region"));
+}
+
+#[test]
+fn a_zone_in_a_floating_container_does_not_open_where_nothing_stands() {
+    let sheet = sheet_zone(102, "Sales by Region", false, HERE);
+    let panel = format!("<zone id='101' type-v2='layout-flow' param='vert' {HERE}>{sheet}</zone>");
+    let zones = format!("{ROOT}{panel}{}", control(120, "Show", ""));
+    let input = visibility_fixture(&zones, &[(1, 102, HIDE)]);
+    assert!(shows(&input).is_empty());
+    assert_eq!(visibility_warnings(&input).len(), 1);
+    assert!(!has_sheet(&input, "Sales by Region"));
+}
+
+#[test]
+fn two_floating_zones_do_not_open_in_one_place_at_one_value() {
+    let first = sheet_zone(102, "Sales by Region", false, HERE);
+    let second = sheet_zone(103, "Monthly Sales", false, HERE);
+    let zones = format!("{ROOT}{first}{second}{}", control(120, "Show", ""));
+    let input = visibility_fixture(&zones, &[(1, 102, HIDE), (1, 103, HIDE)]);
+    assert!(shows(&input).is_empty());
+    let warnings = visibility_warnings(&input);
+    assert_eq!(warnings.len(), 1);
+    assert!(warnings[0].contains("102") && warnings[0].contains("103"));
+    assert!(!has_sheet(&input, "Sales by Region"));
+}
+
+const OVER_CONTROL: &str = "x='50000' y='0' w='20000' h='10000'";
+
+#[test]
+fn a_panel_over_its_own_control_stays_as_saved() {
+    let panel = sheet_zone(102, "Sales by Region", false, OVER_CONTROL);
+    let zones = format!("{ROOT}{}{panel}", control(120, "Show", ""));
+    let input = visibility_fixture(&zones, &[(1, 102, HIDE)]);
+    assert!(shows(&input).is_empty());
+    let warnings = visibility_warnings(&input);
+    assert_eq!(warnings.len(), 1);
+    assert!(warnings[0].contains("zone 102"));
+    assert!(!has_sheet(&input, "Sales by Region"));
+}
+
+#[test]
+fn a_panel_drawn_after_its_control_is_held_back_only_when_it_lies_over_it() {
+    let below = control(120, "Show", "").replace(" y='0'", " y='50000'");
+    for (why, place, expected) in [
+        (
+            "over a corner of it",
+            "x='60000' y='55000' w='20000' h='10000'",
+            &[][..],
+        ),
+        (
+            "above it in its columns",
+            "x='50000' y='0' w='20000' h='40000'",
+            &["102 false"],
+        ),
+        (
+            "beside it in its rows",
+            "x='0' y='50000' w='40000' h='10000'",
+            &["102 false"],
+        ),
+        ("in none of its columns or rows", HERE, &["102 false"]),
+        (
+            "ends where it begins, on the left",
+            "x='30000' y='50000' w='20000' h='10000'",
+            &["102 false"],
+        ),
+        (
+            "begins where it ends, on the right",
+            "x='70000' y='50000' w='20000' h='10000'",
+            &["102 false"],
+        ),
+        (
+            "ends where it begins, above",
+            "x='50000' y='40000' w='20000' h='10000'",
+            &["102 false"],
+        ),
+        (
+            "begins where it ends, below",
+            "x='50000' y='60000' w='20000' h='10000'",
+            &["102 false"],
+        ),
+    ] {
+        let panel = sheet_zone(102, "Sales by Region", false, place);
+        let input = visibility_fixture(&format!("{ROOT}{below}{panel}"), &[(1, 102, HIDE)]);
+        assert_eq!(shows(&input), expected, "{why}");
+    }
+}
+
+#[test]
+fn each_value_that_opens_a_panel_needs_a_control_in_reach() {
+    const TAB_2: &str = "[federated.golden].[Tab 2]";
+    const TAB_3: &str = "[federated.golden].[Tab 3]";
+    const LOWER: &str = "x='50000' y='50000' w='20000' h='10000'";
+    let lower = |parameter: &str, hidden: &str| {
+        control(121, parameter, hidden).replace(OVER_CONTROL, LOWER)
+    };
+    let sheet = |id: u16, place: &str| sheet_zone(id, "Sales by Region", false, place);
+    let boxed = |zone: &str| {
+        format!(
+            "<zone id='101' type-v2='layout-flow' param='vert' hidden-by-user='true' {THERE}>\
+             {}</zone>",
+            zone.replace(OVER_CONTROL, "x='0' y='50000' w='20000' h='10000'")
+        )
+    };
+    let tab = control(120, "Tab", "");
+    let show = control(120, "Show", "");
+    for (why, zones, bindings, expected) in [
+        (
+            "each of two panels leaves one of two controls clear",
+            tab.clone() + &lower("Tab", "") + &sheet(102, OVER_CONTROL) + &sheet(103, LOWER),
+            vec![(1, 102, TAB_2), (1, 103, TAB_3)],
+            &["102 2", "103 3"][..],
+        ),
+        (
+            "one of two panels lies over the only control",
+            tab.clone() + &sheet(102, HERE) + &sheet(103, OVER_CONTROL),
+            vec![(1, 102, TAB_2), (1, 103, TAB_3)],
+            &[],
+        ),
+        (
+            "the other control stands in a panel that is closed at that value",
+            tab + &boxed(&control(121, "Tab", "")) + &sheet(103, OVER_CONTROL),
+            vec![(1, 101, TAB_2), (1, 103, TAB_3)],
+            &[],
+        ),
+        (
+            "the other control stands in a panel of another parameter",
+            show.clone()
+                + &lower("Tab", "")
+                + &boxed(&control(122, "Show", ""))
+                + &sheet(102, OVER_CONTROL),
+            vec![(1, 101, TAB_2), (1, 102, HIDE)],
+            &["122 2"],
+        ),
+        (
+            "a button opens the other control",
+            show.clone()
+                + &lower("Show", "hidden-by-user='true'")
+                + &show_hide_button(301, "", 80000, 121)
+                + &sheet(102, OVER_CONTROL),
+            vec![(1, 102, HIDE)],
+            &["102 false"],
+        ),
+        (
+            "the panel lies over the button that opens the other control",
+            show.clone()
+                + &lower("Show", "hidden-by-user='true'")
+                + &show_hide_button(301, "", 0, 121)
+                + &sheet(102, OVER_CONTROL),
+            vec![(1, 102, HIDE)],
+            &[],
+        ),
+        (
+            "the button that opens the other control goes at that value",
+            show.clone()
+                + &lower("Show", "hidden-by-user='true'")
+                + &show_hide_button(301, "", 80000, 121)
+                + &sheet(102, OVER_CONTROL),
+            vec![(1, 301, CHOICE), (1, 102, HIDE)],
+            &[],
+        ),
+        (
+            "a button opens the only control, under the panel",
+            control(120, "Show", "hidden-by-user='true'")
+                + &show_hide_button(301, "", 80000, 120)
+                + &sheet(102, OVER_CONTROL),
+            vec![(1, 102, HIDE)],
+            &[],
+        ),
+        (
+            "text that is always open lies over the only control",
+            show.clone() + &text_at(130, OVER_CONTROL, false) + &sheet(102, HERE),
+            vec![(1, 102, HIDE)],
+            &["102 false"],
+        ),
+        (
+            "a button opens text over the only control",
+            show.clone()
+                + &text_at(130, OVER_CONTROL, true)
+                + &show_hide_button(301, "", 80000, 130)
+                + &sheet(102, HERE),
+            vec![(1, 102, HIDE)],
+            &["102 false"],
+        ),
+        (
+            "the panel lies over a button that opens something else",
+            lower("Show", "")
+                + &text_at(130, THERE, true)
+                + &show_hide_button(301, "", 0, 130)
+                + &sheet(102, OVER_CONTROL),
+            vec![(1, 102, HIDE)],
+            &["102 false"],
+        ),
+        (
+            "the only control stands in the closed panel",
+            boxed(&control(121, "Show", "")),
+            vec![(1, 101, HIDE)],
+            &[],
+        ),
+        (
+            "two controls take turns beside another parameter's panel",
+            show + &lower("Show", "hidden-by-user='true'")
+                + &control(122, "Tab", "")
+                    .replace(OVER_CONTROL, "x='75000' y='0' w='20000' h='10000'")
+                + &sheet(103, HERE),
+            vec![(1, 120, CHOICE), (1, 121, HIDE), (1, 103, TAB_2)],
+            &["120 true", "121 false", "103 2"],
+        ),
+    ] {
+        let input = visibility_fixture(&format!("{ROOT}{zones}"), &bindings);
+        assert_eq!(shows(&input), expected, "{why}");
+    }
+}
+
+#[test]
+fn a_panel_held_back_on_one_page_is_followed_on_another() {
+    let blocked = sheet_zone(102, "Sales by Region", false, OVER_CONTROL);
+    let clear = sheet_zone(103, "Monthly Sales", false, HERE);
+    let zones = format!("{ROOT}{}{blocked}{clear}", control(120, "Show", ""));
+    let input = visibility_fixture(&zones, &[(1, 102, HIDE), (2, 103, HIDE)]);
+    assert!(shows(&input).is_empty());
+    let value = json!([{"kind": "boolean", "value": false}]);
+    assert_eq!(followed_in(&input, "D2"), [json!([103, value, false])]);
+}
+
+#[test]
+fn a_panel_held_back_leaves_another_parameters_panel_alone() {
+    let blocked = sheet_zone(102, "Sales by Region", false, OVER_CONTROL);
+    let clear = sheet_zone(103, "Monthly Sales", false, THERE);
+    let zones = format!(
+        "{ROOT}{}{}{blocked}{clear}",
+        control(120, "Show", ""),
+        control(121, "Tab", "")
+    );
+    let input = visibility_fixture(
+        &zones,
+        &[(1, 102, HIDE), (1, 103, "[federated.golden].[Tab 2]")],
+    );
+    assert_eq!(shows(&input), ["103 2"]);
+    let warnings = visibility_warnings(&input);
+    assert_eq!(warnings.len(), 1);
+    assert!(warnings[0].contains("zone 102"));
+    assert!(!has_sheet(&input, "Sales by Region"));
+    assert!(has_sheet(&input, "Monthly Sales"));
+}
+
+#[test]
+fn a_control_for_another_parameter_does_not_make_a_panel_safe_to_open() {
+    let blocked = sheet_zone(102, "Sales by Region", false, OVER_CONTROL);
+    let unrelated = control(121, "Tab", "").replace(" y='0'", " y='50000'");
+    let zones = format!("{ROOT}{}{unrelated}{blocked}", control(120, "Show", ""));
+    let input = visibility_fixture(&zones, &[(1, 102, HIDE)]);
+    assert!(shows(&input).is_empty());
+    assert!(!has_sheet(&input, "Sales by Region"));
+}
+
+#[test]
+fn a_panel_over_the_only_control_holds_back_the_tiled_pair_too() {
+    let panel = sheet_zone(104, "Monthly Sales", false, OVER_CONTROL);
+    let input = visibility_fixture(
+        &format!("{TURNS}{panel}"),
+        &[(1, 101, CHOICE), (1, 102, HIDE), (1, 104, HIDE)],
+    );
+    assert!(shows(&input).is_empty());
+    assert_eq!(visibility_warnings(&input).len(), 2);
+    assert!(!has_sheet(&input, "Sales by Region"));
+}
+
+#[test]
+fn a_lone_floating_panel_follows_the_parameter_with_a_tiled_pair() {
+    let panel = sheet_zone(
+        104,
+        "Monthly Sales",
+        true,
+        "x='50000' y='20000' w='40000' h='40000'",
+    );
+    let input = visibility_fixture(
+        &format!("{TURNS}{panel}"),
+        &[(1, 101, CHOICE), (1, 102, HIDE), (1, 104, CHOICE)],
+    );
+    assert_eq!(shows(&input), ["101 true", "102 false", "104 true"]);
+    assert!(visibility_warnings(&input).is_empty());
+}
+
+#[test]
+fn a_list_of_more_than_a_hundred_values_is_not_followed() {
+    let panel = sheet_zone(102, "Sales by Region", false, HERE);
+    let zones = format!("{ROOT}{panel}{}", control(120, "Tab", ""));
+    for (count, expected) in [(100, &["102 2"][..]), (101, &[][..])] {
+        let input =
+            visibility_fixture_with(&zones, &[(1, 102, "[federated.golden].[Tab 2]")], |twb| {
+                let members: String = (1..=count)
+                    .map(|n| format!("<member value='{n}'/>"))
+                    .collect();
+                twb.replacen(
+                    "<member value='1'/><member value='2'/><member value='3'/>",
+                    &members,
+                    1,
+                )
+            });
+        assert_eq!(shows(&input), expected, "{count} values");
+        assert_eq!(
+            visibility_warnings(&input).len(),
+            usize::from(count > 100),
+            "{count} values"
+        );
+    }
+}
+
+#[test]
+fn zones_that_take_turns_over_more_than_a_hundred_values_are_not_followed() {
+    let pair = sheet_zone(101, "Totals / 100%", true, HERE)
+        + &sheet_zone(102, "Sales by Region", false, HERE);
+    let zones = format!("{ROOT}{pair}{}", control(120, "Tab", ""));
+    let bindings = [
+        (1, 101, "[federated.golden].[Tab 3]"),
+        (1, 102, "[federated.golden].[Tab 2]"),
+    ];
+    for (count, expected) in [(100, 2), (101, 0)] {
+        let input = visibility_fixture_with(&zones, &bindings, |twb| {
+            let members: String = (1..=count)
+                .map(|n| format!("<member value='{n}'/>"))
+                .collect();
+            twb.replacen(
+                "<member value='1'/><member value='2'/><member value='3'/>",
+                &members,
+                1,
+            )
+            .replacen(
+                "'[Parameters].[Tab] = 3'",
+                "'[Parameters].[Tab] &lt;&gt; 2'",
+                1,
+            )
+        });
+        assert_eq!(shows(&input).len(), expected, "{count} values");
+    }
+}
+
+fn workbook_with_click_panels(zones: &str, bindings: &[(u8, u16, &str)], actions: &str) -> String {
+    let graph = visibility_graph(bindings);
+    String::from_utf8(read("golden-orders.twb"))
+        .unwrap()
+        .replacen(
+            "<aliases enabled='yes' />",
+            "<aliases enabled='yes' /><column datatype='boolean' name='[Show]' caption='Choice' \
+             param-domain-type='any' role='dimension' type='nominal' value='true'>\
+             <calculation class='tableau' formula='true'/></column>",
+            1,
+        )
+        .replacen(
+            "<column caption='Region'",
+            "<column datatype='boolean' name='[Segment Gate]'><calculation class='tableau' \
+             formula='[Parameters].[Parameter 1] = &quot;Segment&quot;'/></column>\
+             <column datatype='boolean' name='[Hide]'><calculation class='tableau' \
+             formula='[Parameters].[Show] = false'/></column><column caption='Region'",
+            1,
+        )
+        .replacen("</zones>", &format!("{zones}</zones>"), 1)
+        .replace("</dashboards>", &format!("</dashboards>{graph}"))
+        .replacen("</actions>", actions, 1)
+}
+
+fn text_at(id: u16, place: &str, hidden: bool) -> String {
+    let hidden = if hidden { "hidden-by-user='true'" } else { "" };
+    format!(
+        "<zone id='{id}' type-v2='text' {hidden} {place}><formatted-text><run>Panel text</run></formatted-text></zone>"
+    )
+}
+
+#[test]
+fn a_panel_opened_by_a_click_needs_a_mark_in_reach_that_sets_it() {
+    let cover = "x='0' y='32000' w='34000' h='68000'";
+    let close_at = "x='1000' y='33000' w='10000' h='10000'";
+    let gate = "[federated.golden].[Segment Gate]";
+    let mut differences = Vec::new();
+    for (behavior, place, obstruction, answer, expected) in [
+        ("inside the panel", "inside", false, "planned", true),
+        ("refused close action", "inside", false, "median", false),
+        (
+            "close chart is a placeholder",
+            "inside",
+            false,
+            "placeholder",
+            false,
+        ),
+        (
+            "close chart has no query",
+            "inside",
+            false,
+            "unplanned",
+            false,
+        ),
+        (
+            "close chart has no query at that value",
+            "inside",
+            false,
+            "unserved",
+            false,
+        ),
+        ("without a data path", "inside", false, "no data", true),
+        ("text over the close mark", "inside", true, "planned", false),
+        (
+            "close mark in front of the panel",
+            "after",
+            false,
+            "planned",
+            true,
+        ),
+        (
+            "close mark behind the panel",
+            "before",
+            false,
+            "planned",
+            false,
+        ),
+        (
+            "panel leaves the opener clear",
+            "none",
+            false,
+            "planned",
+            true,
+        ),
+    ] {
+        let chart = sheet_zone(102, "Segment Summary", false, close_at);
+        let mut bindings = vec![(21, 101, gate)];
+        let zones = if place == "inside" {
+            let notice = if obstruction {
+                text_at(103, close_at, true)
+            } else {
+                String::new()
+            };
+            format!(
+                "<zone id='101' type-v2='layout-flow' param='vert' hidden-by-user='true' {cover}>\
+                     <zone-style><format attr='background-color' value='#f4f6f8'/></zone-style>{chart}{notice}</zone>"
+            )
+        } else if place == "none" {
+            text_at(101, "x='0' y='0' w='40000' h='20000'", true)
+        } else {
+            bindings.push((21, 102, gate));
+            let panel = text_at(101, cover, true);
+            if place == "before" {
+                format!("{chart}{panel}")
+            } else {
+                format!("{panel}{chart}")
+            }
+        };
+        let close = PICK_REGION
+            .replace("caption='Pick'", "caption='Close'")
+            .replace("Action2_Pick", "Action3_Close")
+            .replace("Sales by Region", "Segment Summary")
+            .replace("none:Region", "none:Segment");
+        let close = if answer == "median" {
+            let refused = close
+                .replace("caption='Close'", "caption='Refused close'")
+                .replace("Action3_Close", "Action4_Refused")
+                .replace("[Parameter 1]'", "[Parameter 2]'")
+                .replace("type='attr'", "type='median'");
+            close.replace("</actions>", &refused)
+        } else {
+            close
+        };
+        let actions = if place == "none" {
+            PICK_REGION.to_owned()
+        } else {
+            PICK_REGION.replace("</actions>", &close)
+        };
+        let mut twb = workbook_with_click_panels(&zones, &bindings, &actions);
+        if answer == "unserved" {
+            twb = twb.replace(
+                "formula='[Order Date] &lt;= TODAY()'",
+                "formula='IF [Parameters].[Parameter 1] = &quot;Region&quot; \
+                 THEN [Order Date] &lt;= TODAY() ELSE RAWSQL_BOOL(&quot;1=1&quot;) END'",
+            );
+        }
+        let (mut prepared, capture) = prepare_twb(twb);
+        let mut planned = data(&prepared);
+        if answer == "placeholder" {
+            leave_as_placeholder(&mut prepared, &mut planned, "Segment Summary");
+        } else if answer == "unplanned" {
+            let close = prepared
+                .model
+                .worksheets
+                .iter()
+                .find(|w| w.name == "Segment Summary")
+                .unwrap();
+            planned.insert_unplanned(close.id.clone(), vec!["blocked for the test".to_owned()]);
+        }
+        let args = prepared.inputs(Some(&capture));
+        let app = if answer == "no data" {
+            rfm_assemble::build(&args)
+        } else {
+            rfm_assemble::build(&args.with_data(&planned))
+        };
+        assert!(app.actions.iter().any(|a| matches!(a, AppAction::Parameter { parameter, sources, .. }
+            if parameter == "breakdown" && sources.iter().any(|s| s.sheet.as_str() == "ws:Sales by Region"))), "{behavior}: opener is not wired");
+        let states = followed_in(&app, "Overview");
+        let actual = states.iter().any(|s| s[0] == 101);
+        if actual != expected {
+            differences.push((behavior, expected, actual));
+        }
+    }
+    assert!(differences.is_empty(), "{differences:?}");
+}
+
+#[test]
+fn a_panel_held_back_changes_no_other_answer() {
+    const TWIN: &str = "Panel Action Source";
+    let build = |first_place: Option<&str>| {
+        let mut zones = control(120, "Show", "");
+        let mut bindings = vec![(21, 103, "[federated.golden].[Segment Gate]")];
+        if let Some(place) = first_place {
+            zones += &sheet_zone(102, TWIN, false, place);
+            bindings.push((21, 102, HIDE));
+        }
+        zones += &text_at(103, "x='73000' y='0' w='24000' h='10000'", true);
+        let twb = workbook_with_click_panels(&zones, &bindings, PICK_REGION);
+        let (_, sheet) = twb
+            .split_once("<worksheet name='Sales by Region'>")
+            .unwrap();
+        let (body, _) = sheet.split_once("</worksheet>").unwrap();
+        let twb = twb
+            .replacen(
+                "</worksheets>",
+                &format!("<worksheet name='{TWIN}'>{body}</worksheet></worksheets>"),
+                1,
+            )
+            .replacen(
+                "</windows>",
+                &format!("<window class='worksheet' hidden='true' name='{TWIN}'/></windows>"),
+                1,
+            );
+        let (mut prepared, capture) = prepare_twb(twb);
+        let twin = prepared
+            .model
+            .worksheets
+            .iter()
+            .find(|w| w.name == TWIN)
+            .unwrap()
+            .id
+            .clone();
+        let action = prepared
+            .model
+            .actions
+            .iter_mut()
+            .find(|a| a.caption.as_deref() == Some("Pick"))
+            .unwrap();
+        action.sources.push(twin);
+        action.sources.sort();
+        let planned = data(&prepared);
+        rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&planned))
+    };
+    let open = build(Some("x='76000' y='14000' w='15000' h='10000'"));
+    let held = build(Some(OVER_CONTROL));
+    let absent = build(None);
+    let action = |input: &AppInput| {
+        let pick = input
+            .actions
+            .iter()
+            .find(|a| matches!(a, AppAction::Parameter { caption, .. } if caption == "Pick"))
+            .unwrap();
+        serde_json::to_value(pick).unwrap()
+    };
+    let zone = |input: &AppInput| {
+        let page = input
+            .dashboards
+            .iter()
+            .find(|page| page.name == "Overview")
+            .unwrap();
+        serde_json::to_value(page.zones.iter().find(|z| z.zone_id == Some(103)).unwrap()).unwrap()
+    };
+    assert_eq!(action(&open)["sources"].as_array().unwrap().len(), 2);
+    assert!(!has_sheet(&held, TWIN));
+    assert_eq!(
+        followed_in(&held, "Overview"),
+        [json!([103, [{"kind":"string","value":"Segment"}], false])]
+    );
+    assert_eq!(
+        followed_in(&held, "Overview"),
+        followed_in(&absent, "Overview")
+    );
+    assert_eq!(zone(&held), zone(&absent));
+    assert_eq!(action(&held), action(&absent));
+}
 
 #[test]
 fn turns_are_read_from_each_comparison_the_app_can_test() {
@@ -652,7 +1247,7 @@ fn a_page_that_follows_one_parameter_still_names_the_zones_of_another() {
         + &sheet_zone(103, "Monthly Sales", true, THERE)
         + &control(120, "Show", "")
         + &control(121, "Parameter 1", "");
-    let gate = calc("Region Gate");
+    let gate = calc("Not Lower Gate");
     let input = visibility_fixture(&zones, &[(1, 101, CHOICE), (1, 102, HIDE), (1, 103, &gate)]);
     assert_eq!(shows(&input), ["101 true", "102 false"]);
     let warnings = visibility_warnings(&input);

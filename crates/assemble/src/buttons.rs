@@ -11,7 +11,8 @@
 //! a dashboard of the app, an image that is not packaged, and a show/hide button over a tiled zone
 //! (hiding a tiled zone lays the dashboard out again, which the layout plan does not give), over
 //! zones that open in different states or over a zone that another button toggles too. A button
-//! that is itself hidden when the dashboard opens is left out (`ASM0003`).
+//! that is itself hidden when the dashboard opens is left out (`ASM0003`), or stands as a
+//! placeholder in a panel that a parameter's value opens.
 
 use std::collections::BTreeMap;
 
@@ -79,8 +80,8 @@ impl Toggles {
         let zones: Vec<&ZonePlan> = path(plan, zone).collect();
         let followed = |(at, z): (usize, &&ZonePlan)| Some((at, self.followed.get(&z.id)?));
         if let Some((at, state)) = zones.iter().enumerate().find_map(followed) {
-            // A closed zone is marked as hidden with all that is in it. What is around it is open,
-            // since the zone it takes turns with stands open there; the check is only a guard.
+            // A closed zone is marked as hidden with all that is in it. What is around it is open:
+            // the zone it takes turns with stands open there, or it floats outside every container.
             let around = if state.initially_shown { 0 } else { at + 1 };
             let hidden = zones[around..].iter().any(|z| z.visibility.hidden);
             return (!hidden).then(|| state.name.clone());

@@ -2,16 +2,21 @@
 //!
 //! The app follows a parameter on a page when the zones it drives there take turns: those of one
 //! place stand in one container at one rectangle, and each value the parameter can take shows
-//! exactly one of them. `turns` holds the rest of the rule. No followed zone then moves another,
-//! so the layout plan holds for every value. The app keeps every other such zone as it opens, and
-//! names it where a parameter is known to decide about it.
+//! exactly one of them. A place of zones that float outside every container may also stand empty: a
+//! panel that opens over the page. `turns` holds the rest of the rule. No followed zone then moves
+//! another, so the layout plan holds for every value. A panel that a viewer could not close again
+//! is not followed, which only the finished app can tell (`stuck`). The app keeps every other such
+//! zone as it opens, and names it where a parameter is known to decide about it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rfm_ir::app::{AppAction, AppParameter, Blocker, Construct, FollowedParameter, ToggleState};
+use rfm_ir::app::{
+    AppAction, AppInput, AppParameter, AppQueryModule, Blocker, Construct, DashboardModule,
+    FollowedParameter, ToggleState, ZoneModule, ZoneRender,
+};
 use rfm_ir::calc::{BinaryOp, Expr};
 use rfm_ir::layout::{DashboardPlan, ZoneContent, ZonePlan};
-use rfm_ir::plan::{Literal, ParameterDomain, PlanInput};
+use rfm_ir::plan::{Literal, ModuleStatus, ParameterDomain, PlanInput};
 use rfm_ir::semantic::FieldKind;
 use rfm_ir::workbook::{FieldRef, GenericElement};
 use rfm_ir::{Diagnostic, NodeId, SupportLevel};
@@ -20,6 +25,16 @@ use crate::actions::field_caption;
 use crate::buttons::Toggles;
 use crate::names::Namespace;
 use crate::{Builder, codes};
+
+/// The longest list of values the app follows. The page's code names each value, and its generated
+/// tests render the whole dashboard once for each.
+const MOST_VALUES: usize = 100;
+
+/// Parameters by the page that follows them: the dashboard and the app input.
+pub(crate) type Followed = BTreeSet<(NodeId, String)>;
+
+/// Zones, each with the values that show it.
+type Shown<'p> = Vec<(&'p ZonePlan, Vec<Literal>)>;
 
 /// A zone and the containers around it, from the inside out.
 pub(crate) fn path<'p>(
@@ -62,19 +77,97 @@ fn holds(test: &Expr, value: &Literal) -> Option<bool> {
     }
 }
 
+/// Whether a click on a mark of `sheet` sets the input `key`. A click applies all actions of its
+/// chart or none, so one that is refused stops the others.
+fn clicked(actions: &[AppAction], key: &str, sheet: &NodeId) -> bool {
+    let sets = |action: &AppAction| match action {
+        AppAction::Parameter {
+            parameter, sources, ..
+        } => parameter == key && sources.iter().any(|s| s.sheet == *sheet),
+        _ => false,
+    };
+    let stops = |action: &AppAction| match action {
+        AppAction::Refused { sources, .. } => sources.contains(sheet),
+        _ => false,
+    };
+    actions.iter().any(sets) && !actions.iter().any(stops)
+}
+
+/// Those of `panels` that a viewer could not set again: at a value that shows one of the
+/// parameter's zones, no control of it and no chart whose click sets it stands on the page clear of
+/// the zones that value shows. With `planned` a chart needs its query: no marks without it. Not
+/// asked: what else lies over it, always or by a button or another parameter.
+pub(crate) fn stuck(app: &AppInput, panels: &Followed, planned: bool) -> Followed {
+    let way = |page: &DashboardModule, key: &str, value: &Literal| {
+        let shows = |f: &FollowedParameter| f.input == key && f.values.contains(value);
+        let state = |zone: &ZoneModule| {
+            let mut states = page.toggles.iter();
+            states.find(|t| Some(&t.name) == zone.shown_by.as_ref())
+        };
+        let follows = |zone: &ZoneModule| state(zone)?.follows.as_ref();
+        // On the page at that value and clear of the zones it shows.
+        let in_reach = |at: usize| {
+            let (zone, later) = (&page.zones[at], &page.zones[at + 1..]);
+            let covers = |z: &ZoneModule| {
+                let (a, b) = (&zone.rect, &z.rect);
+                let across = a.x < b.right() && b.x < a.right();
+                let down = a.y < b.bottom() && b.y < a.bottom();
+                across && down && follows(z).is_some_and(shows)
+            };
+            follows(zone).is_none_or(shows) && !later.iter().any(covers)
+        };
+        // What a button opens counts as open where the viewer can reach the button.
+        let button = |zone: &ZoneModule| {
+            let id = state(zone)?.button.as_ref()?;
+            page.zones.iter().position(|z| z.zone == *id)
+        };
+        page.zones.iter().enumerate().any(|(at, zone)| {
+            let sets = match &zone.content {
+                ZoneRender::ParameterControl { input, .. } => input == key,
+                ZoneRender::Sheet { sheet, .. } => {
+                    let mut own = app.queries.iter().filter(|q| q.sheet == *sheet);
+                    let whole = |m: &AppQueryModule| m.status == ModuleStatus::Complete;
+                    let sent = own.any(|q| q.dax.is_some() && q.module.as_ref().is_none_or(whole));
+                    (sent || !planned) && clicked(&app.actions, key, sheet)
+                }
+                _ => false,
+            };
+            sets && in_reach(at) && button(zone).is_none_or(in_reach)
+        })
+    };
+    let mut out = panels.clone();
+    out.retain(|(id, key)| {
+        app.dashboards.iter().filter(|d| d.id == *id).any(|page| {
+            let states = page.toggles.iter().filter_map(|t| t.follows.as_ref());
+            let mut values = states.filter(|f| f.input == *key).flat_map(|f| &f.values);
+            values.any(|value| !way(page, key, value))
+        })
+    });
+    out
+}
+
 impl Builder<'_> {
-    /// Gives each zone of `plan` that takes turns with others by a parameter's value a state that
-    /// follows the parameter.
+    /// Gives each zone of `plan` that a parameter's value shows by the rule of `turns` a state
+    /// that follows the parameter.
     pub(crate) fn follow(&mut self, plan: &DashboardPlan, toggles: &mut Toggles) {
         let drivers = self.zone_drivers(plan);
         let mut followed = Vec::new();
+        let mut panels = Followed::new();
         for AppParameter { key, input, .. } in &self.app_inputs {
+            let page = (plan.id.clone(), key.clone());
             let turns = self.turns(plan, toggles, &drivers, key, input);
-            for (zone, values) in turns.unwrap_or_default() {
+            let Some((turns, empty)) = turns.filter(|_| !self.held.contains(&page)) else {
+                continue;
+            };
+            if empty {
+                panels.insert(page);
+            }
+            for (zone, values) in turns {
                 let input = key.clone();
                 followed.push((zone, FollowedParameter { input, values }));
             }
         }
+        self.panels.append(&mut panels);
         for (zone, follows) in followed {
             let state = ToggleState {
                 name: self.toggle_name(plan, &[zone]),
@@ -86,9 +179,9 @@ impl Builder<'_> {
         }
     }
 
-    /// The zones the parameter of `input` drives on the page, each with the values that show it.
-    /// `None` unless all of them take turns and a viewer can set the parameter there, so that no
-    /// value leaves the page half changed.
+    /// The zones the parameter of `input` drives on the page, and whether a value leaves one of
+    /// their places empty. `None` unless all of them take turns and a viewer can set the parameter
+    /// there, so that no value leaves the page half changed.
     fn turns<'p>(
         &self,
         plan: &'p DashboardPlan,
@@ -96,7 +189,7 @@ impl Builder<'_> {
         drivers: &BTreeMap<i64, NodeId>,
         key: &str,
         input: &PlanInput,
-    ) -> Option<Vec<(&'p ZonePlan, Vec<Literal>)>> {
+    ) -> Option<(Shown<'p>, bool)> {
         let PlanInput::Parameter {
             parameter,
             domain,
@@ -116,11 +209,11 @@ impl Builder<'_> {
             (
                 ParameterDomain::List { values },
                 Literal::Integer { .. } | Literal::String { .. },
-            ) => values.clone(),
+            ) if values.len() <= MOST_VALUES => values.clone(),
             _ => return None,
         };
         let driver = |zone: &ZonePlan| zone.zone_id.and_then(|id| drivers.get(&id));
-        let mut shows: Vec<(&ZonePlan, Vec<Literal>)> = Vec::new();
+        let mut shows: Shown<'_> = Vec::new();
         for zone in &plan.zones {
             let Some(field) = driver(zone) else { continue };
             let calc = self.inputs.model.field(field)?.calc.as_ref();
@@ -145,13 +238,20 @@ impl Builder<'_> {
             shows.push((zone, on));
         }
         let same_place = |a: &ZonePlan, b: &ZonePlan| a.parent == b.parent && a.outer == b.outer;
+        // How many zones of a place are shown there, over the values.
+        let counts = |zone: &ZonePlan| -> BTreeSet<usize> {
+            let here = |value: &Literal| {
+                let place = shows.iter().filter(|(z, _)| same_place(z, zone));
+                place.filter(|(_, on)| on.contains(value)).count()
+            };
+            values.iter().map(here).collect()
+        };
+        // What is inside a container moves the rest of it, also when the container floats.
+        let free = |zone: &ZonePlan| zone.floating && zone.parent.is_none();
+        let empty = shows.iter().any(|(zone, _)| counts(zone).contains(&0));
         let one_each = shows.iter().all(|(zone, _)| {
-            values.iter().all(|value| {
-                let here = shows
-                    .iter()
-                    .filter(|(z, on)| same_place(z, zone) && on.contains(value));
-                here.count() == 1
-            })
+            let mut shown = counts(zone).into_iter();
+            shown.all(|n| n == 1 || (n == 0 && free(zone)))
         });
         // No button and no other zone that a parameter drives decides about one of them or a zone
         // inside it.
@@ -164,12 +264,11 @@ impl Builder<'_> {
                     && path(plan, zone).filter(|z| driver(z).is_some()).count() == 1
             });
         (!shows.is_empty() && one_each && alone && self.can_set(plan, toggles, key, parameter))
-            .then_some(shows)
+            .then_some((shows, empty))
     }
 
     /// Whether a viewer can set `parameter`, the input `key`, on the page: by its control, or by a
-    /// click that the app answers. A click applies all actions of its chart or none, so one that
-    /// is refused stops the others.
+    /// click that the app answers.
     fn can_set(
         &self,
         plan: &DashboardPlan,
@@ -181,19 +280,6 @@ impl Builder<'_> {
         // refuse a filter action served or left out here, once every chart and value list is made.
         // It also refuses a mark that lacks a field of a served one, which is not asked here.
         let actions = self.built_actions(&mut Namespace::new()).actions;
-        let clicked = |sheet: &NodeId| {
-            let sets = |action: &AppAction| match action {
-                AppAction::Parameter {
-                    parameter, sources, ..
-                } => parameter == key && sources.iter().any(|s| s.sheet == *sheet),
-                _ => false,
-            };
-            let stops = |action: &AppAction| match action {
-                AppAction::Refused { sources, .. } => sources.contains(sheet),
-                _ => false,
-            };
-            actions.iter().any(sets) && !actions.iter().any(stops)
-        };
         plan.zones
             .iter()
             .filter(|z| z.visibility.initially_visible || toggles.shown_by(plan, z).is_some())
@@ -206,7 +292,7 @@ impl Builder<'_> {
                     let control = self.parameter_control(shown, mode.as_deref(), true, None);
                     self.parameter_field(shown).as_ref() == Some(parameter) && control.is_ok()
                 }
-                Some(ZoneContent::Worksheet { worksheet }) => clicked(worksheet),
+                Some(ZoneContent::Worksheet { worksheet }) => clicked(&actions, key, worksheet),
                 _ => false,
             })
     }

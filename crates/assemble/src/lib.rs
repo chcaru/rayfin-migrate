@@ -66,6 +66,7 @@ use crate::data::{
 };
 use crate::fields::{QueryFields, instance_id, tableau_id};
 use crate::names::{Namespace, camel, kebab, pascal, upper_snake};
+use crate::zone_visibility::{Followed, stuck};
 use crate::zones::{InputText, TextKind, ThemeText};
 
 /// What the builder reads.
@@ -121,7 +122,16 @@ impl<'a> Inputs<'a> {
 /// Builds the assembly input of a workbook.
 #[must_use]
 pub fn build(inputs: &Inputs<'_>) -> AppInput {
-    Builder::new(*inputs).build()
+    let mut held = Followed::new();
+    loop {
+        let (app, panels) = Builder::new(*inputs, held.clone()).build();
+        let left_open = stuck(&app, &panels, inputs.data.is_some());
+        if left_open.is_empty() {
+            return app;
+        }
+        // Ends: a panel held back is not among the next round's.
+        held.extend(left_open);
+    }
 }
 
 /// Files of the app's template and the modules every app declares, which derived names must not
@@ -176,6 +186,11 @@ struct Builder<'a> {
     unlisted_controls: BTreeSet<(NodeId, NodeId)>,
     /// The layers each drawn map leaves out, by worksheet: the pane each follows, described.
     map_undrawn: BTreeMap<NodeId, Vec<(NodeId, String)>>,
+    /// The parameters followed on a page although a value leaves a place empty.
+    panels: Followed,
+    /// The parameters not to follow on a page: a round before this one found no way to close what
+    /// they open.
+    held: Followed,
 }
 
 fn no_query(plan: &WorksheetPlan, why: &str) -> Diagnostic {
@@ -197,7 +212,7 @@ struct ShownSheet<'p> {
 }
 
 impl<'a> Builder<'a> {
-    fn new(inputs: Inputs<'a>) -> Self {
+    fn new(inputs: Inputs<'a>, held: Followed) -> Self {
         let mut files = Namespace::open();
         for file in RESERVED_FILES {
             files.reserve(file);
@@ -224,6 +239,8 @@ impl<'a> Builder<'a> {
             field_constants: BTreeMap::new(),
             unlisted_controls: BTreeSet::new(),
             map_undrawn: BTreeMap::new(),
+            panels: Followed::new(),
+            held,
         }
     }
 
@@ -302,7 +319,7 @@ impl<'a> Builder<'a> {
             .collect()
     }
 
-    fn build(mut self) -> AppInput {
+    fn build(mut self) -> (AppInput, Followed) {
         let workbook = self.inputs.workbook;
         let layout = self.inputs.layout;
         let app = identity(&workbook.source.file_name);
@@ -381,7 +398,7 @@ impl<'a> Builder<'a> {
             &selections,
             &mut dashboards,
         );
-        AppInput {
+        let input = AppInput {
             version: APP_INPUT_VERSION,
             workbook: workbook.id.clone(),
             app,
@@ -399,7 +416,8 @@ impl<'a> Builder<'a> {
             assets: self.assets,
             fixtures: self.fixtures,
             diagnostics: self.diagnostics,
-        }
+        };
+        (input, self.panels)
     }
 
     /// The workbook's actions as the charts and value lists made so far answer them.
