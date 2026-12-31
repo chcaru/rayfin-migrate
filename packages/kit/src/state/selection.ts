@@ -156,10 +156,11 @@ function sameFields(a: ActionPane, b: ActionPane): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** Whether the mark is from a known pane with no dimension at all. */
+/** Whether the mark is from a pane with no dimension at all: its own, or every one when its own is not known. */
 function fromNoDimension(panes: Readonly<Record<number, ActionPane>>, mark: PaneMark): boolean {
-  const pane = mark.pane === null ? undefined : panes[mark.pane];
-  return pane !== undefined && !Array.isArray(pane) && (pane as { readonly noDimension?: true }).noDimension === true;
+  const drawn: readonly (ActionPane | undefined)[] = mark.pane === null ? Object.values(panes) : [panes[mark.pane]];
+  return drawn.length > 0
+    && drawn.every((p) => p !== undefined && !Array.isArray(p) && (p as { readonly noDimension?: true }).noDimension === true);
 }
 
 /** A mark's tuple of the action's fields, through the pane that drew it. @throws {InputValueError} */

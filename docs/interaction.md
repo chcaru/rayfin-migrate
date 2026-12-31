@@ -394,12 +394,15 @@ State lives in `state/`:
   not fire it (none of the six such actions that could be clicked fired, while the typed actions
   on the same click did), and its caption is a link in the tooltip that runs it ([record](spikes/filters.md#eighteenth-pass-an-action-with-no-activation-type-runs-from-the-tooltip-menu)).
   One exception: a pane with no dimension at all (`noDimension`, the hole of a donut). Tableau
-  filters nothing when its mark is selected, so a selection of only its marks changes nothing
-  on screen either, and the refusal is written to the console only. The evidence is two clicks
-  on the hole, on one workbook's saved state: each selected the hole's one mark, and no
-  worksheet differed from the saved state. A selection mixing it with another pane's marks is
-  still refused by name. G3 cannot click the hole (its selection carries no field the app could
-  click by), so the no-op is proven by the kit's unit test, not by a gate.
+  filters nothing when its mark is selected. In the app, the filter action does not refuse a
+  selection of only such marks: it sets nothing and logs a diagnostic. On a chart whose layers
+  draw the same rows, Enter and Space do not say which layer, so which pane, drew the mark; the
+  same rule applies then when the source lists panes and none has a dimension. The Tableau
+  evidence is two clicks on the hole, on one workbook's saved state: each selected the hole's
+  one mark, and no worksheet differed from the saved state.
+  A selection mixing it with marks from a pane with a dimension is still refused by name.
+  G3 cannot click the hole (its selection carries no field the app could click by), so the
+  filter no-op is proven by the kit's unit test, not by a gate.
 - A set's members are state when an action can change them. The saved members stay a physical
   column; changed members are a `members` filter on the set's field in the query, which is one
   more input and no new column. This needs its own proof.

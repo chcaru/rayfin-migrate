@@ -147,9 +147,40 @@ describe('filter actions', () => {
       expect(onSelect([{ v: 0 }], [{ layer: 1, values: { v: 0 } }])).toBeUndefined();
       expect(zone.get()).toEqual({ kind: 'all' });
       expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^selectionFieldAbsent: By zone: .* no dimension/));
+      expect(onSelect([{ v: 0 }], [{ layer: null, values: { v: 0 } }])).toMatch(/which pane drew the selected mark is not known/);
+      expect(zone.get()).toEqual({ kind: 'all' });
       // With a mark of another pane, the selection is refused by name as before.
       expect(onSelect([{ zone: 'a' }, { v: 0 }], [{ layer: 0, values: { zone: 'a' } }, { layer: 1, values: { v: 0 } }])).toMatch(/^selectionFieldAbsent: By zone: .* does not carry Zone/);
       expect(zone.get()).toEqual({ kind: 'all' });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('leaves a filter alone on a mark whose pane is not known when no pane has a dimension', () => {
+    const { st, zone, unserved, breakdown } = store();
+    const hole = { absent: ['Zone'], noDimension: true } as const;
+    const action = defineFilterAction({
+      id: 'a3k', caption: 'By zone', sources: { card: { 1: hole, 2: hole }, mixed: { 1: hole, 2: ['zone'] } }, targets: [{ filter: zone, clearing: 'excludeAll' }],
+    });
+    const unread = defineFilterAction({ id: 'a3u', caption: 'Unread', sources: { card: {} }, targets: [{ filter: unserved, clearing: 'showAll', unserved: true }] });
+    const parameter = defineParameterAction({
+      id: 'a3p', caption: 'Set breakdown', sources: { card: 'v', mixed: 'v' }, parameter: breakdown, combine: 'attr', clearing: { kind: 'keep' },
+    });
+    const card = selectionHandler(selectOn('card', [1, 2], [action, unread, parameter], st));
+    const mixed = selectionHandler(selectOn('mixed', [1, 2, 3], [action, parameter], st));
+    const on = (layer: number | null): SelectedMark[] => [{ layer, values: { v: 'a' } }];
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      // Enter names no layer on a chart whose layers draw the same rows.
+      expect(mixed([{ v: 'a' }], on(null))).toMatch(/which pane drew the selected mark is not known/);
+      expect(mixed([{ v: 'a' }], on(2))).toMatch(/from pane 3, which the action does not read/);
+      expect(breakdown.get()).toBe('All');
+      expect(card([{ v: 'a' }], on(null))).toBeUndefined();
+      expect(zone.get()).toEqual({ kind: 'all' });
+      expect(breakdown.get()).toBe('a');
+      // An action that reads no pane is not one whose panes have no dimension: its unserved target is still set to empty.
+      expect(unserved.get()).toEqual({ kind: 'empty' });
     } finally {
       warn.mockRestore();
     }

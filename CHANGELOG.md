@@ -10,6 +10,14 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-31: Let Enter select marks on layered charts with no dimensions
+
+In generated Tableau apps, pressing Enter or Space on a chart with several layers can select a
+mark without identifying its pane. If none of the panes has a dimension, the filter action now
+sets nothing and does not refuse the selection for missing fields. Other actions, such as setting
+a parameter, can still run. An offline count over 300 public workbooks finds four such charts
+with a filter action, all in one workbook; none of the four sets a parameter.
+
 ## 2026-12-31: Let a clicked mark go where the workbook filters it away
 
 Some dashboards have buttons whose mark must not stay selected. Their authors add a filter action
