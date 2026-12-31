@@ -6,7 +6,8 @@
 //! panel that opens over the page. `turns` holds the rest of the rule. No followed zone then moves
 //! another, so the layout plan holds for every value. A panel that a viewer could not close again
 //! is not followed, which only the finished app can tell (`stuck`). The app keeps every other such
-//! zone as it opens, and names it where a parameter is known to decide about it.
+//! zone as it opens, and names it where a parameter is known to decide about it. A parameter that
+//! nothing but zones reads is an input of the app only where a page follows it (`zone_parameters`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -358,6 +359,25 @@ impl Builder<'_> {
             });
         }
         out
+    }
+
+    /// The parameters that decide about zones, each as the input it would be in the app. Some are
+    /// inputs for another reason (`app_inputs`); the others are only where a page follows them.
+    pub(crate) fn zone_parameters(&self) -> Vec<PlanInput> {
+        let model = self.inputs.model;
+        let pages = self.inputs.layout.dashboards.iter();
+        pages
+            .flat_map(|plan| self.zone_drivers(plan).into_values())
+            .flat_map(|field| {
+                // A parameter's own field has no calculation.
+                let calc = model.field(&field).and_then(|f| f.calc.as_ref());
+                calc.map_or_else(
+                    || vec![field.clone()],
+                    |c| c.dependencies.transitive.parameters.clone(),
+                )
+            })
+            .filter_map(|field| rfm_plan::parameter_input(model, &field))
+            .collect()
     }
 
     /// The parameter, or the calculation that reads one, that drives each zone of the dashboard in

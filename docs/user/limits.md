@@ -23,8 +23,9 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
 4. **Maps** only behind `--experimental-maps`. The bundled gazetteer lacks small places outside
    the US. A map takes the clicks inside its drawing area, also where another zone that is not a
    map lies on top of it: a filter or other control there does not answer a pointer, nor does one
-   in a panel that a button or a parameter's value opens there. The app does not ask this when it
-   decides whether a viewer can close a panel again (item 8).
+   in a panel that a button or a parameter's value opens there. The marks of the map are also
+   drawn over that panel. When the app decides whether a viewer can close a panel again (item 8),
+   it does not ask whether a map takes the click.
 5. **A worksheet inside a tooltip, stories, forecasts, extensions.**
 6. **Automatically finishing what is left.** The tool writes bounded briefs and rechecks edits,
    but does not drive an agent ([Finishing with an agent](finishing-with-an-agent.md)).
@@ -35,8 +36,14 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
    dashboard itself, outside every container, and open over it. The value must be a yes/no
    parameter, or one with a list of at most 100 whole numbers or texts, that a viewer can set on
    that dashboard. A click on a chart counts as a way to set it only when the app answers the
-   action that sets it and refuses no other action of that chart. The app does not foresee every
-   refusal. It still counts a click with a
+   action that sets it and refuses no other action of that chart. An on-select action counts here
+   also when only zones read the parameter that it sets. Where a dashboard follows that parameter
+   and the app refuses the action, the whole click of a drawn chart whose marks carry the action's
+   field is refused, also what it did without that parameter, and a panel that only this click
+   could close stays as saved: in the census of 300 public workbooks (2026-12-31) this stopped no
+   click or panel that worked before. Where no dashboard follows that parameter, the action is only
+   left out, but it can keep the app from following another parameter that only zones read and only
+   this chart sets. The app does not foresee every refusal. It still counts a click with a
    value that the parameter does not allow. It can also miss the refusal of an action that filters
    a chart closed at opening or the list of values of a filter control. Zones that take turns with
    each other must stand in the same container at the same rectangle, and each value must show

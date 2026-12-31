@@ -122,9 +122,16 @@ impl<'a> Inputs<'a> {
 /// Builds the assembly input of a workbook.
 #[must_use]
 pub fn build(inputs: &Inputs<'_>) -> AppInput {
-    let mut held = Followed::new();
+    let (mut held, mut unused) = (Followed::new(), BTreeSet::new());
     loop {
-        let (app, panels) = Builder::new(*inputs, held.clone()).build();
+        let (app, panels, spare) = Builder::new(*inputs, held.clone(), unused.clone()).build();
+        if !spare.is_empty() {
+            // Ends: an input left out is not among the next round's. What was held back is asked
+            // again: the action that stopped its way out may have gone with the input.
+            unused.extend(spare);
+            held.clear();
+            continue;
+        }
         let left_open = stuck(&app, &panels, inputs.data.is_some());
         if left_open.is_empty() {
             return app;
@@ -191,6 +198,9 @@ struct Builder<'a> {
     /// The parameters not to follow on a page: a round before this one found no way to close what
     /// they open.
     held: Followed,
+    /// The parameters that only zones read and that no page followed in a round before this one:
+    /// no inputs of the app.
+    unused: BTreeSet<String>,
 }
 
 fn no_query(plan: &WorksheetPlan, why: &str) -> Diagnostic {
@@ -212,7 +222,7 @@ struct ShownSheet<'p> {
 }
 
 impl<'a> Builder<'a> {
-    fn new(inputs: Inputs<'a>, held: Followed) -> Self {
+    fn new(inputs: Inputs<'a>, held: Followed, unused: BTreeSet<String>) -> Self {
         let mut files = Namespace::open();
         for file in RESERVED_FILES {
             files.reserve(file);
@@ -241,6 +251,7 @@ impl<'a> Builder<'a> {
             map_undrawn: BTreeMap::new(),
             panels: Followed::new(),
             held,
+            unused,
         }
     }
 
@@ -319,7 +330,7 @@ impl<'a> Builder<'a> {
             .collect()
     }
 
-    fn build(mut self) -> (AppInput, Followed) {
+    fn build(mut self) -> (AppInput, Followed, BTreeSet<String>) {
         let workbook = self.inputs.workbook;
         let layout = self.inputs.layout;
         let app = identity(&workbook.source.file_name);
@@ -350,7 +361,8 @@ impl<'a> Builder<'a> {
         }
 
         self.report_unshown_sheets();
-        self.app_inputs = self.app_inputs();
+        let (app_inputs, read) = self.app_inputs();
+        self.app_inputs = app_inputs;
         self.openings();
         (self.text_inputs, self.field_inputs) = self.text_inputs();
         self.field_constants = self.field_constants();
@@ -398,6 +410,12 @@ impl<'a> Builder<'a> {
             &selections,
             &mut dashboards,
         );
+        let follows = |input: &AppParameter| {
+            let mut states = dashboards.iter().flat_map(|d| &d.toggles);
+            states.any(|t| t.follows.as_ref().is_some_and(|f| f.input == input.key))
+        };
+        let spare = self.app_inputs.iter().skip(read).filter(|p| !follows(p));
+        let spare = spare.map(|p| p.input.id().to_owned()).collect();
         let input = AppInput {
             version: APP_INPUT_VERSION,
             workbook: workbook.id.clone(),
@@ -417,7 +435,7 @@ impl<'a> Builder<'a> {
             fixtures: self.fixtures,
             diagnostics: self.diagnostics,
         };
-        (input, self.panels)
+        (input, self.panels, spare)
     }
 
     /// The workbook's actions as the charts and value lists made so far answer them.
@@ -1286,10 +1304,11 @@ impl<'a> Builder<'a> {
         }
     }
 
-    /// The app's inputs: the data plan's, then each parameter a control shows or text shows that
-    /// no query reads, each under a camelCase key from its caption, unique in the app
-    /// (`state/parameters.ts` and `state/filters.ts` declare them under it).
-    fn app_inputs(&self) -> Vec<AppParameter> {
+    /// The app's inputs: the data plan's, then each parameter no query reads that a control or text
+    /// shows or a reference line or band takes its value from, then each that only decides about
+    /// zones, each under a camelCase key from its caption, unique in the app (`state/parameters.ts`
+    /// and `state/filters.ts` declare them under it). With how many there are before the last kind.
+    fn app_inputs(&self) -> (Vec<AppParameter>, usize) {
         let planned = self.inputs.data.map_or(&[][..], DataQueries::inputs);
         let shown = self
             .inputs
@@ -1313,8 +1332,15 @@ impl<'a> Builder<'a> {
                 all.push(input);
             }
         }
+        let read = all.len();
+        for input in self.zone_parameters() {
+            if !all.iter().any(|i| i.id() == input.id()) {
+                all.push(input);
+            }
+        }
         let mut keys = Namespace::new();
-        all.into_iter()
+        let inputs = all
+            .into_iter()
             .map(|input| {
                 let name = match &input {
                     PlanInput::Parameter { caption, .. } => camel(caption, "parameter"),
@@ -1341,7 +1367,10 @@ impl<'a> Builder<'a> {
                     opening: None,
                 }
             })
-            .collect()
+            // After the keys are claimed, so that a key means one parameter in every round.
+            .filter(|p| !self.unused.contains(p.input.id()))
+            .collect();
+        (inputs, read)
     }
 
     /// The opening of each parameter the data plan reads from the model when the app loads

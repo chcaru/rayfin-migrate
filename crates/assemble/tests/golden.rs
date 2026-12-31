@@ -1468,6 +1468,591 @@ fn a_click_sets_turns_only_when_the_app_answers_it() {
     }
 }
 
+/// The workbook with a parameter `Side`, a list of two texts, and a test for each of them.
+fn with_side(workbook: &str) -> String {
+    let side = "<column caption='Side' datatype='string' name='[Parameter 3]' \
+         param-domain-type='list' role='measure' type='nominal' value='&quot;Left&quot;'>\
+         <calculation class='tableau' formula='&quot;Left&quot;'/><members>\
+         <member value='&quot;Left&quot;'/><member value='&quot;Right&quot;'/></members></column>";
+    let test = |value: &str| {
+        format!(
+            "<column datatype='boolean' name='[{value} Side]'><calculation class='tableau' \
+             formula='[Parameters].[Parameter 3] = &quot;{value}&quot;'/></column>"
+        )
+    };
+    let tests = test("Left") + &test("Right");
+    // The parameters are the workbook's first data source.
+    workbook
+        .replacen("</datasource>", &format!("{side}</datasource>"), 1)
+        .replacen(
+            "<column caption='Region'",
+            &format!("{tests}<column caption='Region'"),
+            1,
+        )
+}
+
+#[test]
+fn a_parameter_that_only_zones_read_is_an_input_where_a_page_follows_it() {
+    let zones = text_at(201, HERE, false) + &text_at(202, HERE, true);
+    let bindings = [
+        (21, 201, "[federated.golden].[Left Side]"),
+        (21, 202, "[federated.golden].[Right Side]"),
+    ];
+    let pick = PICK_REGION.replace("[Parameter 1]'", "[Parameter 3]'");
+    let workbook = with_side(&workbook_with_click_panels(&zones, &bindings, &pick));
+    let (prepared, capture) = prepare_twb(workbook);
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let value = |value: &str| json!([{"kind": "string", "value": value}]);
+    assert_eq!(
+        followed_in(&input, "Overview"),
+        [
+            json!([201, value("Left"), true]),
+            json!([202, value("Right"), false]),
+        ]
+    );
+    let keys: Vec<_> = input.inputs.iter().map(|p| p.key.as_str()).collect();
+    assert_eq!(keys.iter().filter(|key| **key == "side").count(), 1);
+    assert_eq!(keys.last(), Some(&"side"));
+    assert_eq!(visibility_warnings(&input), [""; 0]);
+    assert!(input.actions.iter().any(|action| {
+        matches!(action, AppAction::Parameter { parameter, sources, .. }
+            if parameter == "side" && sources.iter().any(|s| s.sheet.as_str() == "ws:Sales by Region"))
+    }));
+    assert!(actions_left_out(&input, "ws:Sales by Region", "Pick").is_empty());
+}
+
+const SIDE_TURNS: [(u8, u16, &str); 2] = [
+    (21, 201, "[federated.golden].[Left Side]"),
+    (21, 202, "[federated.golden].[Right Side]"),
+];
+
+fn side_zones(place: &str) -> String {
+    text_at(201, place, false) + &text_at(202, place, true)
+}
+
+fn side_pick() -> String {
+    PICK_REGION.replace("[Parameter 1]'", "[Parameter 3]'")
+}
+
+/// Builds on a thread of its own: a fault that keeps the rounds of `build` from ending must fail
+/// the test, not hang the run.
+fn build_parameter_fixture(workbook: String) -> AppInput {
+    let (done, built) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let (prepared, capture) = prepare_twb(workbook);
+        let data = data(&prepared);
+        let app = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+        done.send(app).unwrap();
+    });
+    let limit = std::time::Duration::from_secs(60);
+    built
+        .recv_timeout(limit)
+        .expect("the rounds of `build` end")
+}
+
+#[test]
+fn a_parameter_that_only_zones_read_and_no_page_follows_leaves_no_trace() {
+    let other_turns = [
+        (21, 203, "[federated.golden].[Region Gate]"),
+        (21, 204, "[federated.golden].[Segment Gate]"),
+    ];
+    let refused = side_pick()
+        .replace("caption='Pick'", "caption='Refused'")
+        .replace("Action2_Pick", "Action3_Refused")
+        .replace("type='attr'", "type='median'");
+    let build = |row, linked| {
+        let visible = side_zones(HERE);
+        let empty = format!(
+            "<zone id='201' type-v2='empty' {HERE}/>\
+             <zone id='202' type-v2='empty' hidden-by-user='true' {HERE}/>"
+        );
+        let mut zones = if row == "empty" { empty } else { visible };
+        let mut bindings = if linked { SIDE_TURNS.to_vec() } else { vec![] };
+        let action = match row {
+            "refused" => {
+                zones += &(text_at(203, THERE, false) + &text_at(204, THERE, true));
+                bindings.extend(other_turns);
+                PICK_REGION.replace("</actions>", &refused)
+            }
+            "no setter" => "</actions>".to_owned(),
+            _ => side_pick(),
+        };
+        let mut workbook = with_side(&workbook_with_click_panels(&zones, &bindings, &action));
+        if row == "refused" {
+            workbook = workbook.replacen(
+                "<column caption='Region'",
+                "<column datatype='boolean' name='[Region Gate]'><calculation class='tableau' \
+                 formula='[Parameters].[Parameter 1] = &quot;Region&quot;'/></column>\
+                 <column caption='Region'",
+                1,
+            );
+        }
+        if row == "no list" {
+            workbook = workbook.replace(
+                "name='[Parameter 3]' param-domain-type='list'",
+                "name='[Parameter 3]' param-domain-type='any'",
+            );
+        }
+        build_parameter_fixture(workbook)
+    };
+    let without_visibility_warnings = |mut app: AppInput| {
+        let mut diagnostics = rfm_ir::Diagnostics::new();
+        diagnostics.extend(
+            app.diagnostics
+                .into_vec()
+                .into_iter()
+                .filter(|d| d.code.as_str() != "ASM0206"),
+        );
+        app.diagnostics = diagnostics;
+        for dashboard in &mut app.dashboards {
+            dashboard
+                .omissions
+                .retain(|note| note.construct != Construct::ZoneVisibility);
+        }
+        serde_json::to_value(app).unwrap()
+    };
+    for row in ["no setter", "refused", "no list", "empty"] {
+        let app = build(row, true);
+        let notes = visibility_warnings(&app);
+        if row == "empty" {
+            assert!(notes.is_empty(), "{row}: {notes:?}");
+        } else {
+            assert_eq!(notes.len(), 2, "{row}: {notes:?}");
+            for zone in [201, 202] {
+                assert!(
+                    notes
+                        .iter()
+                        .any(|note| note.contains(&format!("zone {zone}")))
+                );
+            }
+        }
+        if row == "refused" {
+            let followed = followed_in(&app, "Overview");
+            assert_eq!(
+                followed.iter().map(|state| &state[0]).collect::<Vec<_>>(),
+                [&json!(203), &json!(204)],
+                "{row}"
+            );
+            assert!(app.actions.iter().any(|action| {
+                matches!(action, AppAction::Parameter { parameter, .. } if parameter == "breakdown")
+            }));
+        }
+        let actual = without_visibility_warnings(app);
+        let expected = without_visibility_warnings(build(row, false));
+        let differences: Vec<_> = actual
+            .as_object()
+            .unwrap()
+            .keys()
+            .chain(expected.as_object().unwrap().keys())
+            .filter(|key| actual[*key] != expected[*key])
+            .collect();
+        assert!(differences.is_empty(), "{row}: {differences:?}");
+    }
+}
+
+#[test]
+fn a_parameter_that_only_zones_read_takes_the_later_key() {
+    let early = "<column caption='Breakdown' datatype='boolean' name='[Early]' \
+                 param-domain-type='any' role='dimension' type='nominal' value='true'>\
+                 <calculation class='tableau' formula='true'/></column>";
+    for planned in [true, false] {
+        let mut zones = text_at(199, THERE, false) + &side_zones(HERE);
+        if !planned {
+            zones += &control(205, "Parameter 1", "");
+        }
+        let bindings = [
+            (21, 199, "[Parameters].[Early]"),
+            SIDE_TURNS[0],
+            SIDE_TURNS[1],
+        ];
+        let workbook = with_side(&workbook_with_click_panels(&zones, &bindings, &side_pick()))
+            .replace("caption='Side'", "caption='Breakdown'")
+            .replacen("</datasource>", &format!("{early}</datasource>"), 1);
+        let (prepared, capture) = prepare_twb(workbook);
+        let args = prepared.inputs(Some(&capture));
+        let app = if planned {
+            rfm_assemble::build(&args.with_data(&data(&prepared)))
+        } else {
+            rfm_assemble::build(&args)
+        };
+        let keys: Vec<_> = app
+            .inputs
+            .iter()
+            .map(|p| p.key.as_str())
+            .filter(|key| key.starts_with("breakdown"))
+            .collect();
+        assert_eq!(keys, ["breakdown", "breakdown3"], "planned: {planned}");
+        assert_eq!(followed_in(&app, "Overview").len(), 2, "planned: {planned}");
+    }
+}
+
+#[test]
+fn a_tooltip_shows_a_zone_parameter_from_the_input_or_its_saved_value() {
+    use rfm_ir::app::MarkTextPart;
+
+    for follows in [true, false] {
+        let pick = if follows {
+            side_pick()
+        } else {
+            "</actions>".to_owned()
+        };
+        let workbook = with_side(&workbook_with_click_panels(
+            &side_zones(HERE),
+            &SIDE_TURNS,
+            &pick,
+        ));
+        let (before, tooltip) = workbook.split_once("<customized-tooltip>").unwrap();
+        let tooltip = tooltip.replacen(
+            "<formatted-text>",
+            "<formatted-text><run>&lt;[Parameters].[Parameter 3]&gt;</run>",
+            1,
+        );
+        let workbook = format!("{before}<customized-tooltip>{tooltip}");
+        let app = build_parameter_fixture(workbook);
+        let sheet = app
+            .sheets
+            .iter()
+            .find(|s| s.name == "Monthly Sales")
+            .unwrap();
+        let tooltip = sheet.chart.as_ref().unwrap().layers[0]
+            .tooltip_text
+            .as_ref()
+            .unwrap();
+        let live = tooltip.iter().any(|part| {
+            matches!(
+                part, MarkTextPart::Parameter { input, .. } if input == "side"
+            )
+        });
+        let saved = tooltip.iter().any(|part| {
+            matches!(
+                part, MarkTextPart::Text { text, .. } if text.contains("Left")
+            )
+        });
+        assert_eq!((live, saved), (follows, !follows), "{tooltip:?}");
+        assert!(tooltip.iter().all(|part| !matches!(
+            part, MarkTextPart::Parameter { input, .. } if !app.inputs.iter().any(|p| p.key == *input)
+        )));
+    }
+}
+
+#[test]
+fn parameters_that_only_zones_read_are_left_out_one_after_the_other() {
+    // No click sets `Side`. One opens the panel of `Choice`, and nothing closes that.
+    let zones = side_zones("x='0' y='12000' w='34000' h='88000'")
+        + &text_at(203, "x='34000' y='12000' w='50000' h='88000'", true);
+    let bindings = [SIDE_TURNS[0], SIDE_TURNS[1], (21, 203, HIDE)];
+    let pick = PICK_REGION
+        .replace("[Parameter 1]'", "[Show]'")
+        .replace("Sales by Region", "Monthly Sales")
+        .replace("none:Region", "none:Segment");
+    let app = build_parameter_fixture(with_side(&workbook_with_click_panels(
+        &zones, &bindings, &pick,
+    )));
+    assert!(followed_in(&app, "Overview").is_empty());
+    let left = |key| !app.inputs.iter().any(|p| p.key == key);
+    assert!(left("side") && left("choice"));
+    assert_eq!(visibility_warnings(&app).len(), 3);
+}
+
+#[test]
+fn a_panel_held_back_takes_its_unread_parameter_with_it() {
+    let cover = "x='0' y='32000' w='34000' h='68000'";
+    let close_at = "x='1000' y='33000' w='10000' h='10000'";
+    let open = side_pick();
+    let close = open
+        .replace("caption='Pick'", "caption='Close'")
+        .replace("Action2_Pick", "Action3_Close")
+        .replace("Sales by Region", "Segment Summary")
+        .replace("none:Region", "none:Segment");
+    let actions = open.replace("</actions>", &close);
+    let build = |obstructed| {
+        let chart = sheet_zone(102, "Segment Summary", false, close_at);
+        let obstruction = if obstructed {
+            text_at(103, close_at, true)
+        } else {
+            String::new()
+        };
+        let zones = format!(
+            "<zone id='101' type-v2='layout-flow' param='vert' hidden-by-user='true' {cover}>\
+                 <zone-style><format attr='background-color' value='#f4f6f8'/></zone-style>\
+                 {chart}{obstruction}</zone>"
+        );
+        build_parameter_fixture(with_side(&workbook_with_click_panels(
+            &zones,
+            &[(21, 101, "[federated.golden].[Right Side]")],
+            &actions,
+        )))
+    };
+    let open = build(false);
+    assert!(
+        !followed_in(&open, "Overview").is_empty(),
+        "unobstructed control"
+    );
+    let held = build(true);
+    assert!(!held.inputs.iter().any(|p| p.key == "side"));
+    assert!(followed_in(&held, "Overview").is_empty());
+    assert_eq!(visibility_warnings(&held).len(), 1);
+    for (sheet, action) in [
+        ("ws:Sales by Region", "Pick"),
+        ("ws:Segment Summary", "Close"),
+    ] {
+        let omissions = actions_left_out(&held, sheet, action);
+        assert_eq!(omissions.len(), 1, "{omissions:?}");
+        assert!(omissions[0].contains("(parameterUnread)"), "{omissions:?}");
+    }
+}
+
+#[test]
+fn a_panel_with_a_way_out_is_not_held_back_with_a_parameter_that_is_left_out() {
+    let test = SIDE_TURNS[1].2;
+    // `Side` is an input also without its zones. Nothing closes what `Choice` opens.
+    let zones = control(205, "Parameter 3", "hidden-by-user='true'")
+        + &text_at(206, "x='0' y='12000' w='34000' h='88000'", true)
+        + &sheet_zone(
+            207,
+            "Segment Summary",
+            false,
+            "x='1000' y='60000' w='10000' h='10000'",
+        )
+        + &text_at(208, "x='34000' y='12000' w='50000' h='88000'", true);
+    let bindings = [(21, 206, test), (21, 207, test), (21, 208, HIDE)];
+    let click = |name: &str, sheet: &str, parameter: &str, aggregation: &str| {
+        let field = if sheet == "Sales by Region" {
+            "none:Region"
+        } else {
+            "none:Segment"
+        };
+        side_pick()
+            .replace("</actions>", "")
+            .replace("caption='Pick'", &format!("caption='{name}'"))
+            .replace("Action2_Pick", &format!("Action2_{name}"))
+            .replace("Sales by Region", sheet)
+            .replace("none:Region", field)
+            .replace("[Parameter 3]'", &format!("[{parameter}]'"))
+            .replace("'attr'", &format!("'{aggregation}'"))
+    };
+    let actions = [
+        click("Open", "Sales by Region", "Parameter 3", "attr"),
+        click("Close", "Segment Summary", "Parameter 3", "attr"),
+        click("Choose", "Monthly Sales", "Show", "attr"),
+        // The app refuses it, and with it the mark's other action, as long as it has the input.
+        click("Refused", "Segment Summary", "Show", "median"),
+        "</actions>".to_owned(),
+    ];
+    let app = build_parameter_fixture(with_side(&workbook_with_click_panels(
+        &zones,
+        &bindings,
+        &actions.concat(),
+    )));
+    let followed = followed_in(&app, "Overview");
+    let zones: Vec<_> = followed.iter().map(|state| &state[0]).collect();
+    assert_eq!(zones, [&json!(206), &json!(207)]);
+    assert!(!app.inputs.iter().any(|p| p.key == "choice"));
+}
+
+/// As above, but the other parameter goes in the first round, while a panel is open that only its
+/// refused action keeps from closing: the panel is asked after the parameter is gone, not before.
+#[test]
+fn a_parameter_is_left_out_before_the_panel_its_refused_action_stops_is_held_back() {
+    let test = SIDE_TURNS[1].2;
+    let zones = text_at(206, "x='0' y='12000' w='34000' h='88000'", true)
+        + &sheet_zone(
+            207,
+            "Segment Summary",
+            false,
+            "x='1000' y='60000' w='10000' h='10000'",
+        )
+        + &text_at(208, "x='34000' y='12000' w='50000' h='88000'", true);
+    let bindings = [(21, 206, test), (21, 207, test), (21, 208, HIDE)];
+    let open = side_pick().replace("</actions>", "");
+    let close = open
+        .replace("caption='Pick'", "caption='Close'")
+        .replace("Action2_Pick", "Action3_Close")
+        .replace("Sales by Region", "Segment Summary")
+        .replace("none:Region", "none:Segment");
+    let refused = close
+        .replace("caption='Close'", "caption='Refused'")
+        .replace("Action3_Close", "Action4_Refused")
+        .replace("[Parameter 3]'", "[Show]'")
+        .replace("'attr'", "'median'");
+    let app = build_parameter_fixture(with_side(&workbook_with_click_panels(
+        &zones,
+        &bindings,
+        &(open + &close + &refused + "</actions>"),
+    )));
+    let followed = followed_in(&app, "Overview");
+    let zones: Vec<_> = followed.iter().map(|state| &state[0]).collect();
+    assert_eq!(zones, [&json!(206), &json!(207)]);
+    assert!(!app.inputs.iter().any(|p| p.key == "choice"));
+}
+
+#[test]
+fn one_page_is_enough_for_a_parameter_that_only_zones_read() {
+    let zones = side_zones(HERE);
+    let bindings = [
+        SIDE_TURNS[0],
+        SIDE_TURNS[1],
+        (22, 201, SIDE_TURNS[0].2),
+        (22, 202, SIDE_TURNS[1].2),
+    ];
+    let workbook = with_side(&workbook_with_click_panels(&zones, &bindings, &side_pick()));
+    let (before, details) = workbook.split_once("<dashboard name='Details'>").unwrap();
+    let details = details.replacen("</zones>", &format!("{zones}</zones>"), 1);
+    let app = build_parameter_fixture(format!("{before}<dashboard name='Details'>{details}"));
+    assert_eq!(followed_in(&app, "Overview").len(), 2);
+    assert!(followed_in(&app, "Details").is_empty());
+    assert_eq!(app.inputs.iter().filter(|p| p.key == "side").count(), 1);
+    let warnings = visibility_warnings(&app);
+    assert_eq!(warnings.len(), 2, "{warnings:?}");
+    assert!(
+        warnings.iter().all(|warning| warning.contains("Details")),
+        "{warnings:?}"
+    );
+}
+
+/// `Choice` can never be followed: its zone is saved open and its saved value closes it. Its action
+/// still counts against the chart while it is tried, though the finished app refuses nothing.
+#[test]
+fn a_refused_action_on_a_parameter_that_no_page_can_follow_keeps_the_other_out_too() {
+    let zones = side_zones(HERE) + &text_at(203, "x='73000' y='0' w='24000' h='10000'", false);
+    let bindings = [SIDE_TURNS[0], SIDE_TURNS[1], (21, 203, HIDE)];
+    let refused = PICK_REGION
+        .replace("caption='Pick'", "caption='Pick Show'")
+        .replace("Action2_Pick", "Action3_Pick_Show")
+        .replace("[Parameter 1]'", "[Show]'")
+        .replace("type='attr'", "type='median'");
+    let other = PICK_REGION
+        .replace("caption='Pick'", "caption='Other'")
+        .replace("Action2_Pick", "Action4_Other")
+        .replace("Sales by Region", "Monthly Sales")
+        .replace("none:Region", "none:Segment")
+        .replace("[Parameter 1]'", "[Show]'");
+    for (last, followed) in [(refused.as_str(), 0), ("</actions>", 2)] {
+        let actions = side_pick()
+            .replace("</actions>", &other)
+            .replace("</actions>", last);
+        let app = build_parameter_fixture(with_side(&workbook_with_click_panels(
+            &zones, &bindings, &actions,
+        )));
+        assert_eq!(followed_in(&app, "Overview").len(), followed);
+        assert!(!app.inputs.iter().any(|p| p.key == "choice"));
+        let refusals = |action: &&AppAction| matches!(action, AppAction::Refused { .. });
+        assert_eq!(app.actions.iter().filter(refusals).count(), 0);
+    }
+}
+#[test]
+fn parameters_that_only_zones_read_are_inputs_in_the_order_of_their_pages() {
+    let choice = text_at(203, HERE, false) + &text_at(204, HERE, true);
+    let bindings = [
+        (21, 203, CHOICE),
+        (21, 204, HIDE),
+        (22, 201, SIDE_TURNS[0].2),
+        (22, 202, SIDE_TURNS[1].2),
+    ];
+    let first = PICK_REGION
+        .replace("[Parameter 1]'", "[Show]'")
+        .replace("</actions>", "");
+    let second = side_pick()
+        .replace("Action2_Pick", "Action3_Pick")
+        .replace("'Overview'", "'Details'")
+        .replace("Sales by Region", "Segment Summary")
+        .replace("none:Region", "none:Segment");
+    let workbook = with_side(&workbook_with_click_panels(
+        &choice,
+        &bindings,
+        &(first + &second),
+    ));
+    let (before, details) = workbook.split_once("<dashboard name='Details'>").unwrap();
+    let details = details.replacen("</zones>", &format!("{}</zones>", side_zones(HERE)), 1);
+    let app = build_parameter_fixture(format!("{before}<dashboard name='Details'>{details}"));
+    assert_eq!(followed_in(&app, "Overview").len(), 2);
+    assert_eq!(followed_in(&app, "Details").len(), 2);
+    let keys: Vec<_> = app.inputs.iter().map(|p| p.key.as_str()).collect();
+    assert!(keys.ends_with(&["choice", "side"]), "{keys:?}");
+}
+
+#[test]
+fn a_parameter_that_drives_a_zone_itself_is_an_input_too() {
+    let zone = text_at(201, "x='73000' y='0' w='24000' h='10000'", false);
+    let pick = PICK_REGION.replace("[Parameter 1]'", "[Show]'");
+    let workbook = workbook_with_click_panels(&zone, &[(21, 201, CHOICE)], &pick);
+    let (prepared, capture) = prepare_twb(workbook);
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let shown = json!([{"kind": "boolean", "value": true}]);
+    assert_eq!(followed_in(&input, "Overview"), [json!([201, shown, true])]);
+    assert_eq!(input.inputs.last().map(|p| p.key.as_str()), Some("choice"));
+    assert_eq!(visibility_warnings(&input), [""; 0]);
+}
+
+#[test]
+fn of_two_parameters_that_only_zones_read_each_is_an_input_only_where_it_is_followed() {
+    let zones = side_zones(HERE) + &text_at(203, "x='73000' y='0' w='24000' h='10000'", false);
+    let bindings = [SIDE_TURNS[0], SIDE_TURNS[1], (21, 203, CHOICE)];
+    let show = PICK_REGION
+        .replace("caption='Pick'", "caption='Pick Show'")
+        .replace("Action2_Pick", "Action3_Pick_Show")
+        .replace("[Parameter 1]'", "[Show]'");
+    let both = side_pick().replace("</actions>", &show);
+    for (row, actions, inputs, zone_ids) in [
+        (
+            "both are set",
+            both.as_str(),
+            vec!["side", "choice"],
+            vec![201, 202, 203],
+        ),
+        (
+            "the first is set",
+            &side_pick(),
+            vec!["side"],
+            vec![201, 202],
+        ),
+        ("the second is set", &show, vec!["choice"], vec![203]),
+        ("neither is set", "</actions>", vec![], vec![]),
+    ] {
+        let app = build_parameter_fixture(with_side(&workbook_with_click_panels(
+            &zones, &bindings, actions,
+        )));
+        let keys = app.inputs.iter().map(|p| p.key.as_str());
+        let keys: Vec<_> = keys
+            .filter(|key| ["side", "choice"].contains(key))
+            .collect();
+        assert_eq!(keys, inputs, "{row}");
+        let followed: Vec<_> = followed_in(&app, "Overview")
+            .iter()
+            .map(|state| state[0].as_u64().unwrap())
+            .collect();
+        assert_eq!(followed, zone_ids, "{row}");
+        assert_eq!(visibility_warnings(&app).len(), 3 - zone_ids.len(), "{row}");
+    }
+}
+
+/// An action that the app cannot answer counts against its chart while its parameter is tried as an
+/// input, so a click there sets neither parameter. Without zones that parameter is never an input:
+/// its action is only left out, and the other parameter is followed.
+#[test]
+fn a_refused_action_on_a_parameter_that_only_zones_read_keeps_the_other_of_its_chart_out() {
+    let zones = side_zones(HERE) + &text_at(203, "x='73000' y='0' w='24000' h='10000'", false);
+    let bindings = [SIDE_TURNS[0], SIDE_TURNS[1], (21, 203, CHOICE)];
+    let show = PICK_REGION
+        .replace("caption='Pick'", "caption='Pick Show'")
+        .replace("Action2_Pick", "Action3_Pick_Show")
+        .replace("[Parameter 1]'", "[Show]'")
+        .replace("type='attr'", "type='median'");
+    let actions = side_pick().replace("</actions>", &show);
+    for (bindings, followed, warnings) in [(&bindings[..], 0, 3), (&bindings[..2], 2, 0)] {
+        let app = build_parameter_fixture(with_side(&workbook_with_click_panels(
+            &zones, bindings, &actions,
+        )));
+        assert_eq!(followed_in(&app, "Overview").len(), followed);
+        assert_eq!(visibility_warnings(&app).len(), warnings);
+        let left_out = |action| actions_left_out(&app, "ws:Sales by Region", action);
+        assert!(left_out("Pick Show")[0].contains("(parameterUnread)"));
+        assert_eq!(left_out("Pick").is_empty(), followed > 0);
+    }
+}
+
 /// The workbook with the golden filter action on the segment, which no mark of its chart carries.
 fn filter_on_the_segment(workbook: &str) -> String {
     workbook
@@ -4296,6 +4881,64 @@ fn a_reference_at_a_parameter_follows_its_app_input() {
         "{:?}",
         sheet.blockers
     );
+}
+
+#[test]
+fn a_parameter_a_reference_line_is_drawn_at_is_an_input_whether_or_not_a_page_follows_it() {
+    use rfm_ir::app::{ReferenceSpec, ReferenceValueSpec};
+    use rfm_ir::visual::ReferenceValue;
+
+    let tab = "<column caption='Tab' datatype='integer' name='[Tab]' param-domain-type='list' \
+         role='measure' type='quantitative' value='1'><calculation class='tableau' formula='1'/>\
+         <members><member value='1'/><member value='2'/></members></column></datasource>";
+    let test = |value: u8| {
+        format!(
+            "<column datatype='boolean' name='[Tab {value}]'><calculation class='tableau' \
+             formula='[Parameters].[Tab] = {value}'/></column>"
+        )
+    };
+    let tests = test(1) + &test(2) + "<column caption='Region'";
+    let zones = text_at(201, HERE, false) + &text_at(202, HERE, true);
+    let drivers = [
+        (21, 201, "[federated.golden].[Tab 1]"),
+        (21, 202, "[federated.golden].[Tab 2]"),
+    ];
+    let build = |drivers: &[(u8, u16, &str)], actions: &str| {
+        let workbook = workbook_with_click_panels(&zones, drivers, actions)
+            .replacen("</datasource>", tab, 1)
+            .replacen("<column caption='Region'", &tests, 1);
+        let (mut prepared, capture) = prepare_twb(workbook);
+        // Only the drawing reads the parameter here, as for a chart whose query is refused: a
+        // planned query has a column of its own for the parameter of a reference line.
+        let mut sheets = prepared.visual.worksheets.iter_mut();
+        let sheet = sheets.find(|w| w.name == "Sales by Region").unwrap();
+        let ReferenceValue::Aggregate { field, .. } = &mut sheet.reference_lines[0].value else {
+            panic!("the line is at no aggregate");
+        };
+        field.field = rfm_ir::NodeId::parse("fld:Parameters/Tab").unwrap();
+        let data = data(&prepared);
+        rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data))
+    };
+    let inputs = |app: &AppInput| serde_json::to_value(&app.inputs).unwrap();
+    let click = PICK_REGION
+        .replace("[Parameter 1]'", "[Tab]'")
+        .replace("'attr'", "'count'");
+    for (actions, followed) in [("</actions>", 0), (click.as_str(), 2)] {
+        let app = build(&drivers, actions);
+        assert_eq!(followed_in(&app, "Overview").len(), followed);
+        assert_eq!(visibility_warnings(&app).is_empty(), followed > 0);
+        let sheet = app.sheets.iter().find(|s| s.name == "Sales by Region");
+        let chart = sheet.and_then(|s| s.chart.as_ref());
+        let references = &chart.expect("the sheet is drawn").references;
+        assert!(
+            matches!(
+                &references[0],
+                ReferenceSpec::Line { value: ReferenceValueSpec::Parameter { input }, .. } if input == "tab"
+            ),
+            "{references:?}"
+        );
+        assert_eq!(inputs(&app), inputs(&build(&[], actions)));
+    }
 }
 
 #[test]

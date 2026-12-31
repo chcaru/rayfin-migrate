@@ -10,6 +10,33 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-31: Open panels whose Tableau parameter only the panels use
+
+After you rerun a workbook, a panel that a parameter opens can open in the app also when nothing
+else in the app reads that parameter: no query, text, control, reference line or band. Before, the
+app did not hold such a parameter: the click that sets it was left out (`parameterUnread`) and the
+panel stayed as the workbook saved it; both were named. The conditions are those for every other
+parameter ([limits](docs/user/limits.md), item 8). If no dashboard follows it, the app leaves it
+out. If a dashboard follows it, a refused on-select action to set it stops the whole click on
+a drawn chart whose marks carry the action's field. So does a filter action onto a chart in a
+panel that can now open, if the app refuses that action. In the census below no click or panel
+that worked before stops for either.
+
+In the offline census of 300 public workbooks, five apps change: nine dashboards follow 13 such
+parameters. The apps gain 100 worksheets, 62 with a query and 38 as notices in the finished app;
+with `--experimental-maps`, 66 and 34. Another 27 such parameters in nine workbooks stay as they
+were: ten decide only about blank spaces, for one nothing in reach could close the panel again,
+and the other 16 do not meet the conditions. The picture checks judge dashboards as they open,
+not opened panels.
+
+In a browser, with prepared answers in place of a data source, clicks opened or closed panels
+on eight dashboards; a ninth showed the shared panel open and closed as the same parameter
+changed. For 34 of the 38 notices, such a build draws a chart. With `--experimental-maps`, the
+marks of a map under an open panel can be drawn over it, as seen on one dashboard.
+
+Of the 40 show/hide buttons that the apps do not draw, 33 now show a notice and 7 are left out.
+Before, these were 30 and 10: three stand in panels that can now open.
+
 ## 2026-12-31: Count charts from captured rows alone apart
 
 After you rerun a workbook, its scorecard page says for each chart whether it has a query or is

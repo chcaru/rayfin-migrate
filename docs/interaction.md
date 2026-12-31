@@ -342,8 +342,9 @@ State lives in `state/`:
   action by editing its declaration or the registration's list. It is built from the data plan's
   action record (`DataPlan.actions`: planned sources only, a mark's columns by pane number) and
   the semantic model's parameter actions. A target the plan does not serve is set to a state
-  that keeps no row, so its module shows the unserved notice by name. A parameter action writes
-  the parameter's existing input, so it adds no input, module or variant
+  that keeps no row, so its module shows the unserved notice by name. A parameter that nothing but
+  zones reads has an input only where a dashboard follows it, which needs something that sets it.
+  A parameter action writes its parameter's input and adds no module or variant
   (`state/parameterActions.ts`: the selected marks' values combined by the action's
   aggregation, `attr`, `sum`, `min`, `max` or `count`, then checked against the parameter's
   domain). The planner applies the same rule to a scenario's selection and checks the value it
@@ -382,8 +383,13 @@ State lives in `state/`:
   `filterSourceUnplanned` (the drawn source has no planned query) or `filterTargetNotDrawn` (no
   worksheet it filters is drawn from a planned query). The app leaves a filter action out as
   `selectionFieldAbsent` on a source whose click also sets a parameter, when no mark there carries
-  all its fields. A parameter action uses `parameterUnread` when nothing the app draws reads
-  the parameter. One that sets the parameter the same way from
+  all its fields. On a drawn source whose marks carry its field, an on-select parameter action uses
+  `parameterUnread` when the app has no input for its target parameter. The app has one only where
+  it can read the parameter's type and saved value, and where one of these reads it: a query, a
+  text zone, the title of a zone or worksheet, a parameter control, a reference line or band (also
+  on a worksheet that the app shows as a notice), or a dashboard that follows it for its zones. A
+  tooltip or mark label alone makes no input; it can show a saved alias, string or integer when
+  the parameter opens with that value. A parameter action that sets its parameter the same way from
   the same marks as another is not left out: the other is wired for it on that source, lists it
   in `standsFor`, and an info diagnostic names the pair (`parameterDuplicate`), since a selection
   applies the two once. A source the app draws as a placeholder has no marks to
@@ -571,8 +577,8 @@ Tableau's time for the same step.
 - What a selection across panes at different grains selects.
 - Whether an action's "keep filtered values" on clear needs anything beyond the last selection.
 - A set changed by an action as a `members` filter: unproven.
-- A parameter that shows, hides or swaps sheets is layout state, not a query input; it is
-  conditional rendering in the dashboard component and is designed with the layout work.
+- A parameter's effect on sheet visibility is layout state, not a query input. The app follows
+  it in two cases ([limits](user/limits.md), item 8); what the other cases need is open.
 - How many variants real workbooks need. In the samples the largest served module has 12 and
   one worksheet is above the bound of 16; a portfolio census should say more before the bound
   is fixed.
