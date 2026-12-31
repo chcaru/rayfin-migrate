@@ -1,9 +1,9 @@
-// The assembly input (`rfm_ir::app::AppInput`, version 22), as far as the assembler reads it. The JSON
+// The assembly input (`rfm_ir::app::AppInput`, version 23), as far as the assembler reads it. The JSON
 // Schema snapshot in `crates/ir/tests/snapshots/app_schema__app_input.snap` is the full contract; the
 // plans it embeds are carried through untyped except for the parts read here.
 
 /** Version of the assembly input this assembler reads. */
-export const APP_INPUT_VERSION = 22;
+export const APP_INPUT_VERSION = 23;
 
 export interface AppInput {
   readonly version: number;
@@ -783,6 +783,8 @@ export interface AppSelection {
   readonly layerPanes: readonly number[];
   /** The actions it applies, by export. */
   readonly actions: readonly string[];
+  /** The selection ends with the click: an action filters the clicked mark away. */
+  readonly once?: boolean;
 }
 
 export type CompareOp = 'eq' | 'ne' | 'lt' | 'le' | 'gt' | 'ge';

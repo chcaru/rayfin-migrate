@@ -592,7 +592,9 @@ export function actionsModule(
     if (input === undefined) throw new Error(`an action sets the input ${k}, which the app does not declare`);
     return input;
   };
-  const kit = new Set<string>(['selectOn']);
+  const once = selections.some((s) => s.once === true);
+  const registrars = [...(!once || selections.some((s) => s.once !== true) ? ['selectOn'] : []), ...(once ? ['selectOnce'] : [])];
+  const kit = new Set<string>(registrars);
   let usesFilters = false;
   let usesParameters = false;
   const declarations = actions.map((action) => {
@@ -689,15 +691,17 @@ export const ${action.export} = defineHighlightAction({
   const registrations = selections.map((selection) => {
     const sheet = sheetOf(selection.sheet);
     for (const name of selection.actions) if (!known.has(name)) throw new Error(`the selection of ${sheet.name} applies ${name}, which is not declared`);
-    return `${doc(`What selecting marks on '${sheet.name}' changes: each mark through the pane its layer draws (by layer: ${selection.layerPanes.join(', ')}).`)}
-export const ${selection.export} = selectOn(${str(sheet.domId)}, [${selection.layerPanes.join(', ')}], [${selection.actions.join(', ')}]);`;
+    const registrar = selection.once === true ? 'selectOnce' : 'selectOn';
+    const onceNote = selection.once === true ? ' The selection ends with the click: an action of the workbook filters the clicked mark away.' : '';
+    return `${doc(`What selecting marks on '${sheet.name}' changes: each mark through the pane its layer draws (by layer: ${selection.layerPanes.join(', ')}).${onceNote}`)}
+export const ${selection.export} = ${registrar}(${str(sheet.domId)}, [${selection.layerPanes.join(', ')}], [${selection.actions.join(', ')}]);`;
   });
   const imports = [`import { ${[...kit].sort().join(', ')} } from '${KIT}';`];
   if (usesFilters) imports.push(`import { filters } from './filters';`);
   if (usesParameters) imports.push(`import { parameters } from './parameters';`);
   return `${imports.join('\n')}
 
-${doc("The workbook's actions: what selecting marks on a chart changes. A filter action sets filters of `state/filters.ts` to the selected marks, a parameter action sets a parameter of `state/parameters.ts` from them; an action the app does not answer refuses the selection by name. Each `selectOn` registers a chart's actions so the selection store can apply them together.")}
+${doc(`The workbook's actions: what selecting marks on a chart changes. A filter action sets filters of \`state/filters.ts\` to the selected marks, a parameter action sets a parameter of \`state/parameters.ts\` from them; an action the app does not answer refuses the selection by name. Each ${registrars.map((name) => `\`${name}\``).join(' or ')} registers a chart's actions so the selection store can apply them together.`)}
 
 ${declarations.join('\n\n')}
 

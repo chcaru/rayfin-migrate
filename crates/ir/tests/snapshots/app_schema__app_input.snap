@@ -953,6 +953,10 @@ expression: "json_schema::<AppInput>()"
           },
           "type": "array"
         },
+        "once": {
+          "description": "Whether the selection ends with the click: an action of the workbook filters the clicked\nmark away, so the app runs the click's actions and then clears them.",
+          "type": "boolean"
+        },
         "sheet": {
           "$ref": "#/$defs/NodeId",
           "description": "The sheet."

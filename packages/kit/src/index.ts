@@ -383,6 +383,7 @@ export {
   refusedAction,
   SelectionScope,
   selectOn,
+  selectOnce,
   selectionState,
   useSelectOn,
   type ActionClearing,

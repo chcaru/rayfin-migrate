@@ -1,6 +1,8 @@
 //! The app's actions (`state/actions.ts`): the data plan's action record
 //! ([`rfm_ir::plan::ActionPlan`]) and the semantic model's on-select parameter actions, as each
 //! drawn source chart answers a selection of its marks.
+//! A chart whose workbook filters its own selected mark away from one literal to another runs its
+//! actions and clears them in the same click ([`selects_once`]).
 //!
 //! A filter action reads a mark through the pane its layer draws: the record says, pane by pane,
 //! which result columns carry the action's fields, and each becomes a key of the sheet's query
@@ -47,11 +49,14 @@ use rfm_ir::app::{
     AppParameter, AppParameterClearing, AppParameterSource, AppSelection, Blocker, Construct,
     DashboardModule, ParameterCombine, QueryModule, SheetModule, ZoneRender,
 };
+use rfm_ir::calc::Expr;
 use rfm_ir::plan::{
     ActionPlan, HighlightPlan, HighlightRefusal, HighlightTarget, Literal, PlanInput, ScalarType,
     SelectionSource, SourceGrain,
 };
-use rfm_ir::semantic::{ActionInfo, ActionType, ParameterClearing, Place, SemanticModel};
+use rfm_ir::semantic::{
+    ActionClearing, ActionInfo, ActionType, ParameterClearing, Place, ResolvedField, SemanticModel,
+};
 use rfm_ir::visual::WorksheetPlan;
 use rfm_ir::workbook::{Activation, Workbook};
 use rfm_ir::{Diagnostic, Diagnostics, NodeId, SupportLevel};
@@ -429,6 +434,7 @@ pub fn build(cx: &Context<'_>, values: &mut Namespace) -> Built {
                 .clone()
                 .unwrap_or_else(|| vec![0; layers]),
             actions,
+            once: selects_once(cx.model, &source.sheet.id),
         });
     }
     built
@@ -1245,7 +1251,14 @@ pub(crate) fn field_caption(model: &SemanticModel, id: &NodeId) -> String {
 /// Whether `sheet`'s marks carry a value of the action's source field: a use of the field on
 /// the rows or columns shelf or on a marks-card channel (`rfm_pipeline::scenario`'s rule).
 pub(crate) fn marks_carry(model: &SemanticModel, sheet: &NodeId, action: &ActionInfo) -> bool {
-    let (Some(ws), Some(source)) = (model.worksheet(sheet), action.source_field.as_ref()) else {
+    action
+        .source_field
+        .as_ref()
+        .is_some_and(|source| carries_field(model, sheet, source))
+}
+
+fn carries_field(model: &SemanticModel, sheet: &NodeId, source: &ResolvedField) -> bool {
+    let Some(ws) = model.worksheet(sheet) else {
         return false;
     };
     ws.usages.iter().any(|u| {
@@ -1257,6 +1270,43 @@ pub(crate) fn marks_carry(model: &SemanticModel, sheet: &NodeId, action: &Action
             _ => u.field.reference.name == source.reference.name,
         }
     })
+}
+
+/// Whether a filter action on `sheet` itself sends only literals to fields that always hold
+/// unlike ones and shows all values on clearing. Recognised by the fields, never by a caption.
+fn selects_once(model: &SemanticModel, sheet: &NodeId) -> bool {
+    let literal = |field: &ResolvedField| {
+        model
+            .field(field.field.as_ref()?)?
+            .calc
+            .as_ref()?
+            .expr
+            .as_ref()
+    };
+    model.actions.iter().any(|action| {
+        action.action_type == ActionType::Filter
+            && action.activation == Some(Activation::Select)
+            && action.clearing == Some(ActionClearing::ShowAll)
+            && !action.dashboard_target
+            && action.sources.contains(sheet)
+            && action.targets.contains(sheet)
+            && !action.mappings.is_empty()
+            && action.mappings.iter().all(|m| {
+                m.source.as_ref().is_some_and(|sent| {
+                    carries_field(model, sheet, sent)
+                        && matches!((literal(sent), literal(&m.target)), (Some(a), Some(b)) if unlike(a, b))
+                })
+            })
+    })
+}
+
+fn unlike(a: &Expr, b: &Expr) -> bool {
+    match (a, b) {
+        (Expr::Boolean(a), Expr::Boolean(b)) => a.value != b.value,
+        (Expr::Number(a), Expr::Number(b)) => a.as_f64() != b.as_f64(),
+        (Expr::String(a), Expr::String(b)) => a.value.to_lowercase() != b.value.to_lowercase(),
+        _ => false,
+    }
 }
 
 /// Whether the marks of the layer following `pane` carry a value of the action's source field:

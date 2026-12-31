@@ -946,7 +946,7 @@ fn dynamic_app_never_uses_the_static_query_seam() {
                 construct: "invented".into(), reason: "invented".into(),
             }),
             "selection" => app.selections.push(AppSelection {
-                sheet: id, export: "invented".into(), layer_panes: vec![], actions: vec![],
+                sheet: id, export: "invented".into(), layer_panes: vec![], actions: vec![], once: false,
             }),
             "request" => app.requests.push(rfm_ir::app::AppRequest {
                 name: "invented".into(), export: "invented".into(), dashboard: id, issuers: vec![],

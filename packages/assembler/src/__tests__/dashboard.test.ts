@@ -79,7 +79,7 @@ it('places a sheet zone inside the state of its show/hide button', () => {
     ],
   };
   const input: AppInput = {
-    version: 22, workbook: 'Example', app: { title: 'Example', package: 'example', connector: 'example', envPrefix: 'EXAMPLE' },
+    version: 23, workbook: 'Example', app: { title: 'Example', package: 'example', connector: 'example', envPrefix: 'EXAMPLE' },
     dashboards: [dashboard], sheets: [sheet], queries: [], diagnostics: [],
   };
   const source = dashboardModule(input, dashboard);

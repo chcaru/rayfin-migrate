@@ -35,7 +35,7 @@ use crate::visual::{
 use crate::{Diagnostics, NodeId};
 
 /// Version of the assembly input's shape. Bump on any change a consumer could observe.
-pub const APP_INPUT_VERSION: u32 = 22;
+pub const APP_INPUT_VERSION: u32 = 23;
 
 /// The assembly input of one workbook.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -2172,6 +2172,10 @@ pub struct AppSelection {
     pub layer_panes: Vec<usize>,
     /// The actions it applies, by export, in the order of [`AppInput::actions`].
     pub actions: Vec<String>,
+    /// Whether the selection ends with the click: an action of the workbook filters the clicked
+    /// mark away, so the app runs the click's actions and then clears them.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub once: bool,
 }
 
 /// A query module that reads inputs: the data plan's module

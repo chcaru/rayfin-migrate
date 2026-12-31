@@ -10,6 +10,35 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-31: Let a clicked mark go where the workbook filters it away
+
+Some dashboards have buttons whose mark must not stay selected. Their authors add a filter action
+that sends one constant to a field of the same chart that always holds another, most often TRUE to
+FALSE. The app applied it as a filter: after the click the chart was empty, and in some workbooks
+another chart went empty with it. On the one tried in a browser, with prepared answers in place of
+a data source, neither a click nor Escape brought the rows back.
+
+On rerun, the click runs the chart's actions, and then each is cleared: this filter opens again, a
+parameter keeps the value it was given unless the workbook says otherwise, a highlight ends, and
+another click on the same mark works again. If the app refuses one of the actions, it refuses the
+click as before, and nothing changes. After such clicks in three Tableau views (2026-12-30) no
+mark of the clicked chart was selected and its filter was open again.
+
+In the files of 300 public workbooks, 89 charts in 18 have such an action. The app registers a
+click on 73 of them in 16. It answers 64 in 14, of which 58 in 11 went empty before by the app
+inputs, and refuses the other 9. On 6 more in 4 workbooks it draws the chart but runs none of the
+click's actions, so the mark stays selected. It does not draw the other 10. No query and no
+opening page changes.
+
+This closes the limit, listed in the entry "Open floating show/hide panels that contain charts",
+that a click on a newly drawn year chart leaves that chart and the page's tab bar without rows; it
+is removed from that entry.
+
+**Regenerate saved assembly input.** This assembler accepts only app input version 23. `rayfin-migrate run` regenerates
+it and rebuilds the app. If you kept an `app-input.json` to assemble later, regenerate it from the workbook or with
+`rayfin-migrate power-bi app-input` from the Power BI project, then assemble and build again. Already-built apps do not
+need to be redeployed unless you want these changes in them.
+
 ## 2026-12-31: Open floating show/hide panels that contain charts
 
 On rerun, a show/hide button over floating zones is drawn even when the panel contains a chart
@@ -24,11 +53,6 @@ off. Complete apps rise from 53 to 54. Forty buttons are still not drawn: 27 sho
 only the dashboard as it opens, not the opened panel.
 G3 no longer expects a query from a closed chart shown only by a press:
 before, it could treat that chart as always visible when a scenario changed a value it reads.
-
-In one workbook a click on a newly drawn year chart sets the year but leaves that chart and the
-page's tab bar, which works before this change, without rows. In a browser, with prepared answers
-in place of a data source, a click in the chart's place, Escape, and closing and opening the panel
-did not bring them back. By the code, loading the page again does.
 
 If a click on a chart sets a parameter but none of its marks can answer a filter action of the
 same click, the app leaves that filter out on this chart and names it (`selectionFieldAbsent`), so

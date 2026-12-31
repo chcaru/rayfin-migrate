@@ -24,7 +24,7 @@ import { compileChart, createChartView } from './render.js';
 import { InputStore } from './state/inputs.js';
 import { defineParameterAction } from './state/parameterActions.js';
 import { enableStateProbe, type RfmStateProbe } from './state/probe.js';
-import { defineFilterAction, SelectionScope, selectOn, useSelectOn } from './state/selection.js';
+import { defineFilterAction, SelectionScope, selectOn, selectOnce, useSelectOn } from './state/selection.js';
 import { ImageZone, KpiCard, StyledLines, TextBlock } from './text.js';
 import { QueryProvider, useQuery, type QueryExecutor } from './useQuery.js';
 import { ValueCard } from './ValueCard.js';
@@ -442,6 +442,44 @@ describe('selection', () => {
     clickBar(0, true);
     expect(parameter.get()).toBe(2);
     expect(host.querySelector('[data-rfm-refusal]')?.textContent ?? '').toContain('2 distinct values');
+  });
+
+  it('shows no mark as selected after a click that an action filters away, and answers the same mark again', async () => {
+    enableStateProbe();
+    const store = new InputStore();
+    const parameter = store.define('series', {
+      id: 'parameter:series', caption: 'Series', type: 'string', domain: { kind: 'list', values: ['None', 'Trend', 'Season'] }, default: 'None',
+    });
+    const own = store.defineFilter('own', {
+      id: 'action:own', caption: 'Series', shape: 'members', valueTypes: ['string'], source: { kind: 'action' }, default: { kind: 'all' },
+    });
+    // A held mark on a continuous field alone would not prove whether selection dims a mark.
+    const series = field('series', 'string');
+    const data = ['Trend', 'Season'].map((series) => ({ series, units: 10 }));
+    const source = selectOnce('buttons', [0], [
+      defineFilterAction({ id: 'self', caption: 'Self', sources: { buttons: { 0: ['series'] } }, targets: [{ filter: own, clearing: 'showAll' }] }),
+      defineParameterAction({
+        id: 'set', caption: 'Set series', sources: { buttons: 'series' }, parameter, combine: 'attr', clearing: { kind: 'keep' },
+      }),
+    ], store);
+    function Buttons(): ReactElement {
+      const { selected, onSelect } = useSelectOn(source);
+      return (
+        <Chart id="buttons" data={data} columns={[f.units.continuous]} rows={[series.discrete]} width={300} height={200}
+          selected={selected} onSelect={onSelect}>
+          <Layer mark="bar" />
+        </Chart>
+      );
+    }
+    const lit = () => (globalThis as { __rfmState?: RfmStateProbe }).__rfmState?.highlights();
+    await renderChart(<Buttons />);
+    clickBar(0);
+    expect(parameter.get()).toBe('Trend');
+    expect(lit()).toEqual([{ chart: 'buttons', dimmed: false, rows: [] }]);
+    act(() => { store.set(parameter.id, 'Season'); });
+    clickBar(0);
+    expect(parameter.get()).toBe('Trend');
+    expect(own.get()).toEqual({ kind: 'all' });
   });
 
   it('answers every press when two charts set one parameter in turn', async () => {

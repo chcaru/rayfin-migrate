@@ -437,6 +437,21 @@ describe('the actions module', () => {
     expect(code).not.toContain('noDimension');
   });
 
+  it('uses the once registrar only on charts whose selection ends with the click', () => {
+    const mixed = actionsModule(actions, selections.map((s) => s.sheet === 'ws:a' ? { ...s, once: true } : s), sheets, inputs);
+    expect(mixed.split('\n')[0]).toBe("import { defineFilterAction, defineParameterAction, refusedAction, selectOn, selectOnce } from '@rayfin-migrate/kit';");
+    expect(mixed).toContain("export const barsSelection = selectOnce('bars', [1, 2], [a, p]);");
+    expect(mixed).toContain("export const mapSelection = selectOn('map', [0], [aRefused]);");
+    const once = actionsModule(actions, selections.map((s) => ({ ...s, once: true })), sheets, inputs);
+    expect(once.split('\n')[0]).toBe("import { defineFilterAction, defineParameterAction, refusedAction, selectOnce } from '@rayfin-migrate/kit';");
+    expect(once).toContain("export const mapSelection = selectOnce('map', [0], [aRefused]);");
+    const ends = 'The selection ends with the click: an action of the workbook filters the clicked mark away. */';
+    expect(mixed).toContain(`(by layer: 1, 2). ${ends}\nexport const barsSelection`);
+    expect(mixed).toContain('(by layer: 0). */\nexport const mapSelection');
+    expect(mixed).toContain('Each `selectOn` or `selectOnce` registers');
+    expect(once).toContain('Each `selectOnce` registers');
+  });
+
   it('emits the semantic target and fields without needing a drawn sheet for the target', () => {
     const mapped = actions.map((a) => a.kind === 'filter' ? {
       ...a, targets: [{ filter: 'byRegion', clearing: 'excludeAll' as const, target: 'ws:T/A', fields: ['field:target-region'] }],

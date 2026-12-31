@@ -9,7 +9,7 @@ import { defineHighlightAction, HighlightStore, highlights } from './highlights.
 import { inputs, InputStore, InputValueError } from './inputs.js';
 import { defineParameterAction, type ParameterClearing } from './parameterActions.js';
 import { enableStateProbe, type RfmStateProbe } from './probe.js';
-import { defineFilterAction, memberLiteral, refusedAction, SelectionScope, selectOn, useSelectOn, type ActionClearing, type FilterActionTarget, type SelectionAction, type SelectionSource } from './selection.js';
+import { defineFilterAction, memberLiteral, refusedAction, SelectionScope, selectOn, selectOnce, useSelectOn, type ActionClearing, type FilterActionTarget, type SelectionAction, type SelectionSource } from './selection.js';
 
 const s = (value: string): Literal => ({ kind: 'string', value });
 const i = (value: number): Literal => ({ kind: 'integer', value });
@@ -180,6 +180,32 @@ describe('filter actions', () => {
     expect(both([])).toBeUndefined();
   });
 
+  it('lets the clicked mark go when an action filters it away: the filter opens again and the parameter stays', () => {
+    const { st, zone, breakdown } = store();
+    const own = defineFilterAction({ id: 'a7', caption: 'By zone', sources: { bars: { 0: ['zone'] } }, targets: [{ filter: zone, clearing: 'showAll' }] });
+    const parameter = defineParameterAction({ id: 'a8', caption: 'Set breakdown', sources: { bars: 'zone' }, parameter: breakdown, combine: 'attr', clearing: { kind: 'keep' } });
+    const filtered = vi.fn();
+    st.subscribe([zone.id], filtered);
+    const onSelect = selectionHandler(selectOnce('bars', [0], [own, parameter], st));
+    expect(onSelect([{ zone: 'a' }])).toBeUndefined();
+    expect(breakdown.get()).toBe('a');
+    expect(zone.get()).toEqual({ kind: 'all' });
+    expect(filtered).not.toHaveBeenCalled();
+  });
+
+  it('answers such a click in the stores of the app when the registration names none', () => {
+    const own = inputs.defineFilter('own-default', {
+      id: 'action:own-default', caption: 'Own', shape: 'members', valueTypes: ['string'], source: { kind: 'action' }, default: { kind: 'all' },
+    });
+    const other = inputs.defineFilter('kept-default', {
+      id: 'action:kept-default', caption: 'Kept', shape: 'members', valueTypes: ['string'], source: { kind: 'action' }, default: { kind: 'all' },
+    });
+    const action = defineFilterAction({ id: 'self-default', caption: 'Self', sources: { bars: { 0: ['zone'] } }, targets: [{ filter: own, clearing: 'showAll' }, { filter: other, clearing: 'keepFiltered' }] });
+    expect(selectionHandler(selectOnce('bars', [0], [action]))([{ zone: 'a' }])).toBeUndefined();
+    expect(own.get()).toEqual({ kind: 'all' });
+    expect(other.get()).toEqual({ kind: 'in', values: [s('a')] });
+  });
+
   it('reads a boolean carried as text', () => {
     expect(memberLiteral('boolean', 'true')).toEqual({ kind: 'boolean', value: true });
     expect(memberLiteral('boolean', 'True')).toEqual({ kind: 'boolean', value: true });
@@ -233,6 +259,7 @@ describe('selection across a dashboard', () => {
     sheets = Object.keys(actions),
     layerPanes: Record<string, number[]> = {},
     coSources?: readonly (readonly string[])[],
+    once: readonly string[] = [],
   ) {
     const read = new Map<string, ReturnType<typeof useSelectOn>>();
     function Sheet({ source }: { source: SelectionSource }) {
@@ -240,7 +267,7 @@ describe('selection across a dashboard', () => {
       useLayoutEffect(() => { read.set(source.chart, { selected, onSelect }); }, [source, selected, onSelect]);
       return null;
     }
-    const sources = Object.entries(actions).map(([chart, as]) => selectOn(chart, layerPanes[chart] ?? [0], as, st, h));
+    const sources = Object.entries(actions).map(([chart, as]) => (once.includes(chart) ? selectOnce : selectOn)(chart, layerPanes[chart] ?? [0], as, st, h));
     const root = createRoot(document.createElement('div'));
     roots.push(root);
     function render(sheets: readonly string[], coSources?: readonly (readonly string[])[]) {
@@ -265,6 +292,92 @@ describe('selection across a dashboard', () => {
       render,
     };
   }
+
+  function setsBreakdown(chart: string, parameter: ReturnType<typeof store>['breakdown'], clearing: ParameterClearing<'string'> = { kind: 'keep' }) {
+    return defineParameterAction({ id: `set-${chart}`, caption: 'Set', sources: { [chart]: 'zone' }, parameter, combine: 'attr', clearing });
+  }
+
+  it('holds no selection on a sheet whose only action filters the mark away', () => {
+    const st = new InputStore();
+    const own = target(st, 'own', 'c');
+    const app = dashboard(st, new HighlightStore(), { c: [action('self', ['c'], [own])] }, ['c'], {}, undefined, ['c']);
+    const filtered = vi.fn();
+    st.subscribe([own.filter.id], filtered);
+    expect(app.select('c', east)).toBeUndefined();
+    expect(app.selection('c')).toEqual([]);
+    expect(own.filter.get()).toEqual(all);
+    expect(filtered).not.toHaveBeenCalled();
+  });
+
+  it('leaves each action of such a click in the state its own clearing says', () => {
+    const { st, breakdown } = store();
+    const h = new HighlightStore();
+    const own = target(st, 'own', 'c');
+    const second = target(st, 'second', 't');
+    const kept = target(st, 'kept', 'u', ['field:zone'], 'keepFiltered');
+    const none = target(st, 'none', 'v', ['field:zone'], 'excludeAll');
+    const app = dashboard(st, h, {
+      c: [action('self', ['c'], [own, second]), action('real', ['c'], [kept, none]), setsBreakdown('c', breakdown, { kind: 'assign', value: 'All' }), light(h, ['c'])],
+    }, ['c'], {}, undefined, ['c']);
+    st.set(breakdown.id, 'b');
+    expect(app.select('c', [{ zone: 'a' }])).toBeUndefined();
+    expect(own.filter.get()).toEqual(all);
+    expect(second.filter.get()).toEqual(all);
+    expect(kept.filter.get()).toEqual(only('a'));
+    expect(none.filter.get()).toEqual(empty);
+    expect(breakdown.get()).toBe('All');
+    expect(h.selection('illuminated')).toBeUndefined();
+  });
+
+  it('changes nothing on such a click when an action beside it refuses', () => {
+    const { st, breakdown } = store();
+    const h = new HighlightStore();
+    const own = target(st, 'own', 'c');
+    const refused = refusedAction({ id: 'no', caption: 'Highlight', reason: 'actionClearing: not said' });
+    const app = dashboard(st, h, {
+      c: [action('self', ['c'], [own]), setsBreakdown('c', breakdown, { kind: 'assign', value: 'All' }), refused],
+      x: [setsBreakdown('x', breakdown), light(h, ['x'])],
+    }, ['c', 'x'], {}, undefined, ['c']);
+    app.select('x', [{ zone: 'b' }]);
+    expect(app.select('c', [{ zone: 'a' }])).toBe('Highlight: actionClearing: not said');
+    app.render(['c', 'x']);
+    expect(own.filter.get()).toEqual(all);
+    expect(breakdown.get()).toBe('b');
+    expect(app.selection('x')).toEqual([{ zone: 'b' }]);
+    expect(h.selection('illuminated')).toEqual([{ zone: 'b' }]);
+  });
+
+  it('lets go of an older selection that set the same parameter on such a click, and leaves the other sheets their marks', () => {
+    const { st, breakdown } = store();
+    const t = target(st, 'other', 'y');
+    const app = dashboard(st, new HighlightStore(), {
+      c: [action('self', ['c'], [target(st, 'own', 'c')]), setsBreakdown('c', breakdown)],
+      x: [setsBreakdown('x', breakdown)],
+      y: [action('other', ['y'], [t])],
+    }, ['c', 'x', 'y'], {}, undefined, ['c']);
+    app.select('x', [{ zone: 'b' }]);
+    app.select('y', east);
+    expect(app.selection('x')).toEqual([{ zone: 'b' }]);
+    expect(app.select('c', [{ zone: 'a' }])).toBeUndefined();
+    expect(breakdown.get()).toBe('a');
+    expect(app.selection('c')).toEqual([]);
+    expect(app.selection('x')).toEqual([]);
+    expect(app.selection('y')).toEqual(east);
+    expect(t.filter.get()).toEqual(only('East'));
+  });
+
+  it('lets go of the mark of another source of the action that such a click clears', () => {
+    const st = new InputStore();
+    const own = target(st, 'own', 'c');
+    const self = action('self', ['c', 'x'], [own]);
+    const app = dashboard(st, new HighlightStore(), { c: [self], x: [self] }, ['c', 'x'], {}, undefined, ['c']);
+    app.select('x', east);
+    expect(own.filter.get()).toEqual(only('East'));
+    expect(app.selection('x')).toEqual(east);
+    expect(app.select('c', [{ zone: 'a' }])).toBeUndefined();
+    expect(own.filter.get()).toEqual(all);
+    expect(app.selection('x')).toEqual([]);
+  });
 
   it('keeps the selection callback on an equal dashboard render and rebinds it when the group changes', () => {
     const app = dashboard(new InputStore(), new HighlightStore(), { c: [], x: [] }, ['c', 'x'], {}, [['c', 'x']]);

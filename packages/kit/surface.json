@@ -1455,6 +1455,10 @@
     },
     {
       "bump": "minor",
+      "what": "selectOnce: added"
+    },
+    {
+      "bump": "minor",
       "what": "selectVariant: added"
     },
     {

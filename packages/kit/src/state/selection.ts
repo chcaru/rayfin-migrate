@@ -2,9 +2,10 @@
  * Actions: what selecting marks on a source sheet does to the app's inputs. `state/actions.ts`
  * declares each action of the workbook (a filter action with {@link defineFilterAction}, a
  * parameter action with `defineParameterAction`, one the app does not answer with
- * {@link refusedAction}) and registers each source chart with {@link selectOn}. A chart commits
+ * {@link refusedAction}) and registers each source chart with {@link selectOn} or {@link selectOnce}. A chart commits
  * its selection through {@link useSelectOn}, applying its actions to the store as one change.
  * When any action refuses the selection, nothing changes and the chart shows why.
+ * If the workbook filters the clicked mark away, {@link selectOnce} clears each action in the same change.
  *
  * A filter action reads a mark through the pane that drew it: each pane of a source carries the
  * action's fields as result columns (the tuple, in the action's order, shared by every target),
@@ -241,6 +242,8 @@ export interface SelectionSource {
   readonly chart: string;
   readonly layerPanes: readonly number[];
   readonly actions: readonly SelectionAction[];
+  /** The selection ends with the click: an action filters the clicked mark away. */
+  readonly once?: boolean;
 }
 
 interface SelectionRegistration {
@@ -382,11 +385,16 @@ class SelectionStore {
         for (const [id, value] of entry.writes) writes.set(id, value);
         brushes.push(...entry.brushes);
       }
+      const once = sheet.source.once === true;
+      for (const { action } of once ? own : []) {
+        for (const [id, value] of action.changes(chart, [])) writes.set(id, value);
+        brushes.push(...(action.highlights?.(chart, []) ?? []));
+      }
       if (writes.size > 0) this.inputs.setMany([...writes]);
       if (brushes.length > 0) sheet.highlightStore.apply(brushes);
       this.released = released;
       for (const other of cleared) this.selections.delete(other);
-      if (selection.length > 0) this.selections.set(chart, selection);
+      if (selection.length > 0 && !once) this.selections.set(chart, selection);
       this.changed();
       return undefined;
     } catch (error) {
@@ -424,7 +432,7 @@ export function SelectionScope({ children, sheets, coSources }: DashboardSelecti
 export function useSelectOn(source: SelectionSource): { readonly selected: Selection; readonly onSelect: SelectHandler } {
   const scope = useContext(dashboardScope);
   const state = sourceStores.get(source);
-  if (state === undefined) throw new Error('a selection source must be registered with selectOn');
+  if (state === undefined) throw new Error('a selection source must be registered with selectOn or selectOnce');
   const { chart } = source;
   const selected = useSyncExternalStore(state.subscribe, () => state.selection(chart));
   const onSelect = useCallback<SelectHandler>((selection, marks) => state.commit(chart, scope, selection, marks), [chart, scope, state]);
@@ -439,9 +447,24 @@ export function selectOn(
   store: InputStore = inputs,
   highlightStore: HighlightStore = highlights,
 ): SelectionSource {
+  return register({ chart, layerPanes, actions }, store, highlightStore);
+}
+
+/** As {@link selectOn}, for a chart whose click an action filters away: each action takes its clearing state after the click. */
+export function selectOnce(
+  chart: string,
+  layerPanes: readonly number[],
+  actions: readonly SelectionAction[],
+  store: InputStore = inputs,
+  highlightStore: HighlightStore = highlights,
+): SelectionSource {
+  return register({ chart, layerPanes, actions, once: true }, store, highlightStore);
+}
+
+function register(source: SelectionSource, store: InputStore, highlightStore: HighlightStore): SelectionSource {
   const state = selectionStore(store);
-  const source = Object.freeze({ chart, layerPanes, actions });
-  state.sheets.set(chart, { source, highlightStore });
+  Object.freeze(source);
+  state.sheets.set(source.chart, { source, highlightStore });
   sourceStores.set(source, state);
   return source;
 }

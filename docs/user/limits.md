@@ -94,6 +94,15 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
     a click and still be the selected one, for example when only a measure on its size has changed.
     In the one Tableau view measured (2026-12-29), a second click on a button whose look had changed
     only cleared the selection, and the parameter kept its value.
+    Some marks let go as soon as they are clicked, as in Tableau: the workbook filters the clicked
+    chart from one constant to another so that no mark stays selected. The click runs the chart's
+    actions and then clears each one: a filter or a parameter as the workbook says, while a
+    highlight has no such setting in the app and ends with the click that starts it. Another click
+    on the same mark runs them again. In three Tableau views (2026-12-30) no mark of the clicked
+    chart was selected after such a click and its filter was open again; in one of them the rows
+    were read too. A click that also filters by a real value or starts a highlight was not seen
+    there. If the app refuses one of the actions, it refuses the click and nothing changes. On a
+    chart where it has left out all of the click's actions, the mark stays selected.
 
 ## What is not verified
 

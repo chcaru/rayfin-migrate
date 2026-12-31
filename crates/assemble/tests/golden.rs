@@ -7178,6 +7178,323 @@ fn with_parameter_action_as(activation: &str, clear: &str) -> rfm_ir::app::AppIn
 }
 
 #[test]
+fn workbook_self_filter_registers_the_chart_even_under_an_unrelated_caption() {
+    let once = self_filter_registrations(SelfFilter::default());
+    assert_eq!(once, ["ws:Sales by Region"]);
+}
+
+#[test]
+fn workbook_self_filter_does_not_register_inapplicable_actions() {
+    for (name, variant) in [
+        (
+            "the same boolean",
+            SelfFilter {
+                to: "true",
+                ..SelfFilter::default()
+            },
+        ),
+        (
+            "the same number",
+            SelfFilter {
+                datatype: "real",
+                from: "1",
+                to: "1.0",
+                ..SelfFilter::default()
+            },
+        ),
+        (
+            "the same text ignoring case",
+            SelfFilter {
+                datatype: "string",
+                from: "&quot;a&quot;",
+                to: "&quot;A&quot;",
+                ..SelfFilter::default()
+            },
+        ),
+        (
+            "a nonconstant target",
+            SelfFilter {
+                to: "[Region] = &quot;East&quot;",
+                ..SelfFilter::default()
+            },
+        ),
+        (
+            "keep filtered",
+            SelfFilter {
+                show_all: false,
+                ..SelfFilter::default()
+            },
+        ),
+        (
+            "a different sheet",
+            SelfFilter {
+                target: "Totals",
+                ..SelfFilter::default()
+            },
+        ),
+        (
+            "the dashboard",
+            SelfFilter {
+                target: "Overview",
+                ..SelfFilter::default()
+            },
+        ),
+        (
+            "on hover",
+            SelfFilter {
+                hover: true,
+                ..SelfFilter::default()
+            },
+        ),
+        (
+            "sent field not on the marks",
+            SelfFilter {
+                carried: false,
+                ..SelfFilter::default()
+            },
+        ),
+    ] {
+        assert!(self_filter_registrations(variant).is_empty(), "{name}");
+    }
+}
+
+#[test]
+fn workbook_self_filter_recognises_unlike_numbers_and_text() {
+    for (datatype, from, to) in [
+        ("real", "0", "1"),
+        ("string", "&quot;a&quot;", "&quot;b&quot;"),
+    ] {
+        let once = self_filter_registrations(SelfFilter {
+            datatype,
+            from,
+            to,
+            ..SelfFilter::default()
+        });
+        assert_eq!(once, ["ws:Sales by Region"], "{datatype}");
+    }
+}
+
+#[test]
+fn workbook_self_filter_needs_its_own_click_and_only_such_pairs() {
+    let twb = self_filter_workbook(&SelfFilter::default());
+    let clicked = "worksheet='Sales by Region' />\n           <link";
+    let target = "value='Sales by Region' /></command>";
+    for (name, from, to) in [
+        (
+            "a real pair beside it",
+            "[Calc_Yes]~na&gt;'",
+            "[Calc_Yes]~na&gt;&amp;%5Bfederated.golden%5D.%5BRegion%5D~s0=&lt;[federated.golden].[Region]~na&gt;'",
+        ),
+        (
+            "another chart's click",
+            clicked,
+            "worksheet='Totals' />\n           <link",
+        ),
+        (
+            "from the tooltip menu",
+            "<activation auto-clear='true' type='on-select' />\n           <source",
+            "<activation auto-clear='true' />\n           <source",
+        ),
+        (
+            "no value on clearing",
+            target,
+            "value='Sales by Region' /><param name='on-empty' value='none' /></command>",
+        ),
+        (
+            "a nonconstant source",
+            "formula='TRUE' />",
+            "formula='[Region] = &quot;East&quot;' />",
+        ),
+    ] {
+        let changed = twb.replace(from, to);
+        assert_ne!(changed, twb, "{name}");
+        assert!(once_registrations(changed).is_empty(), "{name}");
+    }
+    let all_fields = String::from_utf8(read("golden-orders.twb"))
+        .unwrap()
+        .replacen("value='Totals' />", "value='Sales by Region' />", 1);
+    assert!(once_registrations(all_fields).is_empty(), "all fields");
+}
+
+fn once_registrations(twb: String) -> Vec<String> {
+    let (prepared, capture) = prepare_twb(twb);
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let chart = "ws:Sales by Region";
+    assert!(input.selections.iter().any(|s| s.sheet.as_str() == chart));
+    input
+        .selections
+        .iter()
+        .filter(|s| s.once)
+        .map(|s| s.sheet.as_str().to_owned())
+        .collect()
+}
+
+struct SelfFilter<'a> {
+    datatype: &'a str,
+    from: &'a str,
+    to: &'a str,
+    target: &'a str,
+    show_all: bool,
+    hover: bool,
+    carried: bool,
+}
+
+impl Default for SelfFilter<'_> {
+    fn default() -> Self {
+        Self {
+            datatype: "boolean",
+            from: "TRUE",
+            to: "FALSE",
+            target: "Sales by Region",
+            show_all: true,
+            hover: false,
+            carried: true,
+        }
+    }
+}
+
+fn self_filter_workbook(case: &SelfFilter<'_>) -> String {
+    let columns = [("Calc_Yes", case.from), ("Calc_No", case.to)]
+        .map(|(name, formula)| {
+            format!(
+                "<column datatype='{}' name='[{name}]' role='dimension' type='nominal'>\
+                <calculation class='tableau' formula='{formula}' /></column>",
+                case.datatype
+            )
+        })
+        .concat();
+    let instances = ["Calc_Yes", "Calc_No"]
+        .map(|name| format!("<column-instance column='[{name}]' derivation='None' name='[none:{name}:nk]' pivot='key' type='nominal' />"))
+        .concat();
+    let clearing = if case.show_all {
+        " auto-clear='true'"
+    } else {
+        ""
+    };
+    let activation = if case.hover { "on-hover" } else { "on-select" };
+    let target = case.target;
+    let action = format!(
+        "<action caption='By Region' name='[Action2_Self]'>
+           <activation{clearing} type='{activation}' />
+           <source dashboard='Overview' type='sheet' worksheet='Sales by Region' />
+           <link caption='By Region' delimiter=',' escape='\\' expression='tsl:{}?%5Bfederated.golden%5D.%5BCalc_No%5D~s0=&lt;[federated.golden].[Calc_Yes]~na&gt;' include-null='true' multi-select='true' url-escape='true' />
+           <command command='tsc:tsl-filter'><param name='target' value='{target}' /></command>
+         </action></actions>",
+        target.replace(' ', "%20"),
+    );
+    let mut twb = String::from_utf8(read("golden-orders.twb"))
+        .unwrap()
+        .replacen("<extract count=", &format!("{columns}<extract count="), 1)
+        .replacen("</actions>", &action, 1);
+    let start = twb.find("<worksheet name='Sales by Region'>").unwrap();
+    let end = start + twb[start..].find("</worksheet>").unwrap();
+    let mut sheet = twb[start..end].replacen(
+        "</datasource-dependencies>",
+        &format!("{columns}{instances}</datasource-dependencies>"),
+        1,
+    );
+    if case.carried {
+        sheet = sheet.replacen(
+            "<mark class='Bar' />",
+            "<mark class='Bar' /><encodings><lod column='[federated.golden].[none:Calc_Yes:nk]' /></encodings>",
+            1,
+        );
+    }
+    twb.replace_range(start..end, &sheet);
+    twb
+}
+
+fn self_filter_registrations(case: SelfFilter<'_>) -> Vec<String> {
+    use rfm_ir::semantic::{ActionClearing, ActionType, Place};
+    use rfm_ir::workbook::Activation;
+
+    let target = case.target;
+    let (prepared, capture) = prepare_twb(self_filter_workbook(&case));
+    let model = &prepared.model;
+    let action = model
+        .actions
+        .iter()
+        .find(|a| a.caption.as_deref() == Some("By Region"))
+        .unwrap();
+    assert_eq!(action.action_type, ActionType::Filter);
+    assert_eq!(
+        action.activation,
+        Some(if case.hover {
+            Activation::Hover
+        } else {
+            Activation::Select
+        })
+    );
+    assert_eq!(
+        action.clearing,
+        Some(if case.show_all {
+            ActionClearing::ShowAll
+        } else {
+            ActionClearing::KeepFiltered
+        })
+    );
+    let [source] = action.sources.as_slice() else {
+        panic!("unexpected sources: {:?}", action.sources)
+    };
+    assert_eq!(source.as_str(), "ws:Sales by Region");
+    assert_eq!(action.dashboard_target, target == "Overview");
+    if action.dashboard_target {
+        assert!(action.targets.contains(source));
+    } else {
+        assert_eq!(
+            action
+                .targets
+                .iter()
+                .map(|id| id.as_str())
+                .collect::<Vec<_>>(),
+            [format!("ws:{target}")]
+        );
+    }
+    let [pair] = action.mappings.as_slice() else {
+        panic!("unexpected mappings: {:?}", action.mappings)
+    };
+    let sent = pair.source.as_ref().and_then(|f| f.field.as_ref()).unwrap();
+    let received = pair.target.field.as_ref().unwrap();
+    for (id, name, formula) in [
+        (sent, "[Calc_Yes]", case.from),
+        (received, "[Calc_No]", case.to),
+    ] {
+        let field = model.field(id).unwrap();
+        assert_eq!(field.name, name);
+        assert_eq!(
+            field.calc.as_ref().unwrap().formula,
+            formula.replace("&quot;", "\"")
+        );
+    }
+    assert_eq!(
+        model.worksheet(source).unwrap().usages.iter().any(|u| {
+            matches!(
+                u.place,
+                Place::Rows | Place::Columns | Place::Encoding { .. }
+            ) && u.field.field.as_ref() == Some(sent)
+        }),
+        case.carried
+    );
+
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    assert!(
+        input
+            .sheets
+            .iter()
+            .any(|s| s.id == *source && s.chart.is_some())
+    );
+    assert!(input.selections.iter().any(|s| s.sheet == *source));
+    input
+        .selections
+        .iter()
+        .filter(|s| s.once)
+        .map(|s| s.sheet.as_str().to_owned())
+        .collect()
+}
+
+#[test]
 fn a_selection_applies_the_sources_filter_and_parameter_actions_together() {
     use rfm_ir::app::{AppAction, AppParameterClearing, ParameterCombine};
     use rfm_ir::plan::Literal;

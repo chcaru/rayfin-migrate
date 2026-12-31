@@ -335,8 +335,8 @@ State lives in `state/`:
   a parameter action sets a parameter from a field of the selected mark; a set action replaces,
   adds to or removes from a set's members (not built). The file declares each action with the
   library's `defineFilterAction` or `defineParameterAction` (its sources with the result columns
-  each pane's marks carry, its targets and its clearing), and one `selectOn` registration per
-  source chart. Each source sheet imports its registration by name and passes it to `useSelectOn`,
+  each pane's marks carry, its targets and its clearing), and one `selectOn` or `selectOnce`
+  registration per source chart. Each source sheet imports its registration by name and passes it to `useSelectOn`,
   which returns its controlled selection and commit callback. Commits apply the selection, inputs
   and highlights together. A developer changes an
   action by editing its declaration or the registration's list. It is built from the data plan's
@@ -363,7 +363,11 @@ State lives in `state/`:
   sets a parameter also clears the selection of another sheet of the dashboard that had set it, when
   each action of that sheet either sets a parameter that keeps its value on clearing or starts a
   highlight the selected sheet starts too. A deselect does not restore released filters; selecting
-  on their sources again reapplies them. Each source the
+  on their sources again reapplies them. A chart uses `selectOnce` when a filter action on select
+  targets the chart itself and not a whole dashboard, sends only literals to fields that hold
+  unlike ones (TRUE to FALSE, say) and shows every value on clearing, and the chart's marks carry
+  the sent field. Unless an action refuses it, its click runs every action and then clears each
+  one, in one change, so no mark stays selected. Each source the
   app draws lists unwired actions or parts as omissions (ASM0406) named for why: on hover
   (`activationHover`), from the tooltip menu (`activationMenu`, which the workbook writes with
   no activation type) or one the tool does not know (`activationUnknown`); a URL,
