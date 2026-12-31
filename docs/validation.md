@@ -113,7 +113,7 @@ the missing plan blocks the check, never a pass.
 An input with neither or both page shapes is reported by every gate as `noRender` with the
 page-shape message, so its steps never settle and are run again on every run.
 
-**Two modes for the render gates.** G4a, G4b and G4c run on the app twice: in fixture mode, where every query is answered with the rows Tableau showed, and in live mode, where the app's own queries run on the deployed model ([how](architecture.md#assembly)). Fixture mode isolates the visual path; live mode checks the two paths joined. Two further checks belong to the join:
+**Two modes for the render gates.** G4a, G4b and G4c can run in fixture mode, where queries are answered with the rows Tableau showed when those rows are available, and in live mode, where the app's own queries run on the deployed model ([how](architecture.md#assembly)). Fixture mode isolates the visual path; live mode checks the two paths joined. Fixture mode can also draw and judge a chart whose query the tool did not write, if the capture holds its rows; the scorecard page counts such charts apart ([reading a result](user/reading-results.md)). Two further checks belong to the join:
 
 | Check | Compares | Catches |
 |---|---|---|

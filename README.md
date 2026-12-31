@@ -96,7 +96,7 @@ not authorship ([CONTRIBUTING.md](CONTRIBUTING.md)).
 ## Status
 
 This section was last updated with the changelog entry
-[Open floating panels controlled by a Tableau parameter][latest-merge] (2026-12-31); later changes are
+[Count charts from captured rows alone apart][latest-merge] (2026-12-31); later changes are
 listed above that entry. The Tableau results below are for public workbooks, not your portfolio,
 and each row gives the date and the set it was measured on.
 
@@ -109,7 +109,7 @@ and each row gives the date and the set it was measured on.
 | Values (2,583 ready) | **2,375 right; 20 wrong** | 2026-12-19, 135 workbooks |
 | Other ready worksheets | 117 not judged; 65 held; 6 refused | 2026-12-19, 135 workbooks |
 | Sample worksheets planned | 106 of 116 | 2026-12-23, 8 live samples |
-| Sample worksheets drawn | 112 drawn; 4 placeholders | 2026-12-23, 8 live samples |
+| Sample worksheets drawn | 112 drawn: 106 with a query, 6 from captured rows alone; 4 placeholders | 2026-12-23, 8 live samples |
 | Sample values (106 ready) | 97 right; 0 wrong | 2026-12-23, 8 live samples |
 | Other ready sample worksheets | 8 not judged; 1 held | 2026-12-23, 8 live samples |
 | Sample workbooks wholly migrated | 2 of 8 | 2026-12-23, 8 live samples |
@@ -117,17 +117,17 @@ and each row gives the date and the set it was measured on.
 | Sample value gate (G1) | 5 pass; 1 fails; 2 not evaluable | 2026-12-23, 8 live samples |
 | Sample formats (G2) | 7 pass; 1 not evaluable | 2026-12-23, 8 live samples |
 | Sample interactions (G3) | 1 passes; 7 not evaluable | 2026-12-23, 8 live samples |
-| Sample chart bindings (G4a) | 4 pass; 1 fails; 3 not evaluable | 2026-12-23, 8 samples, fixtures |
+| Sample chart bindings (G4a) | 4 pass; 1 fails, on a chart from captured rows alone; 3 not evaluable | 2026-12-23, 8 samples, fixtures |
 | Sample layout (G4b) | 4 pass; 4 fail | 2026-12-23, 8 live samples |
 | Sample load speed (G5) | not run | 2026-12-23, 8 live samples |
 | Sample rendering (G4c) | 1 passes; 6 fail; 1 not evaluable | 2026-12-23, 8 live samples |
-| Failing rendered checks (G4c) | 94 across 6 samples | 2026-12-23, 8 live samples |
+| Failing rendered checks (G4c) | 94 across 6 samples; 4 in the places of charts from captured rows alone | 2026-12-23, 8 live samples |
 | Sample code health (G6) | 8 pass | 2026-12-23, 8 live samples |
 
 A run with the data can refuse some of the worksheets planned without the data when a key
 repeats or text differs only in case.
 
-[latest-merge]: CHANGELOG.md#2026-12-31-open-floating-panels-controlled-by-a-tableau-parameter
+[latest-merge]: CHANGELOG.md#2026-12-31-count-charts-from-captured-rows-alone-apart
 
 The planning and assembly counts come from a 2026-12-30 paired offline census of the same
 300 public Tableau workbooks with maps off. Both builds produced the same data plans. The
@@ -139,6 +139,12 @@ hides in Tableau and that the app keeps as it opens.
 To count as wholly migrated as planned, every worksheet a viewer can reach must also plan,
 including published tabs and worksheets inside tooltips. The census does not judge tooltip
 contents or visual fidelity.
+
+A chart **from captured rows alone** is one the converter built without writing its query. A run on
+fixtures draws and judges it from the rows captured from Tableau, where the capture holds them; the
+finished app shows a notice in its place until someone writes the query. Without the 6 such charts,
+the sample that fails G4a would be not evaluable, and the same samples would pass and fail G4b and
+G4c.
 
 The 135-workbook rerun against Tableau has not been repeated since 2026-12-19. Of the 20
 worksheets the value gate marked wrong, 18 had a column the gate could not map, 1 was compared to

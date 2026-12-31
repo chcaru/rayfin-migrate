@@ -531,6 +531,7 @@ in that comparison. An action can leave more than one omission.
 | Live string and number functions can use the database's rules | `LEN`, `LEFT`, `MID`, `RIGHT`, `TRIM` and its variants, `UPPER`, `LOWER`, `PROPER`, `ASCII`, `CHAR` and `ROUND` can compute differently on a live connection. For example, SQL Server's `LEN` ignores trailing spaces. `CLOCK` states the time zone for extracts only. Check which mappings are justified when Tableau does not read from Hyper, and refuse by name where they are not. | needs conformance evidence | `crates/plan/src/functions.rs`, `crates/plan/src/expr/calls.rs` | planned |
 | A worksheet's text collation has no list of checked languages | Relationship keys now refuse languages not on their list; the worksheet rule reads a collation with the strict parser but has no corresponding list. Check the language before assuming the case rule applies. | [#26](https://github.com/chcaru/rayfin-migrate/issues/26) remains open | `crates/plan/src/planner/collation.rs` | planned with [#27](https://github.com/chcaru/rayfin-migrate/issues/27) |
 | Text comparisons can ignore case where the plan compares exactly | The plan compares text exactly for `=`, `<>`, `CONTAINS`, `STARTSWITH`, `ENDSWITH`, `FIND`, `FINDNTH`, `REPLACE`, `SPLIT`, and group and set membership. Under a declared `_S2`, on an extract, group membership was observed to ignore case; it is not known whether declaring `_S2` made the difference. Capture `=` and `CONTAINS` under `_S2`, set membership under `_S2`, and group membership under `binary`. Map only what the checked languages and values support; a lower-cased value is not a general collation key outside plain ASCII. Where refusing by count is cheaper, count values equal to a literal ignoring case but not exactly. Align the function catalog and the comparison, group and collation notes with the resulting rule. | observation and limits in [#28](https://github.com/chcaru/rayfin-migrate/issues/28) | `crates/plan/src/functions.rs`, `crates/plan/src/expr/operators.rs`, `crates/plan/src/expr/groups.rs`, `crates/plan/src/planner/collation.rs` | planned with the worksheet collation rule |
+| Kind of chart in the other reports | The gates' own report files, the portfolio and `pull-request.md` count charts with a query and charts from captured rows alone together. Name the kind there too, and count the failed checks on legends that show such a chart's rows. | On the eight samples, 6 of 112 drawn worksheets; one sample's G4a reads 19 of 23, with 3 passes and the failure on such charts. | `crates/ir/src/gates/g4.rs`, `crates/validate/src/gates/g4`, `crates/run/src/portfolio.rs`, `crates/run/src/score.rs` | open |
 
 The map figures in these rows are from the earlier map measurements. The worksheet census
 above does not measure the effect of turning on `--experimental-maps`.
@@ -589,8 +590,10 @@ Contribute the workbook and its capture (it must be yours to publish); the rule 
   story). Found since and settled: a line and an area over one discrete header, split by a colour,
   are padded and pass live; a line over two discrete headers with a colour and a detail is
   refused at run as `areaPaddingNeeded` ([CHANGELOG.md](../CHANGELOG.md)).
-- A worksheet that did not plan sends no request; its sheet says the view is not migrated yet,
-  and G4a and G4b report it as `notPlanned` ([CHANGELOG.md](../CHANGELOG.md)).
+- On live data, a worksheet that did not plan but still has a chart sends no request; its sheet
+  says the view is not migrated yet, and G4a and G4b can report it as `notPlanned`
+  ([CHANGELOG.md](../CHANGELOG.md)). On fixtures it can be drawn from the captured rows, where
+  there are any, and judged.
 - A capture one day behind: a worksheet that reads the clock is also planned a day earlier. A
   pass at the capture's time is a pass; a fail that passes at the earlier reading is a pass
   (`clockMatchedEarlier`); a fail with a different plan that cannot be judged at the earlier

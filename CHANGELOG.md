@@ -10,6 +10,26 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-31: Count charts from captured rows alone apart
+
+After you rerun a workbook, its scorecard page says for each chart whether it has a query or is
+drawn from captured rows alone. For a worksheet it wrote no query for, the converter can still draw
+the chart in a run on fixtures, from the rows captured from Tableau, and G4a, G4b and G4c judge it
+like any other. The finished app shows a notice in its place, so a pass there is not a chart that a
+viewer gets. The page now counts both kinds under its gates, with the failed checks in the places of
+the second, and `fleet run --fixture-only` prints the same counts over its workbooks
+([reading a result](docs/user/reading-results.md)).
+
+No generated app, gate outcome or failed check changes, and `scorecard.json` has no new field. The
+page of a run made before this change is not rewritten. The gates' own report files, the portfolio
+and `pull-request.md` do not name the kind yet.
+
+Of the 112 worksheets drawn in the eight sample workbooks, 106 have a query and 6 are from captured
+rows alone. On fixtures, the only failed G4a check is on one of those 6, and 16 of the 105 failed
+G4c checks are in their places; in the run on Fabric of 2026-12-23 it was 4 of 94. None of the
+failed G4b checks is. That the finished app shows the notice is held by tests; it was not watched in
+a browser for this entry.
+
 ## 2026-12-31: Open floating panels controlled by a Tableau parameter
 
 After you rerun a workbook, a panel that floats directly on a dashboard can open over the page when

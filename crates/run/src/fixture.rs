@@ -18,6 +18,7 @@ use serde::Serialize;
 
 use crate::Error;
 use crate::batch::run_dir;
+use crate::drawn::Charts;
 
 /// The gates a fixture-only run evaluates, in the order they are reported.
 pub const FIXTURE_GATES: [(GateId, Option<DataMode>); 7] = [
@@ -421,6 +422,8 @@ fn differ(sample: &mut SampleChange, a: &RunScorecard, b: &RunScorecard) {
 pub struct Tally {
     /// Per gate (`g4a/fixture`), the count of each outcome word.
     pub gates: BTreeMap<String, BTreeMap<String, usize>>,
+    /// The charts those gates judged, with a query and from captured rows alone.
+    pub charts: Charts,
     /// Samples whose run finished.
     pub finished: usize,
     /// Samples whose run finished, by what their data was planned on ([`basis`]).
@@ -430,7 +433,8 @@ pub struct Tally {
 }
 
 impl Tally {
-    /// One line per fixture gate, then one per sample that did not finish.
+    /// One line per fixture gate, then one per kind of chart, then one per sample that did not
+    /// finish.
     #[must_use]
     pub fn lines(&self) -> Vec<String> {
         let mut lines = vec![NOT_A_VERDICT.to_owned()];
@@ -458,6 +462,7 @@ impl Tally {
                 }
             ));
         }
+        lines.extend(self.charts.lines().iter().map(|l| format!("  {l}")));
         for (id, why) in &self.unfinished {
             lines.push(format!("  {id}: did not finish: {why}"));
         }
@@ -477,6 +482,7 @@ pub fn tally(dir: &Path) -> Result<Tally, Error> {
             Ok(card) => {
                 t.finished += 1;
                 *t.planned_on.entry(basis(&card).to_owned()).or_default() += 1;
+                t.charts.add(&card);
                 for (gate, mode) in FIXTURE_GATES {
                     let word = outcome_word(self::card(&card, gate, mode).and_then(|c| c.outcome));
                     *t.gates
@@ -738,6 +744,107 @@ mod tests {
                     .to_owned()
             ),
             "{lines:?}"
+        );
+    }
+
+    /// A drawn worksheet of a scorecard: `dax` says whether the app's query for it is written, `zone`
+    /// is its place on a page.
+    fn chart(name: &str, layer: &str, dax: bool, g4a: &str, zone: &str) -> Value {
+        json!({"worksheet": name, "planned": dax, "dax": dax, "component": name, "layer": layer,
+               "g4aFixture": g4a,
+               "tooltips": {"status": "agreeing", "compared": 1, "agreeing": 1, "differing": 0,
+                            "hovered": 1, "zones": [zone]}})
+    }
+
+    fn chart_lines(dir: &Path) -> Vec<String> {
+        let mut lines = tally(dir).unwrap().lines();
+        let gate = lines.iter().rposition(|l| l.starts_with("  g")).unwrap();
+        lines.split_off(gate + 1)
+    }
+
+    #[test]
+    fn charts_from_captured_rows_alone_are_counted_apart_over_the_batch() {
+        let dir = tempfile::tempdir().unwrap();
+        let fixture = Some("fixture");
+        sample(
+            dir.path(),
+            "a",
+            PASSING,
+            &[
+                ("g4a", fixture, "Levels", "labelText"),
+                ("g4b", fixture, "Page/levels", "zoneRect"),
+                ("g4c", fixture, "Page/levels", "markColours"),
+                ("g4c", fixture, "Page/levels", "guideColours"),
+                ("g4c", fixture, "Second/levels", "axes"),
+                ("g4c", Some("live"), "Page/levels", "text"),
+                // In the places of other charts and of a placeholder, and no picture check.
+                ("g4a", fixture, "Levels of sales", "labelText"),
+                ("g4c", fixture, "Page/sales", "axes"),
+                ("g4b", fixture, "Page/map", "placeholder"),
+                ("modules", None, "Levels", "module:text"),
+            ],
+        );
+        let mut levels = chart("Levels", "grammar", false, "fail", "Page/levels");
+        // The plan holds a module, and the app's query was still not written.
+        levels["module"] = json!("partial");
+        levels["tooltips"]["zones"] = json!(["Page/levels", "Second/levels"]);
+        let worksheets = json!([
+            chart("Sales", "grammar", true, "pass", "Page/sales"),
+            levels,
+            chart("Map", "placeholder", false, "notEvaluable", "Page/map"),
+            // Planned, and not in the app.
+            {"worksheet": "Elsewhere", "planned": true, "dax": true},
+        ]);
+        patch(dir.path(), "a", "worksheets", &worksheets);
+        sample(dir.path(), "b", PASSING, &[]);
+        let worksheets = json!([
+            chart("Detail", "composite", true, "notEvaluable", "Page/detail"),
+            chart("Totals", "composite", false, "pass", "Page/totals"),
+        ]);
+        patch(dir.path(), "b", "worksheets", &worksheets);
+        // An accepted deviation is still a failed check.
+        let checks = json!([{"gate": "g4a", "mode": "fixture", "subject": "Totals", "check": "axes",
+                             "message": "m", "accepted": {"reason": "r", "acceptedBy": "p"}}]);
+        patch(dir.path(), "b", "failedChecks", &checks);
+        assert_eq!(
+            chart_lines(dir.path()),
+            [
+                "  charts with a query: 2 (G4a on fixtures: pass 1, notEvaluable 1)",
+                "  charts from captured rows alone: 2 (G4a on fixtures: pass 1, fail 1); failed \
+                 checks in their places: g4a/fixture 2, g4b/fixture 1, g4c/fixture 3, g4c/live 1; \
+                 the finished app shows a notice in place of each",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_chart_whose_record_does_not_say_is_of_neither_kind() {
+        let dir = tempfile::tempdir().unwrap();
+        sample(dir.path(), "a", PASSING, &[]);
+        let mut worksheets = json!([
+            chart("A", "grammar", true, "pass", "Page/a"),
+            chart("B", "grammar", false, "pass", "Page/b"),
+            chart("C", "grammar", true, "pass", "Page/c"),
+            chart("D", "grammar", false, "pass", "Page/d"),
+        ]);
+        // No layer: G6 did not read the app. No tooltips: no record of the chart's places.
+        for n in 0..2_usize {
+            worksheets[n].as_object_mut().unwrap().remove("layer");
+            worksheets[n + 2]
+                .as_object_mut()
+                .unwrap()
+                .remove("tooltips");
+        }
+        // Judged on live data alone.
+        worksheets[3]["g4aLive"] = worksheets[3]["g4aFixture"].take();
+        patch(dir.path(), "a", "worksheets", &worksheets);
+        assert_eq!(
+            chart_lines(dir.path()),
+            [
+                "  charts with a query: 0",
+                "  charts from captured rows alone: 0",
+                "  charts of a kind not said: 4 (G4a on fixtures: pass 3, not run 1)",
+            ]
         );
     }
 }

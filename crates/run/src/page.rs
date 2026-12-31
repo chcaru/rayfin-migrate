@@ -11,6 +11,8 @@ use rfm_ir::gates::{
     RunScorecard, ScorecardSource, SpeedTail, StepStatus,
 };
 
+use crate::drawn;
+
 pub(crate) const STYLE: &str = "\
 body{font:14px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;color:#1b1b1b;margin:0 auto;max-width:72rem;padding:1.5rem}\
 h1{font-size:1.5rem;margin:0 0 .25rem}h2{font-size:1.1rem;margin:2rem 0 .5rem;border-bottom:1px solid #ddd;padding-bottom:.25rem}\
@@ -469,6 +471,11 @@ fn gates(h: &mut String, card: &RunScorecard) {
         );
     }
     let _ = writeln!(h, "</tbody></table>");
+    let mut charts = drawn::Charts::default();
+    charts.add(card);
+    for line in charts.lines() {
+        let _ = writeln!(h, "<p>{}</p>", esc(&line));
+    }
 }
 
 /// Every check that failed, and whether a person accepted it; then the accepted-deviation
@@ -720,7 +727,7 @@ fn worksheets(h: &mut String, card: &RunScorecard) {
         });
         let _ = writeln!(
             h,
-            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td class=\"n\">{}</td>\
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}{}</td><td class=\"n\">{}</td>\
              <td class=\"n\">{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td>\
              <td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
             esc(&w.worksheet),
@@ -742,6 +749,7 @@ fn worksheets(h: &mut String, card: &RunScorecard) {
                 (Some(c), None) => c.clone(),
                 _ => String::new(),
             }),
+            drawn::kind(w).map_or_else(String::new, |kind| format!(", {kind}")),
             w.rows.map(|r| r.to_string()).unwrap_or_default(),
             w.query_ms.map(|m| format!("{m} ms")).unwrap_or_default(),
             badge(w.g1),
@@ -1514,6 +1522,35 @@ mod tests {
         assert!(page.contains(&format!("style-src '{}'", base64_sha::style_hash(STYLE))));
         assert!(page.contains("not the deployed path"));
         assert_eq!(page.matches("<style>").count(), 1);
+    }
+
+    #[test]
+    fn the_page_says_which_charts_are_from_captured_rows_alone() {
+        let chart = |name: &str, dax: bool, g4a: &str| {
+            serde_json::json!({
+                "worksheet": name, "planned": dax, "dax": dax, "component": name,
+                "layer": "grammar", "g4aFixture": g4a,
+                "tooltips": {"status": "switchedOff", "compared": 0, "agreeing": 0,
+                             "differing": 0, "hovered": 1, "zones": [format!("Page/{name}")]},
+            })
+        };
+        let mut card = card();
+        assert!(!render(&card).contains("captured rows"));
+        card.worksheets = serde_json::from_value(serde_json::json!([
+            chart("Sales", true, "pass"),
+            chart("Levels", false, "fail"),
+        ]))
+        .unwrap();
+        let page = render(&card);
+        for said in [
+            "</tbody></table>\n<p>charts with a query: 1 (G4a on fixtures: pass 1)</p>\n\
+             <p>charts from captured rows alone: 1 (G4a on fixtures: fail 1); failed checks in \
+             their places: none; the finished app shows a notice in place of each</p>\n",
+            "<td>Sales (grammar), with a query</td>",
+            "<td>Levels (grammar), from captured rows alone</td>",
+        ] {
+            assert!(page.contains(said), "{said}\n{page}");
+        }
     }
 
     #[test]

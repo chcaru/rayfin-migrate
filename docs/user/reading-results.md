@@ -40,7 +40,7 @@ that definition.
 | Term | Meaning | Defined in |
 |---|---|---|
 | **planned** (a worksheet "plans") | The tool emits the worksheet's query and refuses nothing in it. A worksheet that does not plan has one or more **blockers**: named planner constructs such as `measureNames`. | the blocker registry, `crates/plan/src/blockers.rs` |
-| **drawn** | The app's dashboard draws the worksheet with a component, not a **placeholder**. An **omission** names a recognized gap in what the app draws or does, such as `legend` on a sheet or `zoneVisibility` on a dashboard. | `Construct` in `crates/ir/src/app.rs` |
+| **drawn** | The app's dashboard draws the worksheet with a component, not a **placeholder**. A drawn worksheet can still lack a query; the finished app then shows a notice in its place. An **omission** names a recognized gap in what the app draws or does, such as `legend` on a sheet or `zoneVisibility` on a dashboard. | `Construct` in `crates/ir/src/app.rs` |
 | **ready** | Drawn with a component and planned with a generated query, or blocked only by something the run finds in the staged data. Ready is the tool's own claim, from the workbook, that it can migrate the worksheet. | `Truth` in `crates/run/src/portfolio.rs` |
 | **right** | Ready, and gate G1 passes: the query returns Tableau's numbers for that worksheet, row by row, on at least one row. | same |
 | **pass** (truth table) | Right, and its tooltips pass: compared and agreeing with Tableau's, or switched off on both sides. A right worksheet whose tooltips differ is `fail`; one whose tooltips were not compared is `tooltipsNotJudged`. | `verdict` in the same file |
@@ -120,6 +120,23 @@ Definitions: `GateId` in `crates/ir/src/gates/run.rs`. G3, G4a, G4b and G4c each
 - `fixture`: the app draws from Tableau's captured rows.
 - `live`: the app queries the deployed model.
 
+A run on fixtures can also draw a worksheet that the tool wrote no query for. The scorecard page
+therefore names two kinds of chart, in the **Drawn as** column and under the **Gates** table:
+
+- **with a query**: the finished app asks the deployed model for the chart's rows. The query can
+  still fail there or be refused, and then the app shows a message instead of the chart.
+- **from captured rows alone**: the tool wrote no query. A run on fixtures draws the chart from the
+  rows captured from Tableau, if the capture holds them, and judges it like any other. The finished
+  app shows a notice in its place, so a pass says how the chart would look, not that a viewer gets
+  it. Someone can
+  [write the query](after-migration.md#finish-a-worksheet-the-tool-did-not-convert). A later run
+  still counts the chart here, because these counts are of the app as the tool wrote it.
+
+For the second kind the page also counts the failed G4a, G4b and G4c checks in the charts' places. A
+legend has a place of its own and is not counted there. **Of a kind not said** means that the
+scorecard does not hold what tells the two apart, for example because G6 did not read the app.
+`fleet run --fixture-only` prints the same counts over its workbooks.
+
 A worksheet's own tab has no size in the workbook. In a run, its page takes the size at which the
 rendered view read the worksheet by itself: as a tab of the published view or, in a view taken with
 `oracle evidence --whole-workbook`, at its own address or at that of a dashboard that shows it. A
@@ -198,7 +215,7 @@ On the 8 sample workbooks, in the live run of 2026-12-23:
 - Formatted values (G2) match on the 7 samples where they could be compared. The build check (G6)
   passes on 8 of 8.
 - The strict visual comparison (G4c) passes on 1 of the 7 samples it could compare. It found 94
-  failing checks on the other 6.
+  failing checks on the other 6, 4 of them in the places of charts from captured rows alone.
 - Layout (G4b) passes on 4 of the 8.
 
 No sample passes every gate. No number that could be compared is wrong; the look is not yet
@@ -207,7 +224,8 @@ identical, and the scorecard names every failed check.
 To see which checks failed:
 
 1. Open `scorecard.html` in the run's output directory. Its **Gates** section gives each gate's
-   outcome per mode. Its **Failed checks** section lists every check that failed.
+   outcome per mode and, under the table, how many charts have a query and how many are from
+   captured rows alone. Its **Failed checks** section lists every check that failed.
 2. Or read `scorecard.json`. Its `result` and `failures` fields (one line per failing gate) give
    the summary, and `failedChecks` lists the checks. Each failed check names its gate, mode,
    subject and check, and carries a message:

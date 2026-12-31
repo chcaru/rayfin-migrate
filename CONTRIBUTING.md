@@ -94,7 +94,9 @@ Two kinds of change show more:
    `<before>` is the same command's output on the build without the change. It builds and renders
    each app from its capture alone and compares the gates that use Tableau's own rows as fixtures
    (G6, G2, the modules gate, G4a, G4b, G4c and G3): per workbook, each gate whose outcome changed
-   and each failed check gained (`+`) or lost (`-`). Quote its summary line in the pull request;
+   and each failed check gained (`+`) or lost (`-`). It compares charts with a query and charts from
+   captured rows alone alike; the lines printed before it count the two apart
+   ([reading a result](docs/user/reading-results.md)). Quote its summary line in the pull request;
    a gate that got worse makes it exit 1 and is explained or fixed before the change lands. It
    judges no data and nothing live, so a sample never passes on it; it is the check that runs
    first, not instead of a batch on Fabric. It reads the samples' captures and rendered views from

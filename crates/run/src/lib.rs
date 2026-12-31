@@ -23,6 +23,7 @@ mod coordinates;
 pub mod data;
 pub mod deploy;
 pub mod deps;
+pub mod drawn;
 pub mod fingerprint;
 pub mod fixture;
 pub mod fleet;
