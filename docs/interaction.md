@@ -379,7 +379,9 @@ State lives in `state/`:
   (`activationHover`), from the tooltip menu (`activationMenu`, which the workbook writes with
   no activation type) or one the tool does not know (`activationUnknown`); a URL,
   navigation or set action (`urlAction`, `navigationAction`, `setAction`), or a kind the tool does
-  not know (`actionTypeUnknown`). A highlight without a plan record uses `highlightAction`.
+  not know (`actionTypeUnknown`). A navigation action written as a `nav-action` element is not
+  read: the extract stage reports the element (`TWB0101`) and no source names it. A highlight
+  without a plan record uses `highlightAction`.
   A drawn source missing from a record uses `highlightSourceUnplanned`, unless the plan refuses
   the whole action. All-field or date-time highlights use `highlightAllFields`, unresolved fields
   use `highlightField`,

@@ -10,6 +10,47 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2027-01-01: Read an action that starts from every sheet
+
+After you rerun a workbook, an action whose source is every worksheet of the workbook (it names no
+dashboard, worksheet or data source) starts from each of them except the ones the workbook leaves
+out. Before, the tool read no worksheet for such an action, and the app neither wired it nor named
+it. Where a worksheet of the app can start such an action, the app wires it, refuses it or names why
+it leaves it out, as for any other action ([interaction](docs/interaction.md)). Where one sets a
+parameter that shows or hides zones, the dashboard can now follow that parameter by the same rules
+as before ([limits](docs/user/limits.md), item 8).
+A navigation action written as a `nav-action` element is the exception: the tool does not read it,
+whatever its source, and no worksheet of the app names it. One in the census starts from every sheet
+and is not counted below.
+
+In the offline census of 300 public workbooks, nine apps change. Of 26 such actions, 14 are now
+wired, two are refused by name and seven are left out by name; for three, no worksheet of the app
+can start them, and the app does not name them. Five dashboards in two workbooks now follow a
+parameter for their zones, and four worksheets in those zones can draw when the parameter changes.
+No worksheet is added or lost at opening. The two refused actions are setters of one parameter on
+one worksheet, where no action was wired before. Their app was counted complete while they went
+unnamed, and its offline assembly now ends as incomplete with exit code 1; no other workbook's
+assembly outcome changes. Complete apps fall from 54 to 53 with maps off and from 62 to 61 with maps
+on. No worksheet's planned query text changes. Existing placeholders name an action they did not
+name before at 13 placements with maps off and 12 with maps on. With maps off, 17 dashboards in ten
+workbooks have a switch whose mark is released when it hides its own worksheet, up from 12
+dashboards in eight workbooks. In four workbooks, the remainder files of 34 worksheets also list
+what these actions read.
+
+In a browser with prepared answers, three pairs of marks switched and returned across three pages,
+and a panel opened and closed on both its pages. Full returns left the page as it opened, without
+Reset; the two switches on one page worked together, but seven charts had no prepared answer while
+both were switched, so what those charts draw then was not seen (the app has a query for each of
+them in that state). The switches are in one workbook, where four of them stand on four pages, in 16
+places. In 12 of those places the app does not draw the mark that switches back on that page, and
+one switch has no such mark on any page. A click there can change charts on that page or only on
+other pages. In another workbook four setters can leave a tile without its number and have no clear
+mark in the app. The app's Reset button returns each of these pages to its opening state. In the app
+the switches lack the colour that shows their state in Tableau, and the mark that closes the panel
+is a small ring instead of an X. Separately, native clicks in two public Tableau workbooks confirmed
+nine of the 14 newly wired actions, including the two setters that opened and closed the panel. The
+app walks used captured rows, not a live comparison with Tableau.
+
 ## 2027-01-01: Reset goes when the author's own way back has been taken
 
 Some authors build a switch from two worksheets. A click on the first sets a parameter that shows

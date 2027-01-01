@@ -1655,6 +1655,12 @@ impl Pass<'_> {
                     .filter(|sheet| sheet.datasources.iter().any(|d| &d.name == datasource))
                     .map(|sheet| sheet.id.clone()),
             );
+        } else if source.kind.as_deref() == Some("all")
+            && source.worksheet.is_none()
+            && source.dashboard.is_none()
+        {
+            let ids = sheet_ids.values();
+            sources.extend(ids.filter(|id| !excluded.contains(*id)).cloned());
         }
         let default_datasource = source.datasource.clone();
         let mut info = ActionInfo {

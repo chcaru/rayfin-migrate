@@ -79,6 +79,78 @@ fn codes_on(node: &NodeId) -> Vec<&'static str> {
         .collect()
 }
 
+fn url_source(source: &str) -> Vec<NodeId> {
+    let action = format!(
+        "<action name='[source-test]'><activation type='on-select' />{source}\
+         <link expression='https://example.invalid/' /></action>"
+    );
+    let xml = FIXTURE.replacen("  <actions>", &format!("  <actions>\n{action}"), 1);
+    let raw = read(Cursor::new(xml.as_bytes()), "Book.twb", &Limits::default()).unwrap();
+    resolve(&extract(&raw).unwrap().workbook)
+        .model
+        .actions
+        .into_iter()
+        .find(|a| a.id == id("action:source-test"))
+        .expect("the URL fixture was read")
+        .sources
+}
+
+#[test]
+fn workbook_action_source_reads_every_nonexcluded_worksheet_once() {
+    assert_eq!(
+        url_source("<source type='all' />"),
+        [
+            "ws:Detail",
+            "ws:Main",
+            "ws:Orphan",
+            "ws:Popup",
+            "ws:Storied"
+        ]
+        .map(id),
+        "all-source URL without exclusions must include every worksheet"
+    );
+    assert_eq!(
+        url_source(
+            "<source type='all'><exclude-sheet name='Main' /><exclude-sheet name='Main' />\
+             <exclude-sheet name='Popup' /><exclude-sheet name='Missing' /></source>"
+        ),
+        ["ws:Detail", "ws:Orphan", "ws:Storied"].map(id),
+        "all-source URL must include each nonexcluded worksheet once"
+    );
+}
+
+#[test]
+fn only_an_unnamed_all_action_source_reads_the_workbook() {
+    for source in ["", "<source type='sheet' />"] {
+        assert!(
+            url_source(source).is_empty(),
+            "a URL source that is not all must not expand to the workbook: {source:?}"
+        );
+    }
+}
+
+#[test]
+fn named_all_action_sources_do_not_fall_back_to_the_workbook() {
+    assert!(
+        url_source("<source type='all' worksheet='Main'><exclude-sheet name='Main' /></source>")
+            .is_empty(),
+        "all-source URL with a named worksheet must not expand to the workbook"
+    );
+    assert!(
+        url_source("<source type='all' dashboard='Missing' />").is_empty(),
+        "all-source URL with a named dashboard must not expand to the workbook"
+    );
+    assert_eq!(
+        url_source("<source type='all' datasource='federated.targets' />"),
+        ["ws:Storied"].map(id),
+        "all-source URL with a named data source must keep that data source's worksheets"
+    );
+    assert!(
+        url_source("<source type='unknown' />").is_empty(),
+        "a URL whose source type is unknown must not expand to the workbook"
+    );
+}
+
 #[test]
 fn diagnostics_are_exactly_the_planted_defects() {
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
