@@ -126,4 +126,14 @@ describe('render', () => {
     const code = sheetModule(omitted, query, render(omitted, query), []);
     expect(code).toContain("reasons={['Layout: no layout for this chart', 'Action: the action `Go` is left out (sourceNotDrawn): …']}");
   });
+
+  it('says on the chart that a reference line is left out, and nothing of another omission', () => {
+    const bars = sheet({ rows: [{ kind: 'continuous', field: 'sales' }], layers: [layer('bar')] });
+    const code = (construct: 'referenceLine' | 'actions'): string => {
+      const drawn: SheetModule = { ...bars, omissions: [{ construct: 'actions', detail: 'left out' }, { construct, detail: 'left out' }] };
+      return sheetModule(drawn, query, render(drawn, query), []);
+    };
+    expect(code('referenceLine')).toContain(' omission="A line or label is missing; the scale may differ."');
+    expect(code('actions')).not.toContain('omission=');
+  });
 });

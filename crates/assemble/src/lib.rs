@@ -803,6 +803,7 @@ impl<'a> Builder<'a> {
                     .as_ref()
                     .and_then(map::Prepared::authored_coordinates),
                 map: prepared.is_some(),
+                planned: planned.is_some(),
             },
             &mut chart::Names {
                 values: &mut self.values,
@@ -980,6 +981,7 @@ impl<'a> Builder<'a> {
                 .chain(over_budget)
                 .chain(map_layers)
                 .chain(map_images)
+                .chain(lowered.omissions)
                 .chain(self.actions_omissions(plan))
                 .collect()
         } else {

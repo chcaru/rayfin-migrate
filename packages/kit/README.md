@@ -105,6 +105,7 @@ listed per prop below.
 | `data` | `readonly Row[]` | required | The query's rows, in query order (the default member order). |
 | `rows`, `columns` | `ShelfItem[]` | `[]` | The shelves: discrete pills first (outer to inner), then continuous pills or one `dualAxis(...)`. |
 | `title` | `string \| readonly Paragraph[]` | none | Chart title, drawn above the plot: a string in the text style of `TextBlock` (10pt, `#333333`), or paragraphs of styled runs as for `TextBlock`. The plot gets the height left below it. |
+| `omission` | `string` | none | What Tableau shows and this chart does not, in the app's words; see below. |
 | `selectBy` | `Field[]` | discrete shelf dimensions, then color, size, shape, detail fields | Fields a selected mark reports. |
 | `onSelect` | `(s: Selection) => void` | none | Selection callback, see [Selection](#selection-and-highlight). |
 | `selected` | `Selection` | own selection | Controlled highlight. |
@@ -148,12 +149,19 @@ than the chart, so a chart lower than about 12 px cuts its text from below, and 
 the number cannot be read. Without such rows there is no line, and the tiles have the whole height
 below the title.
 
+What the app leaves out: the chart says its `omission` on one line of 16 px under its title, or at
+its top without one, in an element marked `data-rfm-omission`. The assembler writes it when a chart
+is drawn without a reference line. The plot is that much lower; where that would leave it less than
+12 px, it keeps its height and the line lies over its top. A narrow chart cuts the words with an
+ellipsis. The line is part of the chart's description, so that a screen reader can read it out. A
+chart that fails has none.
+
 ### ScrollingTable
 
 A `Chart` whose rows scroll as Tableau scrolls a sheet sized standard or to its width: the same
 props, plus `rowHeight` (default `DEFAULT_ROW_HEIGHT`, 21 px: assumed, not measured against
 Tableau). When every row fits it renders exactly a `Chart`. Otherwise it shows the rows that fit
-the height (less the column headers, axes and title), each row header combination at the fixed
+the height (less the column headers, axes, title and `omission`), each row header combination at the fixed
 row height (it can be lower in the last window, down to one line of text), with a vertical scroll bar,
 and draws only the rows in view, so what it draws does not grow with the rows. The rows shelf must
 be discrete fields only (a folded Measure Names

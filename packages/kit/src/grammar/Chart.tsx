@@ -119,6 +119,11 @@ export interface ChartProps {
    * styled runs as a {@link TextBlock} takes them, from the same base style.
    */
   title?: string | readonly Paragraph[] | undefined;
+  /**
+   * What Tableau shows and this chart does not, in the app's words: said on a line of 16 px under
+   * the title, which the plot gives up unless that leaves it less than 12 px.
+   */
+  omission?: string | undefined;
   /** Fields a selected mark reports. Default: the dimensions used discretely on shelves, color, size, shape and detail. */
   selectBy?: readonly Field[] | undefined;
   /**
@@ -521,8 +526,9 @@ export function Chart(props: ChartProps): ReactElement {
     return rows.flatMap((r) => sizes.filter((size) => !hasTile(r[size]))).length;
   }, [bounded]);
   const noteHeight = untiled > 0 ? NOTE_LINE : 0;
+  const omissionHeight = props.omission && height - (titleHeight ?? 0) - NOTE_LINE - noteHeight >= MIN_PLOT ? NOTE_LINE : 0;
   // At least 1 px above the note: Vega-Lite draws a height of 0 at its default of 300 px.
-  const plotHeight = titleHeight === null ? null : Math.max(noteHeight > 0 ? 1 : 0, height - titleHeight - noteHeight);
+  const plotHeight = titleHeight === null ? null : Math.max(noteHeight > 0 ? 1 : 0, height - titleHeight - omissionHeight - noteHeight);
   // A computed member order is taken from all the rows, so that the part drawn is ordered as the whole is.
   const wholeViewRows = useContext(OrderRowsContext) ?? undefined;
   const orderRows = wholeViewRows ?? data;
@@ -601,7 +607,7 @@ export function Chart(props: ChartProps): ReactElement {
       if (missingFonts.length > 0) log.warnings.push(fontWarning(missingFonts));
       const c = await (scrollClip === null
         ? compileToFit(desc, bounded.rows, width, plotHeight, standard, orderRows, drawnTotals, wholeViewRows)
-        : compileScrollTail(desc, bounded.rows, width, plotHeight, standard, orderRows, drawnTotals, Math.max(0, scrollClip - (titleHeight ?? 0)), wholeViewRows));
+        : compileScrollTail(desc, bounded.rows, width, plotHeight, standard, orderRows, drawnTotals, Math.max(0, scrollClip - (titleHeight ?? 0) - omissionHeight), wholeViewRows));
       latest = c;
       log.warnings.push(...c.warnings);
       if (disposed) return;
@@ -655,7 +661,7 @@ export function Chart(props: ChartProps): ReactElement {
       el.replaceChildren();
     };
     // descKey stands for the description (compared by content, not identity); describeError derives from it.
-  }, [id, zone, descKey, bounded, drawnTotals, orderRows, wholeViewRows, width, plotHeight, standard, scrollClip, titleHeight]);
+  }, [id, zone, descKey, bounded, drawnTotals, orderRows, wholeViewRows, width, plotHeight, standard, scrollClip, titleHeight, omissionHeight]);
 
   const onMarkClick = (view: View, event: ScenegraphEvent, item: unknown): void => {
     const c = compiledRef.current;
@@ -773,6 +779,8 @@ export function Chart(props: ChartProps): ReactElement {
 
   const announcement = compiled && focus >= 0 ? describeRow(compiled, focus) : '';
   const failure = describeError ?? error;
+  const omission = failure ? undefined : props.omission;
+  const notes = [omission && `${liveId}-omission`, untiled > 0 && !failure && `${liveId}-note`, liveId].filter(Boolean);
   return (
     <div
       className={className}
@@ -782,12 +790,17 @@ export function Chart(props: ChartProps): ReactElement {
       role="group"
       aria-roledescription="chart"
       aria-label={titleContent.current?.text.replace(/\s+/g, ' ').trim() || id}
-      aria-describedby={untiled > 0 && !failure ? `${liveId}-note ${liveId}` : liveId}
+      aria-describedby={notes.join(' ')}
       onKeyDown={onKeyDown}
       onBlur={() => setFocus(-1)}
       {...(failure ? { 'data-rfm-error': failure } : {})}
     >
       {title && titleRuns ? <TitleView paragraphs={title} resolved={titleRuns} innerRef={titleRef} /> : null}
+      {omission ? (
+        <div id={`${liveId}-omission`} data-rfm-omission={omission} style={{ ...OMISSION_NOTE, position: omissionHeight > 0 ? 'relative' : 'absolute' }}>
+          {omission}
+        </div>
+      ) : null}
       <div ref={ref} {...(props.background !== undefined ? { [TABLE_FILL]: '' } : {})} />
       {bounded.window?.by === 'rows' ? <BudgetNote window={bounded.window} bottom={noteHeight + 4} /> : null}
       {untiled > 0 && !failure ? <TileNote id={`${liveId}-note`} rows={untiled} /> : null}
@@ -849,6 +862,11 @@ const TILE_NOTE = {
   ...BUDGET_NOTE, left: 0, right: 0, bottom: 0, padding: '0 4px', font: `11px/${NOTE_LINE}px Arial, sans-serif`,
   maxHeight: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
 } as const;
+
+/** The least height a plot keeps when it gives up a line to the app's `omission`. */
+const MIN_PLOT = 12;
+/** The app's `omission`, where the title ends. It has no padding, which would be wider than a chart of 1 px. */
+const OMISSION_NOTE = { ...TILE_NOTE, bottom: undefined, height: NOTE_LINE, padding: 0, textIndent: 4 } as const;
 
 /** A refused selection's statement, over the top of the chart. */
 const REFUSAL_NOTE = { ...BUDGET_NOTE, bottom: undefined, top: 4, color: '#a33a00' } as const;

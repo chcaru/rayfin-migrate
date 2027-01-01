@@ -2588,7 +2588,7 @@ describe('descriptionKey', () => {
   });
 });
 
-describe('the note of rows without a tile', () => {
+describe('the lines a chart gives to what it leaves out', () => {
   const tile = { mark: 'tile', size: f.units.continuous, label: f.fruit.discrete } as const;
   const tiles = (units: readonly unknown[], props: Partial<ChartProps> = {}, layer = <Layer {...tile} />): ReactElement => (
     <Chart id="tiles" data={units.map((value, i) => ({ fruit: `Fruit ${i}`, units: value }))} width={300} height={300} {...props}>
@@ -2696,6 +2696,48 @@ describe('the note of rows without a tile', () => {
     await render(<>{tiles([4, 0])}{tiles([4, 0, 0], { id: 'more' })}</>);
     const own = [...host.querySelectorAll('[aria-describedby]')].map((chart) => document.getElementById(chart.getAttribute('aria-describedby')?.split(' ')[0] ?? '')?.textContent);
     expect(own).toEqual(['1 row has no tile: a tile needs a value above zero', '2 rows have no tile: a tile needs a value above zero']);
+  });
+
+  const left = 'A line is missing';
+
+  it('states what the app leaves out on a line above the plot, which is that much lower', async () => {
+    await renderChart(tiles([4, 3], { omission: left }));
+    expect([texts(), described(), drawn()]).toEqual([[left], [left, undefined], '284']);
+    expect(notes()[0]?.nextElementSibling?.querySelector('svg')).not.toBeNull();
+    const { position, height, padding, whiteSpace, textOverflow } = notes()[0]?.style ?? {};
+    expect({ position, height, padding, whiteSpace, textOverflow })
+      .toEqual({ position: 'relative', height: '16px', padding: '0px', whiteSpace: 'nowrap', textOverflow: 'ellipsis' });
+    await renderChart(tiles([4, 0], { omission: left }));
+    await vi.waitFor(() => expect(drawn()).toBe('268'));
+    const untiled = '1 row has no tile: a tile needs a value above zero';
+    expect([texts(), described()]).toEqual([[left, untiled], [left, untiled, undefined]]);
+  });
+
+  it('lays that line over a plot too low to give it up', async () => {
+    await renderChart(tiles([4, 3], { omission: left, height: 28 }));
+    expect([drawn(), notes()[0]?.style.position]).toEqual(['12', 'relative']);
+    await renderChart(tiles([4, 3], { omission: left, height: 27 }));
+    await vi.waitFor(() => expect(drawn()).toBe('27'));
+    expect([texts(), notes()[0]?.style.position, notes()[0]?.style.bottom]).toEqual([[left], 'absolute', '']);
+    // The line below the tiles takes its 16 px first.
+    await renderChart(tiles([4, 0], { omission: left, height: 43 }));
+    await vi.waitFor(() => expect(drawn()).toBe('27'));
+  });
+
+  it('puts that line under the title, and none on a failed chart', async () => {
+    const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 25));
+    try {
+      await renderChart(tiles([4, 3], { omission: left, title: [{ runs: [{ text: 'Fruit' }] }] }));
+      await vi.waitFor(() => expect(drawn()).toBe('259'));
+      expect(notes()[0]?.previousElementSibling?.textContent).toBe('Fruit');
+      await renderChart(tiles([4, 3], { omission: left, title: [{ runs: [{ text: 'Fruit' }] }], height: 52 }));
+      await vi.waitFor(() => expect(drawn()).toBe('27'));
+    } finally {
+      box.mockRestore();
+    }
+    await renderChart(tiles([4, 3], { omission: left, rows: [f.fruit.discrete] }));
+    await vi.waitFor(() => expect(host.querySelector('[data-rfm-error]')).not.toBeNull());
+    expect([texts(), described()]).toEqual([[], [undefined]]);
   });
 
   it('draws one pixel, not the default height, where the line leaves no room', async () => {

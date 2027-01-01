@@ -110,6 +110,10 @@
       "what": "ChartProps.keptMeasureNames: added"
     },
     {
+      "bump": "minor",
+      "what": "ChartProps.omission: added"
+    },
+    {
       "bump": "major",
       "what": "ChartProps.onSelect: type changed"
     },

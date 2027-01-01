@@ -45,7 +45,7 @@ export function ScrollingTable(props: ScrollingTableProps): ReactElement {
     // descKey stands for the description (compared by content, not identity).
   }, [chart.data, descKey]);
 
-  const titleLines = chart.title === undefined ? 0 : 1;
+  const titleLines = (chart.title === undefined ? 0 : 1) + (chart.omission ? 1 : 0);
   const lineHeight = rowHeight * (table?.lines ?? 1);
   const chromeHeight = ((table?.chrome ?? 0) + titleLines) * HEADER_LINE_HEIGHT;
   const total = table?.headers.total ?? 0;

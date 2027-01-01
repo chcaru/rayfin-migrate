@@ -3,7 +3,8 @@
 //!
 //! The rules mirror what the library's grammar accepts (`packages/kit/src/grammar/compile.ts`):
 //! anything it would reject becomes a [`Blocker`] here, so that the app draws a labelled
-//! placeholder instead of a chart that fails at run time.
+//! placeholder instead of a chart that fails at run time. A sheet that only single reference lines
+//! at a total or a date block is drawn without them ([`Lowered::omissions`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -14,6 +15,7 @@ use rfm_ir::app::{
     QueryFieldType, Ramp, ReferenceFunction, ReferenceSpec, ReferenceValueSpec, ScaleModule,
     ShelfItem, SortAggregate, StackSpec, TextAlign, TickUnit,
 };
+use rfm_ir::gates::temporal::{parse_date, parse_date_time};
 use rfm_ir::plan::{DayOfWeek, MeasureValuesMember};
 use rfm_ir::semantic::{
     AggregateFunction, DatePart, FieldKind, InstanceDerivation, SemanticModel, ViewRole,
@@ -167,6 +169,8 @@ pub struct Sheet<'a> {
     /// Drawn as a map: its marks are placed by coordinates the plan drawn has taken off the
     /// shelves.
     pub map: bool,
+    /// It has a query.
+    pub planned: bool,
 }
 
 /// A field of the query holding the value that orders a header's members, the same on every row
@@ -436,6 +440,8 @@ pub struct Lowered {
     pub chart: Option<ChartSpec>,
     /// What blocks it.
     pub blockers: Vec<Blocker>,
+    /// The reference lines it is drawn without. While it is lowered they are among the blockers.
+    pub omissions: Vec<Blocker>,
     /// Color scales the chart declares.
     pub scales: Vec<ScaleModule>,
     /// The Tableau id of the field of each scale of one field (Measure Names too), by scale name.
@@ -453,6 +459,8 @@ struct Lowering<'s, 'a, 'n> {
     out: Lowered,
     /// Measure Values as the chart draws it, once lowered.
     measure_values: Option<MeasureValuesSpec>,
+    /// The notes on the form of the lines in `out.omissions`.
+    line_notes: Vec<Diagnostic>,
 }
 
 /// Lowers a sheet's plan; the title is set by the caller.
@@ -463,9 +471,30 @@ pub fn lower(sheet: &Sheet<'_>, names: &mut Names<'_>) -> Lowered {
         names,
         out: Lowered::default(),
         measure_values: None,
+        line_notes: Vec::new(),
     };
     let chart = lowering.chart();
     let mut out = lowering.out;
+    if sheet.planned && out.blockers == out.omissions {
+        // Nothing else is in the way: the sheet is drawn without these lines.
+        out.blockers.clear();
+        out.diagnostics.retain(|d| !lowering.line_notes.contains(d));
+        for line in &out.omissions {
+            out.diagnostics.push(
+                Diagnostic::warning(
+                    codes::REFERENCE_LEFT_OUT,
+                    format!(
+                        "sheet `{}` is drawn without {}",
+                        sheet.plan.name, line.detail
+                    ),
+                )
+                .with_support(SupportLevel::Unsupported)
+                .with_node(sheet.plan.id.clone()),
+            );
+        }
+    } else {
+        out.omissions.clear();
+    }
     // A sheet refused only for where its marks go keeps its chart and scales: they are right,
     // and the legends beside it show them.
     let placed_only = out
@@ -956,7 +985,8 @@ impl Lowering<'_, '_, '_> {
         }
     }
 
-    /// The reference lines and bands; each the chart cannot draw as Tableau does blocks the sheet.
+    /// The reference lines and bands; each the chart cannot draw as Tableau does blocks the sheet,
+    /// or is left out of it by [`lower`].
     /// Two lines paired in the workbook are one band, the first in document order its `from`.
     fn references(&mut self) -> Vec<ReferenceSpec> {
         let lines = &self.sheet.plan.reference_lines;
@@ -989,6 +1019,7 @@ impl Lowering<'_, '_, '_> {
 
     fn reference_line(&mut self, index: usize, line: &ReferenceLinePlan) -> Option<ReferenceSpec> {
         let what = format!("reference line {index}");
+        let noted = self.out.diagnostics.len();
         let axis = self.reference_axis(&what, line);
         let value = self.reference_value(&what, &line.value);
         let mut stroke = self.stroke(&what, &line.style);
@@ -996,9 +1027,15 @@ impl Lowering<'_, '_, '_> {
             // Not drawn, yet the axis still spans it.
             stroke.opacity = Some(0.0);
         }
-        self.reference_fills(&what, &line.style);
+        let filled = self.reference_fills(&what, &line.style);
         self.reference_label(&what, line);
         self.reference_tooltip(&what, [line]);
+        // With its axis there, the last blocker is the one of its value.
+        if axis.is_some() && value.is_none() && !filled && self.can_be_left_out(line) {
+            self.out.omissions.extend(self.out.blockers.last().cloned());
+            self.line_notes
+                .extend_from_slice(&self.out.diagnostics[noted..]);
+        }
         Some(ReferenceSpec::Line {
             axis: axis?,
             scope: line.scope,
@@ -1006,6 +1043,31 @@ impl Lowering<'_, '_, '_> {
             line: stroke,
             plan: line.id.clone(),
         })
+    }
+
+    /// Whether the chart can be drawn without a line it cannot place: one at a total, or at a date
+    /// on a date axis.
+    fn can_be_left_out(&self, line: &ReferenceLinePlan) -> bool {
+        // With no stroke and no label Tableau shows only its scale, which the marks would lose.
+        if line.style.line_visible == Some(false) && line.label.as_deref() == Some("none") {
+            return false;
+        }
+        match &line.value {
+            ReferenceValue::Aggregate { function, .. } => *function == ReferenceAggregate::Total,
+            ReferenceValue::Constant { value } => {
+                let axis = line.axis.as_ref().map(|axis| self.value_type(axis));
+                let date = value
+                    .trim()
+                    .strip_prefix('#')
+                    .and_then(|date| date.strip_suffix('#'))
+                    .map(str::trim);
+                axis == Some(QueryFieldType::Date)
+                    && date.is_some_and(|date| {
+                        parse_date(date).is_some() || parse_date_time(date).is_some()
+                    })
+            }
+            ReferenceValue::Parameter { .. } => false,
+        }
     }
 
     fn reference_band(
@@ -1265,16 +1327,19 @@ impl Lowering<'_, '_, '_> {
         spec
     }
 
-    /// Fills above and below a line, which the library does not draw.
-    fn reference_fills(&mut self, what: &str, style: &ReferenceStyle) {
+    /// Fills above and below a line, which the library does not draw: whether one is visible.
+    fn reference_fills(&mut self, what: &str, style: &ReferenceStyle) -> bool {
+        let mut filled = false;
         for (side, fill) in [("above", &style.fill_above), ("below", &style.fill_below)] {
             let transparent = fill
                 .as_deref()
                 .is_none_or(|c| split_color(c).is_some_and(|(_, o)| o == Some(0.0)));
             if !transparent {
+                filled = true;
                 self.deviation(format!("the fill {side} {what} is not drawn"));
             }
         }
+        filled
     }
 
     /// A reference's label, which the chart does not draw.
@@ -4051,6 +4116,7 @@ mod tests {
                 constants: &Default::default(),
                 coordinates: None,
                 map,
+                planned: false,
             };
             let mut names = Names {
                 values: &mut Namespace::default(),
@@ -4128,6 +4194,7 @@ mod tests {
                 constants: &Default::default(),
                 coordinates: None,
                 map: false,
+                planned: false,
             };
             let mut names = Names {
                 values: &mut Namespace::default(),
@@ -4138,6 +4205,7 @@ mod tests {
                 names: &mut names,
                 out: super::Lowered::default(),
                 measure_values: None,
+                line_notes: Vec::new(),
             };
             let spec = lowering.measure_values(&fold);
             (spec, lowering.out.blockers)
@@ -4213,6 +4281,7 @@ mod tests {
                 constants: &Default::default(),
                 coordinates: None,
                 map,
+                planned: false,
             };
             let mut names = Names {
                 values: &mut Namespace::default(),
@@ -4434,6 +4503,7 @@ mod tests {
             constants: &Default::default(),
             coordinates: None,
             map: false,
+            planned: false,
         };
         let out = lower(
             &sheet,
@@ -4720,6 +4790,7 @@ mod tests {
             constants: &Default::default(),
             coordinates: None,
             map: false,
+            planned: false,
         };
         let out = lower(
             &sheet,

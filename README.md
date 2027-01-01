@@ -96,14 +96,14 @@ not authorship ([CONTRIBUTING.md](CONTRIBUTING.md)).
 ## Status
 
 This section was last updated with the changelog entry
-[Send a request's statements apart when they cannot be combined][latest-merge] (2027-01-01); later
-changes are listed above that entry. The Tableau results below are for public workbooks, not your
-portfolio, and each row gives the date and the set it was measured on.
+[Draw a chart without a reference line it cannot place, and say so][latest-merge] (2027-01-01);
+later changes are listed above that entry. The Tableau results below are for public workbooks, not
+your portfolio, and each row gives the date and the set it was measured on.
 
 | Measure | Result | Measured on |
 |---|---|---|
-| Saved dashboards with a query behind every worksheet at opening | **193 of 690 (28%)** | 2026-12-31, paired offline census, maps off |
-| The same, with four or more worksheets at opening | **50 of 385 (13%)** | 2026-12-31, paired offline census, maps off |
+| Saved dashboards with a query behind every worksheet at opening | **196 of 690 (28%)** | 2026-12-31, paired offline census, maps off |
+| The same, with four or more worksheets at opening | **52 of 385 (14%)** | 2026-12-31, paired offline census, maps off |
 | Worksheets planned without the data | **3,861 of 6,190 (62%)** | 2026-12-31, paired offline census, maps off |
 | Planned worksheets with a sheet module | **3,757 of 3,861 (97%)** | 2026-12-31, paired offline census, maps off |
 | Complete apps | **54 of 300 (18%)** | 2026-12-31, paired offline census, maps off |
@@ -135,7 +135,7 @@ repeats or text differs only in case. Of the worksheets not planned, 112 in 22 w
 extract in Tableau's old `.tde` format: refresh or upgrade the extract in Tableau Desktop 10.5 or
 later, save the packaged workbook, and run again ([blockers](docs/user/blockers.md)).
 
-[latest-merge]: CHANGELOG.md#2027-01-01-send-a-requests-statements-apart-when-they-cannot-be-combined
+[latest-merge]: CHANGELOG.md#2027-01-01-draw-a-chart-without-a-reference-line-it-cannot-place-and-say-so
 
 The dashboard, planning and assembly counts come from a 2026-12-31 paired offline census of the
 same 300 public Tableau workbooks with maps off. Both builds produced the same data plans. The

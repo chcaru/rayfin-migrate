@@ -4941,6 +4941,203 @@ fn a_parameter_a_reference_line_is_drawn_at_is_an_input_whether_or_not_a_page_fo
     }
 }
 
+/// The golden input, planned with its queries, after `change` to the lines of the sheet `name`. The
+/// first of them is a copy of the bar chart's average line, on the sheet's own column axis. Returns
+/// the sheet and the codes that speak of a reference.
+fn with_planned_references(
+    name: &str,
+    change: impl FnOnce(&mut Vec<rfm_ir::visual::ReferenceLinePlan>),
+) -> (rfm_ir::app::SheetModule, Vec<String>) {
+    let (mut prepared, capture) = prepare();
+    let sheets = &mut prepared.visual.worksheets;
+    let bars = sheets.iter().find(|w| w.name == "Sales by Region");
+    let mut line = bars.unwrap().reference_lines[0].clone();
+    let plan = sheets.iter_mut().find(|w| w.name == name).unwrap();
+    line.axis = Some(plan.table.columns.slots[0].axes[0].field.clone());
+    if !plan.reference_lines.is_empty() {
+        plan.reference_lines.remove(0);
+    }
+    plan.reference_lines.insert(0, line);
+    change(&mut plan.reference_lines);
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let sheet = input.sheets.iter().find(|s| s.name == name).unwrap();
+    let codes = input
+        .diagnostics
+        .iter()
+        .filter(|d| d.node.as_ref() == Some(&sheet.id))
+        .filter(|d| d.message.contains("reference line") || d.message.contains("reference band"))
+        .map(|d| d.code.as_str().to_owned())
+        .collect();
+    let left_out = |d: &&rfm_ir::Diagnostic| d.code.as_str() == "ASM0119";
+    for note in input.diagnostics.iter().filter(left_out) {
+        assert_eq!(note.severity, rfm_ir::Severity::Warning);
+        assert_eq!(note.support, Some(rfm_ir::SupportLevel::Unsupported));
+        let names = |o: &Blocker| note.message.ends_with(&o.detail);
+        assert!(sheet.omissions.iter().any(names), "{}", note.message);
+    }
+    (sheet.clone(), codes)
+}
+
+/// Puts a line at the constant, or at the total of the field it is at.
+fn place(line: &mut rfm_ir::visual::ReferenceLinePlan, constant: Option<&str>) {
+    use rfm_ir::visual::{ReferenceAggregate, ReferenceValue};
+
+    line.value = match (&line.value, constant) {
+        (_, Some(value)) => ReferenceValue::Constant {
+            value: value.to_owned(),
+        },
+        (ReferenceValue::Aggregate { field, .. }, None) => ReferenceValue::Aggregate {
+            function: ReferenceAggregate::Total,
+            field: field.clone(),
+        },
+        (other, None) => panic!("{other:?}"),
+    };
+}
+
+/// The details of the reference lines a sheet is drawn without.
+fn lines_left_out(sheet: &rfm_ir::app::SheetModule) -> Vec<&str> {
+    let omissions = sheet.omissions.iter();
+    omissions
+        .filter(|o| o.construct == Construct::ReferenceLine)
+        .map(|o| o.detail.as_str())
+        .collect()
+}
+
+#[test]
+fn a_chart_with_a_query_is_drawn_without_a_line_at_a_total_or_a_date_and_says_so() {
+    let cases = [
+        ("Sales by Region", None, "at a total", 1),
+        ("Monthly Sales", Some("#2024-01-01#"), "2024-01-01#", 0),
+        // As Tableau writes a date in a workbook.
+        ("Monthly Sales", Some("#2024-01-01 00:00:00#"), "00#", 0),
+    ];
+    for (name, constant, at, drawn) in cases {
+        let (sheet, codes) = with_planned_references(name, |l| place(&mut l[0], constant));
+        assert!(sheet.blockers.is_empty(), "{name}: {:?}", sheet.blockers);
+        // The other lines and bands stay; nothing stands in the place of this one.
+        let chart = sheet.chart.as_ref().expect("the sheet is drawn");
+        assert!(!chart.layers.is_empty(), "{name}: no marks");
+        let references = &chart.references;
+        assert_eq!(references.len(), drawn, "{name}: {references:?}");
+        if drawn == 1 {
+            assert!(matches!(
+                references[..],
+                [rfm_ir::app::ReferenceSpec::Band { .. }]
+            ));
+        }
+        let left_out = lines_left_out(&sheet);
+        assert!(
+            matches!(left_out[..], [line] if line.contains(at)),
+            "{name}: {left_out:?}"
+        );
+        // Not the note on its dashes: it has none.
+        assert_eq!(codes, ["ASM0119"], "{name}");
+    }
+    // The line that is drawn keeps its note.
+    let (sheet, codes) = with_planned_references("Sales by Region", |l| {
+        l.extend([l[0].clone(), l[0].clone()]);
+        place(&mut l[3], None);
+        place(&mut l[4], None);
+    });
+    assert!(
+        sheet.chart.is_some(),
+        "two such lines: {:?}",
+        sheet.blockers
+    );
+    assert_eq!(lines_left_out(&sheet).len(), 2);
+    assert_eq!(codes, ["ASM0111", "ASM0119", "ASM0119"]);
+}
+
+#[test]
+fn a_sheet_stays_a_placeholder_when_more_than_a_line_at_a_total_or_a_date_is_in_the_way() {
+    type Change = fn(&mut Vec<rfm_ir::visual::ReferenceLinePlan>);
+    let cases: [(&str, &str, Change); 12] = [
+        ("Sales by Region", "a line with a visible fill", |l| {
+            place(&mut l[0], None);
+            l[0].style.fill_above = Some("#ff0000".to_owned());
+        }),
+        ("Sales by Region", "a visible fill below the line", |l| {
+            place(&mut l[0], None);
+            l[0].style.fill_below = Some("#ff0000".to_owned());
+        }),
+        ("Monthly Sales", "an average no query returns", |_| ()),
+        ("Monthly Sales", "a field that is no parameter", |l| {
+            let field = l[0].axis.clone().unwrap();
+            l[0].value = rfm_ir::visual::ReferenceValue::Parameter { field };
+        }),
+        ("Sales by Region", "a line only the scale shows", |l| {
+            place(&mut l[0], None);
+            l[0].style.line_visible = Some(false);
+            l[0].label = Some("none".to_owned());
+        }),
+        ("Sales by Region", "a line that is a band's edge", |l| {
+            place(&mut l[0], None);
+            l[1].band_with = Some(l[0].id.clone());
+        }),
+        ("Sales by Region", "a band", |l| place(&mut l[1], None)),
+        ("Sales by Region", "another obstacle", |l| {
+            place(&mut l[0], None);
+            l.pop();
+        }),
+        ("Sales by Region", "no axis", |l| {
+            place(&mut l[0], None);
+            l[0].axis = None;
+        }),
+        ("Sales by Region", "a date on a number axis", |l| {
+            place(&mut l[0], Some("#2024-01-01#"));
+        }),
+        ("Monthly Sales", "a date that is no day", |l| {
+            place(&mut l[0], Some("#2024-13-01#"));
+        }),
+        ("Monthly Sales", "a date-time with invalid text", |l| {
+            place(&mut l[0], Some("#2024-01-01 00:00:00.bad#"));
+        }),
+    ];
+    for (name, case, change) in cases {
+        let (sheet, codes) = with_planned_references(name, change);
+        assert!(sheet.chart.is_none(), "{case}: the sheet is a placeholder");
+        assert!(lines_left_out(&sheet).is_empty(), "{case}");
+        let has = |code: &str| codes.iter().any(|c| c == code);
+        // The notes on the form of the line stay with the placeholder, as before.
+        assert!(has("ASM0102") && has("ASM0111"), "{case}: {codes:?}");
+        assert!(!has("ASM0119"), "{case}: {codes:?}");
+    }
+}
+
+#[test]
+fn a_line_at_a_total_does_not_hide_an_obstacle_that_is_no_reference() {
+    use rfm_ir::visual::{Channel, ChannelBinding};
+
+    let (mut prepared, capture) = prepare();
+    let sheets = &mut prepared.visual.worksheets;
+    let bars = sheets.iter_mut().find(|w| w.name == "Sales by Region");
+    let plan = bars.unwrap();
+    place(&mut plan.reference_lines[0], None);
+    // A second color field, which the chart cannot draw.
+    for mut field in [
+        plan.table.columns.slots[0].axes[0].field.clone(),
+        plan.table.rows.headers[0].field.clone(),
+    ] {
+        field.continuous = false;
+        plan.layers[0].channels.push(ChannelBinding {
+            channel: Channel::Color,
+            field,
+        });
+    }
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let mut sheets = input.sheets.iter();
+    let sheet = sheets.find(|s| s.name == "Sales by Region").unwrap();
+    let constructs: Vec<Construct> = sheet.blockers.iter().map(|b| b.construct).collect();
+    assert_eq!(
+        constructs,
+        [Construct::ReferenceLine, Construct::ColorCombination]
+    );
+    assert!(sheet.chart.is_none(), "the sheet is a placeholder");
+    assert!(lines_left_out(sheet).is_empty());
+}
+
 #[test]
 fn a_reference_the_chart_cannot_compute_blocks_the_sheet_and_says_why() {
     use rfm_ir::app::Construct;

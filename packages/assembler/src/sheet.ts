@@ -49,6 +49,9 @@ const DIVIDER_COLOR = '#cbcbcb';
 /** Default table row height in pixels, from the kit's `DEFAULT_ROW_HEIGHT`. */
 const DEFAULT_ROW_HEIGHT = 20;
 
+/** What a chart drawn without a reference line says; the sheet's omissions name the line and why. */
+const REFERENCE_LEFT_OUT = 'A line or label is missing; the scale may differ.';
+
 /** What a map layer of each kind draws, in a sheet's summary. */
 const MAP_MARKS: Readonly<Record<MapSpec['kind'], string>> = {
   symbol: 'symbols',
@@ -570,9 +573,11 @@ class ChartWriter {
     return attr('title', paragraphs(title, field), true);
   }
 
-  /** The chart's own props (id, title, data, shelves, grain, background), as `jsx()` writes them; a composite of the grammar passes them on. */
+  /** The chart's own props (id, title, omission, data, shelves, grain, background), as `jsx()` writes them; a composite of the grammar passes them on. */
   chartProps(): string[] {
-    const props = [attr('id', this.sheet.domId), this.title(), attr('data', 'state.rows', true)];
+    const leftOut = this.sheet.omissions?.some((o) => o.construct === 'referenceLine') === true;
+    const omission = attr('omission', leftOut ? REFERENCE_LEFT_OUT : undefined);
+    const props = [attr('id', this.sheet.domId), this.title(), omission, attr('data', 'state.rows', true)];
     const columns = this.chart.columns ?? [];
     const rows = this.chart.rows ?? [];
     if (columns.length > 0) props.push(attr('columns', this.shelf(columns), true));

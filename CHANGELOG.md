@@ -10,6 +10,27 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2027-01-01: Draw a chart without a reference line it cannot place, and say so
+
+After you rerun a workbook, a worksheet that was a placeholder only because of a reference line can
+be drawn with its marks. That holds for a line at a total, or at a date on a date axis, on a
+worksheet with a query and nothing else in the way. The line must have no shading, must not be the
+edge of a band and must show a stroke or a label in Tableau: one that shows neither only sets how
+far the axis goes, and its worksheet stays a placeholder. The line, its label and its number are
+not drawn, and no value is put in their place. The chart says so at its top, under its title if it
+has one: "A line or label is missing; the scale may differ." The line still counts as a
+`referenceLine` omission, with a note `ASM0119` that names it, so the app is not complete. The
+drawing check (G4a) reports the missing line as a difference, and can name lines drawn beside it
+too, because it compares them in order. An action that starts on such a chart is no longer left out
+because the chart is a placeholder; it can still be left out for another reason.
+
+In the offline census of 300 public workbooks, 18 worksheets in five workbooks change from a
+placeholder to a chart, with and without `--experimental-maps`: 12 with a line at a total and six
+with a line at a date. Six of the 12 stand in zones 1 px wide, as their author saved them, and are
+not seen. Three legends that belong to such worksheets are drawn with them. On three more
+dashboards every worksheet has a query when the dashboard opens. No app becomes complete.
+A worksheet with such a line and no query stays a placeholder.
+
 ## 2027-01-01: Send a request's statements apart when they cannot be combined
 
 An app can send the queries of charts that ask at the same moment as one request. When two

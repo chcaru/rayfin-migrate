@@ -128,6 +128,27 @@ describe('ScrollingTable', () => {
     expect(strings(fits, 'n12')[0]).toBe('8.000');
   });
 
+  it.each([undefined, 'Fruit'])('gives up a line of rows to what the chart says it leaves out, title %s', async (title) => {
+    const props = { ...nestedRows(), title };
+    const plain = await render(<ScrollingTable {...props} height={124} />);
+    const shown = plain.window?.shown ?? 0;
+    await render(<ScrollingTable {...props} height={124} omission="A line is missing" />);
+    await vi.waitFor(() => expect(snap().charts[0]?.window?.shown).toBe(shown - 1));
+    expect(host.querySelector('[data-rfm-scroll] [data-rfm-omission]')?.textContent).toBe('A line is missing');
+  });
+
+  it('fits the last window under what the chart says it leaves out', async () => {
+    const pitch = async (height: number, omission?: string): Promise<number> => {
+      await render(<ScrollingTable {...nestedRows()} height={height} omission={omission} />);
+      const chart = await scrollNestedTo(4);
+      return rowCentre(chart, 'n12') - rowCentre(chart, 'n11');
+    };
+    const plain = await pitch(184);
+    expect(plain).toBeLessThan(20);
+    // 16 px more, which the line takes: the rows have the room they had.
+    expect(await pitch(200, 'A line is missing')).toBeCloseTo(plain);
+  });
+
   it('gives a whole-number window decimals when the filtered view has fractional values', async () => {
     const props = nestedRows(true);
     const amount = field('amount', 'number');
