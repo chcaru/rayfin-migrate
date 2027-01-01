@@ -649,7 +649,12 @@ const [notesShown, setNotesShown] = useState(false);
 
 `QueryProvider` draws a button, "Reset", before its children while the app's state is another than
 the one it opened in: a parameter or filter of the app away from its opening value, or a selection
-held by a chart registered with `selectOn`. There is nothing to import or place.
+held by a chart registered with `selectOn`, also while that chart is not drawn. A page can tell its
+`SelectionScope` when a chart is shown (`shown`: a function for each chart ID). A click after which
+that function returns false leaves its own chart without a selection, if all the chart's actions set
+parameters that keep their value when cleared. If you draw such a chart in one more zone, change its
+function too, or a click can drop a mark that is still on the page. There is nothing to import or
+place for the button.
 
 A press returns every parameter, filter, selection and highlight, and mounts the children again.
 That drops what they hold themselves: an open panel, a mark selected on a chart without an action,

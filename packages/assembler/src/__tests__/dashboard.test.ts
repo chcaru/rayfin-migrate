@@ -140,6 +140,56 @@ it('reads the state of a zone that follows a parameter from its value, and keeps
   expect(of('integer', [whole(1), whole(3), whole(4)], whole(1))).toContain('oneOf(useInput(parameters.period)[0], [1, 3, 4]);');
 });
 
+it('says when a sheet is drawn if its marks only set parameters that keep their value and one of them decides it', () => {
+  type Action = NonNullable<AppInput['actions']>[number];
+  const text = (value: string) => ({ kind: 'string', value }) as const;
+  const sets = (parameter: string, clearing: Extract<Action, { kind: 'parameter' }>['clearing'] = { kind: 'keep' }): Action =>
+    ({ kind: 'parameter', id: parameter, caption: 'Set', export: `set_${parameter}`, sources: [{ sheet: 'ws:pill-a', field: 'f' }], parameter, combine: 'attr', clearing });
+  const lights: Action = { kind: 'highlight', id: 'h', caption: 'Light', export: 'light', fields: ['F'], sources: [{ sheet: 'ws:pill-a' }], targets: [] };
+  const zone = (sheet: string, shownBy?: string): DashboardModule['zones'][number] => ({
+    zone: 'zone:1', domId: 'zone-1', rect: { x: 0, y: 0, width: 200, height: 100 }, frame: { margin: none, padding: none },
+    content: { kind: 'sheet', sheet: `ws:${sheet}` }, ...(shownBy === undefined ? {} : { shownBy }),
+  });
+  /** The scope's opening tag when `pill-a` starts `actions` and is placed as `states` say, beside another sheet, which starts `others` and is placed by `state`. */
+  const scope = (states: readonly (string | undefined)[], actions: readonly Action[], once = false, [state, ...others]: readonly [string?, ...Action[]] = []): string | undefined => {
+    const page: DashboardModule = {
+      id: 'db:Overview', name: 'Overview', component: 'Overview', file: 'src/dashboards/Overview.tsx', domId: 'overview',
+      page: { kind: 'dashboard', size: { width: 200, height: 100 } },
+      zones: [...states.map((state) => zone('pill-a', state)), zone('other', state)],
+      toggles: [
+        { name: 'monthShown', follows: { input: 'period', values: [text('Month')] }, initiallyShown: true },
+        { name: 'longerShown', follows: { input: 'period', values: [text('Quarter'), text('Year')] }, initiallyShown: false },
+        { name: 'eastShown', follows: { input: 'region', values: [text('East')] }, initiallyShown: false },
+        { name: 'panelShown', button: 'zone:9', initiallyShown: false },
+      ],
+    };
+    return /<SelectionScope.*>/u.exec(dashboardModule({
+      version: 1, workbook: 'Orders.twbx', app: { title: 'Orders', package: 'orders', connector: 'orders', envPrefix: 'ORDERS' },
+      dashboards: [page], queries: [], diagnostics: [], actions: [...actions, sets('elsewhere'), ...others],
+      sheets: ['pill-a', 'other'].map((domId) => ({ id: `ws:${domId}`, domId, name: domId, component: 'Pill', file: `src/sheets/${domId}.tsx`, query: domId, plan: null })),
+      inputs: ['period', 'region'].map((key) => ({ key, input: { kind: 'parameter', id: `parameter:${key}`, parameter: key, caption: key, valueType: 'string', domain: { kind: 'any' }, default: text('Month') } })),
+      selections: [
+        { sheet: 'ws:other', export: 'select_other', layerPanes: [0], actions: ['set_elsewhere', ...others.map((a) => a.export)] },
+        { sheet: 'ws:pill-a', export: 'select_pill_a', layerPanes: [0], actions: actions.map((a) => a.export), ...(once ? { once } : {}) },
+      ],
+    }, page))?.[0];
+  };
+  const [month, longer, east] = ["oneOf(parameters.period.get(), ['Month'])", "oneOf(parameters.period.get(), ['Quarter', 'Year'])", "oneOf(parameters.region.get(), ['East'])"];
+  const says = (test: string) => `<SelectionScope sheets={['pill-a', 'other']} shown={{ 'pill-a': () => ${test} }}>`;
+  expect(scope(['monthShown'], [sets('period')])).toBe(says(month));
+  expect(scope(['monthShown', 'longerShown'], [sets('period')])).toBe(says(`${month} || ${longer}`));
+  expect(scope(['monthShown', 'eastShown'], [sets('period')])).toBe(says(`${month} || ${east}`));
+  expect(scope(['monthShown'], [sets('period')], false, ['eastShown', sets('region')])).toBe(says(`${month}, other: () => ${east}`));
+
+  const silent = "<SelectionScope sheets={['pill-a', 'other']}>";
+  expect(scope(['monthShown', undefined], [sets('period')])).toBe(silent);
+  expect(scope(['monthShown', 'panelShown'], [sets('period')])).toBe(silent);
+  expect(scope(['monthShown'], [sets('region')])).toBe(silent);
+  expect(scope(['monthShown'], [sets('period'), lights])).toBe(silent);
+  expect(scope(['monthShown'], [sets('period', { kind: 'assign', value: text('Month') })])).toBe(silent);
+  expect(scope(['monthShown'], [sets('period')], true)).toBe(silent);
+});
+
 const unwired = (mode: 'slider' | 'dropdown' | 'list', shown: FilterShown, multiple = false): FilterControl => ({
   kind: 'filterControl',
   title: 'Year of Order Date',

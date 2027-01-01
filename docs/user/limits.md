@@ -115,8 +115,11 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
     because the parameter does not allow the value, the selections and the parameters stay as they
     are. The app clears the selection for you when all that the worksheet's marks do is set
     parameters that keep their value on clearing, and you select a mark that sets one of them on
-    another worksheet of the same dashboard. In other cases the selection can stay, for example when
-    the worksheet also filters, or when you change the parameter in its control. Reset (item 13)
+    another worksheet of the same dashboard. A worksheet of that kind also keeps no selection
+    after a click on it that leaves it shown nowhere on the dashboard, when the app shows or
+    hides each of its places there by a parameter and its marks set one of those. In other
+    cases the selection can stay, for example when the worksheet also filters or starts a
+    highlight, or when you change the parameter in its control. Reset (item 13)
     clears every selection. A worksheet that stands on several dashboards has one selection for all
     of them. A mark can look different after a click and still be the selected one, for example
     when only a measure on its size has changed.
@@ -139,7 +142,11 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
     without a query. Such a click can lead to a chart the app has no query for.
     While a parameter, a filter or a selection is away from the state the app opened in,
     the app shows a button, "Reset", at the top right of the page, above the dashboard. It is the
-    app's own, not the author's. A press returns every parameter, filter, selection and highlight
+    app's own, not the author's. A selection counts also while its worksheet is hidden or on another
+    dashboard. A click that hides its own worksheet can leave no selection (item 12). When such a
+    click sets the parameters back, the button goes, if nothing else is away. When the way back is
+    on a worksheet that stays shown, its own mark can stay selected, and then the button stays. A
+    press returns every parameter, filter, selection and highlight
     on all dashboards, puts panels back as they opened and takes tables back to their first rows.
     The dashboard shown stays. On a page taller than the window, the button scrolls away with the
     top of the page.

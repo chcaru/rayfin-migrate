@@ -5,7 +5,7 @@
 // the component's own, the others test a parameter's value; the zones a state shows are drawn while
 // it is on.
 
-import { attr, doc, Imports, literal, num, relative, str } from './code.js';
+import { attr, doc, Imports, key, literal, num, relative, str } from './code.js';
 import { formatCode, formatOf } from './formats.js';
 import { isTab, pageSpec, type AppInput, type Border, type ButtonFace, type DashboardModule, type Edges, type FieldUseSpec, type FilterShown, type LayerSpec, type ScaleModule, type ToggleState, type ZoneModule, type ZoneRender } from './input.js';
 import { measureNamesLegend, measureNamesMembers, type MeasureNamesBinding } from './measureNames.js';
@@ -50,25 +50,42 @@ function selectionScope(input: AppInput, dashboard: DashboardModule, imports: Im
   if (isTab(dashboard)) return body;
   const inZones = new Set(dashboard.zones.flatMap((z) => z.content.kind === 'sheet' ? [z.content.sheet] : []));
   if (!(input.selections ?? []).some((selection) => inZones.has(selection.sheet))) return body;
-  const ids = input.sheets.filter((s) => inZones.has(s.id)).map((s) => s.domId);
+  const drawn = input.sheets.filter((s) => inZones.has(s.id));
   const array = (values: readonly string[]): string => `[${values.map(str).join(', ')}]`;
   const groups = dashboard.coSources ?? [];
   const coSources = groups.length === 0 ? '' : attr('coSources', `[${groups.map(array).join(', ')}]`, true);
+  const tests = drawn.flatMap((s) => shownTest(input, dashboard, s.id).map((test) => `${key(s.domId)}: () => ${test}`));
+  const shown = tests.length === 0 ? '' : attr('shown', `{ ${tests.join(', ')} }`, true);
   imports.value(KIT, 'SelectionScope');
-  return `<SelectionScope${attr('sheets', array(ids), true)}${coSources}>\n${body}\n</SelectionScope>`;
+  return `<SelectionScope${attr('sheets', array(drawn.map((s) => s.domId)), true)}${coSources}${shown}>\n${body}\n</SelectionScope>`;
+}
+
+/** The test that `sheet` is drawn here, when its marks only set parameters that keep their value and one of those decides it; none for another sheet. */
+function shownTest(input: AppInput, { toggles = [], zones }: DashboardModule, sheet: string): string[] {
+  const selection = input.selections?.find((s) => s.sheet === sheet);
+  if (selection === undefined || selection.once === true) return [];
+  const sets = (input.actions ?? []).flatMap((a) => (a.kind === 'parameter' && a.clearing.kind === 'keep' && selection.actions.includes(a.export) ? [a.parameter] : []));
+  const placed = zones.filter((z) => z.content.kind === 'sheet' && z.content.sheet === sheet);
+  const states = placed.flatMap(({ shownBy }) => toggles.flatMap(({ name, follows }) => (name === shownBy && follows !== undefined ? [{ name, follows }] : [])));
+  if (sets.length < selection.actions.length || states.length < placed.length || !states.some(({ follows }) => sets.includes(follows.input))) return [];
+  return [states.map(({ name, follows }) => followTest(input, name, follows, `parameters.${follows.input}.get()`)).join(' || ')];
 }
 
 /** The line that declares a show/hide state: the page's own, or a test of the parameter it follows. */
-function stateLine({ inputs = [] }: AppInput, from: string, { name, follows, initiallyShown }: ToggleState, imports: Imports): string {
+function stateLine(input: AppInput, from: string, { name, follows, initiallyShown }: ToggleState, imports: Imports): string {
   if (follows === undefined) {
     imports.value('react', 'useState');
     return `  const [${name}, ${setter(name)}] = useState(${String(initiallyShown)});\n`;
   }
+  imports.value(KIT, 'oneOf', 'useInput').value(relative(from, 'state/parameters'), 'parameters');
+  return `  const ${name} = ${followTest(input, name, follows, `useInput(parameters.${follows.input})[0]`)};\n`;
+}
+
+/** Whether the value `read` gives of the parameter that the state `name` follows shows its zones. */
+function followTest({ inputs = [] }: AppInput, name: string, follows: NonNullable<ToggleState['follows']>, read: string): string {
   const parameter = parameterInputs(inputs).find((p) => p.key === follows.input);
   if (parameter === undefined) throw new Error(`no parameter ${follows.input} for the state ${name}`);
-  imports.value(KIT, 'oneOf', 'useInput').value(relative(from, 'state/parameters'), 'parameters');
-  const values = follows.values.map((v) => valueCode(parameter.input.valueType, v)).join(', ');
-  return `  const ${name} = oneOf(useInput(parameters.${follows.input})[0], [${values}]);\n`;
+  return `oneOf(${read}, [${follows.values.map((v) => valueCode(parameter.input.valueType, v)).join(', ')}])`;
 }
 
 /** The setter of a show/hide state, as `useState` gives it: `set<State>`. */

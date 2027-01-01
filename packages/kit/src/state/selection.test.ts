@@ -291,6 +291,7 @@ describe('selection across a dashboard', () => {
     layerPanes: Record<string, number[]> = {},
     coSources?: readonly (readonly string[])[],
     once: readonly string[] = [],
+    shown?: Readonly<Record<string, () => boolean>>,
   ) {
     const read = new Map<string, ReturnType<typeof useSelectOn>>();
     function Sheet({ source }: { source: SelectionSource }) {
@@ -302,7 +303,7 @@ describe('selection across a dashboard', () => {
     const root = createRoot(document.createElement('div'));
     roots.push(root);
     function render(sheets: readonly string[], coSources?: readonly (readonly string[])[]) {
-      act(() => root.render(createElement(SelectionScope, { sheets, ...(coSources === undefined ? {} : { coSources }) },
+      act(() => root.render(createElement(SelectionScope, { sheets, shown, ...(coSources === undefined ? {} : { coSources }) },
         sources.map((source) => createElement(Sheet, { source, key: source.chart })),
       )));
     }
@@ -408,6 +409,76 @@ describe('selection across a dashboard', () => {
     expect(app.select('c', [{ zone: 'a' }])).toBeUndefined();
     expect(own.filter.get()).toEqual(all);
     expect(app.selection('x')).toEqual([]);
+  });
+
+  it('sets the parameter and holds no selection when the click hides its own chart, there and back', () => {
+    const { st, breakdown } = store();
+    const app = dashboard(st, new HighlightStore(), { c: [setsBreakdown('c', breakdown)], x: [setsBreakdown('x', breakdown)] }, ['c', 'x'], {}, undefined, [],
+      { c: () => breakdown.get() !== 'a', x: () => breakdown.get() === 'a' });
+    expect(app.select('c', [{ zone: 'a' }])).toBeUndefined();
+    expect(breakdown.get()).toBe('a');
+    expect(app.selection('c')).toEqual([]);
+    expect(app.select('x', [{ zone: 'All' }])).toBeUndefined();
+    expect(breakdown.get()).toBe('All');
+    expect([app.selection('c'), app.selection('x')]).toEqual([[], []]);
+  });
+
+  it('asks about the clicked chart only, and leaves an unrelated chart its selection', () => {
+    const { st, breakdown } = store();
+    const t = target(st, 'other', 'y');
+    const app = dashboard(st, new HighlightStore(), { c: [setsBreakdown('c', breakdown)], y: [action('other', ['y'], [t])] }, ['c', 'y'], {}, undefined, [],
+      { c: () => breakdown.get() !== 'a', y: () => breakdown.get() === 'a' });
+    app.select('y', east);
+    app.select('c', [{ zone: 'b' }]);
+    expect(app.selection('c')).toEqual([{ zone: 'b' }]);
+    app.select('c', [{ zone: 'a' }]);
+    expect(app.selection('c')).toEqual([]);
+    expect(app.selection('y')).toEqual(east);
+  });
+
+  it('lets go of an older selection of a chart that a later click on it hides', () => {
+    const { st, breakdown } = store();
+    const app = dashboard(st, new HighlightStore(), { c: [setsBreakdown('c', breakdown)] }, ['c'], {}, undefined, [], { c: () => breakdown.get() !== 'a' });
+    app.select('c', [{ zone: 'b' }]);
+    expect(app.selection('c')).toEqual([{ zone: 'b' }]);
+    app.select('c', [{ zone: 'a' }]);
+    expect(app.selection('c')).toEqual([]);
+  });
+  it('lets go of an opener that stays shown when the way back hides its own chart, and keeps the mark of a chart that filters', () => {
+    const { st, breakdown } = store();
+    const t = target(st, 'other', 't');
+    const app = dashboard(st, new HighlightStore(), { c: [setsBreakdown('c', breakdown)], x: [setsBreakdown('x', breakdown)], y: [action('f', ['y'], [t])] },
+      ['c', 'x', 'y'], {}, undefined, [], { x: () => breakdown.get() === 'a' });
+    app.select('y', east);
+    app.select('c', [{ zone: 'b' }]);
+    expect(app.selection('c')).toEqual([{ zone: 'b' }]);
+    app.select('c', [{ zone: 'a' }]);
+    expect(app.select('x', [{ zone: 'All' }])).toBeUndefined();
+    expect([app.selection('c'), app.selection('x'), app.selection('y'), t.filter.get()]).toEqual([[], [], east, only('East')]);
+  });
+
+  it.each<[string, (st: InputStore, h: HighlightStore, breakdown: ReturnType<typeof store>['breakdown']) => SelectionAction[], (() => boolean)?]>([
+    ['the click leaves shown', (_st, _h, breakdown) => [setsBreakdown('c', breakdown)], () => true],
+    ['the dashboard says nothing about', (_st, _h, breakdown) => [setsBreakdown('c', breakdown)]],
+    ['also filters', (st, _h, breakdown) => [setsBreakdown('c', breakdown), action('f', ['c'], [target(st, 'other', 't')])], () => false],
+    ['also starts a highlight', (_st, h, breakdown) => [setsBreakdown('c', breakdown), light(h, ['c'])], () => false],
+    ['assigns the parameter a value when cleared', (_st, _h, breakdown) => [setsBreakdown('c', breakdown, { kind: 'assign', value: 'All' })], () => false],
+  ])('holds the selection of a chart that %s', (_case, actions, shown) => {
+    const { st, breakdown } = store();
+    const h = new HighlightStore();
+    const app = dashboard(st, h, { c: actions(st, h, breakdown) }, ['c'], {}, undefined, [], shown === undefined ? {} : { c: shown });
+    expect(app.select('c', [{ zone: 'a' }])).toBeUndefined();
+    expect(app.selection('c')).toEqual([{ zone: 'a' }]);
+  });
+
+  it('changes nothing when the parameter refuses the value of a click on such a chart', () => {
+    const { st, breakdown } = store();
+    const app = dashboard(st, new HighlightStore(), { c: [setsBreakdown('c', breakdown)] }, ['c'], {}, undefined, [], { c: () => breakdown.get() === 'b' });
+    app.select('c', [{ zone: 'b' }]);
+    expect(app.select('c', [{ zone: 'c' }])).toMatch(/Breakdown/);
+    app.render(['c']);
+    expect(breakdown.get()).toBe('b');
+    expect(app.selection('c')).toEqual([{ zone: 'b' }]);
   });
 
   it('keeps the selection callback on an equal dashboard render and rebinds it when the group changes', () => {

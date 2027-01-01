@@ -231,6 +231,8 @@ const NO_SELECTION: Selection = Object.freeze([]);
 interface DashboardSelectionScope {
   readonly sheets: readonly string[];
   readonly coSources?: readonly (readonly string[])[];
+  /** Whether the inputs show a chart on this dashboard now, by its ID. A chart without an entry keeps its selection. */
+  readonly shown?: Readonly<Record<string, () => boolean>> | undefined;
 }
 
 const NO_SCOPE: DashboardSelectionScope = { sheets: [] };
@@ -400,7 +402,11 @@ class SelectionStore {
       if (brushes.length > 0) sheet.highlightStore.apply(brushes);
       this.released = released;
       for (const other of cleared) this.selections.delete(other);
-      if (selection.length > 0 && !once) this.selections.set(chart, selection);
+      // The click hid its own chart, and clearing its mark would change nothing: hold none.
+      const gone = scope.shown?.[chart]?.() === false
+        && own.every(({ action }) => isParameterAction(action) && action.clearing.kind === 'keep');
+      if (gone) this.selections.delete(chart);
+      else if (selection.length > 0 && !once) this.selections.set(chart, selection);
       this.changed();
       return undefined;
     } catch (error) {
@@ -437,10 +443,10 @@ export function subscribeSelections(listener: () => void): () => void {
 }
 
 /** Provides the DOM IDs of the sheets in this dashboard, not a global current dashboard. */
-export function SelectionScope({ children, sheets, coSources }: DashboardSelectionScope & { readonly children?: ReactNode }): ReactElement {
-  // Generated dashboards pass fresh arrays even when the scope has not changed.
+export function SelectionScope({ children, sheets, coSources, shown }: DashboardSelectionScope & { readonly children?: ReactNode }): ReactElement {
+  // Generated dashboards pass fresh arrays even when the scope has not changed, and a fresh `shown` where they write one: there the scope is new at each render.
   const key = JSON.stringify({ sheets, coSources });
-  const scope = useMemo(() => JSON.parse(key) as DashboardSelectionScope, [key]);
+  const scope = useMemo<DashboardSelectionScope>(() => ({ ...(JSON.parse(key) as DashboardSelectionScope), shown }), [key, shown]);
   return createElement(dashboardScope.Provider, { value: scope }, children);
 }
 

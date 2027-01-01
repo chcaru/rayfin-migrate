@@ -10,6 +10,31 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2027-01-01: Reset goes when the author's own way back has been taken
+
+Some authors build a switch from two worksheets. A click on the first sets a parameter that shows
+the second and can hide the first, and a click on the second sets it back and hides the second.
+Since Reset came (2027-01-01), the button stayed after that way back, although every parameter and
+filter was as the app had opened: the clicked mark was still held as selected, on a worksheet that
+its own click had hidden. Reset now goes there, under the conditions below.
+
+A click now leaves its own worksheet without a selected mark when four things hold. All that the
+worksheet's marks do in the app is set parameters that keep their value on clearing. Every place
+the dashboard draws the worksheet is one that the app shows or hides by a parameter. The
+worksheet's marks set at least one of those parameters. And after the click none of those places
+is shown. The click sets the parameters as before, and Reset shows while one of them is away from
+its opening value. The clicked mark stays selected as before, and Reset with it, on a worksheet
+that stays shown anywhere on the dashboard, that the dashboard also draws in a panel with its own
+button, open or closed, or that also filters, starts a highlight or sets a value on clearing. A
+worksheet has one selection for all dashboards, so after such a click it has none on another
+dashboard either, also where that one still shows it.
+
+No query, plan or app input changes. The page's file now says when such a worksheet is shown, so
+an app gets this when it is converted again with this version. In the offline census of 300 public
+workbooks the page's file changes for 12 dashboards in 8 workbooks. Reset does not go on each of
+them: on at least one, the switch opens from a worksheet that stays shown and also starts a
+highlight, and that mark stays selected.
+
 ## 2027-01-01: A chart that cannot be drawn says so
 
 When a worksheet's rows arrive and its chart then fails, the app now shows in the chart's place

@@ -363,7 +363,13 @@ State lives in `state/`:
   The older selection is cleared if all of its filter actions are fully released. A selection that
   sets a parameter also clears the selection of another sheet of the dashboard that had set it, when
   each action of that sheet either sets a parameter that keeps its value on clearing or starts a
-  highlight the selected sheet starts too. A deselect does not restore released filters; selecting
+  highlight the selected sheet starts too. A selection is not held when each action of its sheet sets a
+  parameter that keeps its value on clearing, and the page's test of when the sheet is shown (`shown` of
+  `SelectionScope`) says after the click that it is not; any earlier selection of that sheet then goes too.
+  The generated page writes such a test, from the parameter values that show the sheet's zones, only for a
+  sheet with such actions whose every zone on the dashboard follows a parameter, one of which the sheet sets.
+  A sheet that also stands in a zone that is always drawn, or in a panel with its own button,
+  gets none, and its selection is held as before. A deselect does not restore released filters; selecting
   on their sources again reapplies them. A chart uses `selectOnce` when a filter action on select
   targets the chart itself and not a whole dashboard, sends only literals to fields that hold
   unlike ones (TRUE to FALSE, say) and shows every value on clearing, and the chart's marks carry
