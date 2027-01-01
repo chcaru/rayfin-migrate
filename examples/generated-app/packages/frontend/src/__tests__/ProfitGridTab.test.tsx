@@ -30,7 +30,13 @@ describe('ProfitGridTab', { timeout: 2 * DRAW_CEILING }, () => {
   it('draws each sheet with the shelves, marks and channels of the workbook', async () => {
     enableProbe();
     await sheetsDrawn(renderDashboard(), ['profit-grid']);
-    expect(snapshot().charts.map((chart) => [chart.id, chart.status])).toEqual([['profit-grid', 'rendered']]);
+    const failed = snapshot()
+      .charts.flatMap((chart) => (chart.error === null ? [] : [chart.id + ': ' + chart.error]))
+      .join('; ');
+    expect(
+      snapshot().charts.map((chart) => [chart.id, chart.status]),
+      failed,
+    ).toEqual([['profit-grid', 'rendered']]);
     const grammar = new Map(snapshot().charts.map((chart) => [chart.id, chart.grammar]));
     expect(grammar.get('profit-grid')).toMatchObject({
       rows: [

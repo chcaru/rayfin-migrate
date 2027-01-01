@@ -152,6 +152,15 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
     that value arrived; if the value could not be read, the message shown at opening returns.
     A panel opened with its own button, a mark selected on a chart without an action and a scrolled
     table do not bring the button up. Close the panel with its own button.
+14. **A chart that cannot be drawn.** When a worksheet's rows arrive and its chart then fails, the
+    app shows in the chart's place "This chart could not be drawn." and the reason the component
+    library gives. The chart is still missing: the text only says why. A worksheet whose query has
+    not been written says that instead. The reason is technical, in English, and can name a field.
+    In a small zone the text scrolls. The text goes when the chart is next drawn without an error.
+    An error that first occurs when a mark is selected or highlighted is not shown, and a map can
+    leave out its labels without saying so. To hide the text, add
+    `[data-rfm-failure] { display: none !important; }` to `packages/frontend/src/global.css`: the
+    chart's place is then empty, except for its title.
 
 ## What is not verified
 

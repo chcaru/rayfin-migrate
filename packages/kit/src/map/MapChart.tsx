@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import type { ScenegraphEvent, View } from 'vega';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { belowTitle, ChartFailure, UNSEEN } from '../ChartFailure.js';
 import type { Field, FieldUse } from '../fields.js';
 import { DEFAULT_CHART_SIZE, matchRows, type SelectedMark, type Selection, type SelectionTuple } from '../grammar/Chart.js';
 import { SELECTED_SIGNAL } from '../grammar/compile.js';
@@ -267,8 +268,8 @@ function drawAllMapTooltips(
  * as a `Chart`'s. Once drawn, the root states its frame: `data-rfm-map-projection` (`mercator`),
  * `data-rfm-map-extent` (the `west,south,east,north` of the whole surface, plot and padding, degrees) and
  * `data-rfm-metres-per-pixel` (ground metres per px at the plot's centre); each drawn point reports
- * its radius and coordinates to the evidence. A compile or render error is reported to the probe and shown as an empty
- * container with `data-rfm-error`; it is never thrown.
+ * its radius and coordinates to the evidence. A compile or render error is reported to the probe and stated in the
+ * map's place ({@link ChartFailure}), with `data-rfm-error` on the root, until the next good draw; it is never thrown.
  */
 export function MapChart(props: MapChartProps): ReactElement {
   const { id, data, className, onSelect, selected } = props;
@@ -480,7 +481,7 @@ export function MapChart(props: MapChartProps): ReactElement {
       await view.runAsync();
       if (disposed) return;
       stateFrame(rootRef.current, view, chart.compiled.vega);
-      setError(null);
+      setError(log.errors[0] ?? null);
       setDisclosure(omissions.length ? { data, omissions } : null);
       setRendered((n) => n + 1);
       registration.rendered(chart.view, chart.compiled.scaleNames, log);
@@ -533,18 +534,19 @@ export function MapChart(props: MapChartProps): ReactElement {
       role="group"
       aria-roledescription="map"
       aria-label={titleContent.current?.text.replace(/\s+/g, ' ').trim() || id}
-      {...(error ? { 'data-rfm-error': error } : {})}
+      {...(error === null ? {} : { 'data-rfm-error': error })}
     >
       {title && titleRuns ? <TitleView paragraphs={title} resolved={titleRuns} innerRef={titleRef} /> : null}
       {/* The marks come first, so the chart's surface (`svg.marks`) is theirs; the land lies under them. */}
-      <div ref={ref} style={{ position: 'relative', zIndex: 1 }} />
+      <div ref={ref} style={{ position: 'relative', zIndex: 1, ...(error === null ? {} : UNSEEN) }} />
       <div
         ref={landRef}
         data-rfm-map-background=""
         aria-hidden="true"
-        style={{ position: 'absolute', left: 0, top: titleHeight ?? 0, zIndex: 0, pointerEvents: 'none' }}
+        style={{ position: 'absolute', left: 0, top: titleHeight ?? 0, zIndex: 0, pointerEvents: 'none', ...(error === null ? {} : UNSEEN) }}
       />
-      {props.framed === true && plotHeight !== null ? (
+      {error === null ? null : <ChartFailure message={error} style={belowTitle(titleHeight ?? 0)} />}
+      {props.framed === true && plotHeight !== null && error === null ? (
         // An SVG stroke, not a CSS border: the marks render clears borders, and Tableau draws
         // this frame on the canvases its colours are counted on.
         <svg
@@ -566,7 +568,7 @@ export function MapChart(props: MapChartProps): ReactElement {
           />
         </svg>
       ) : null}
-      {credits.length > 0 ? (
+      {credits.length > 0 && error === null ? (
         // The licence's credit, not Tableau's text; the oracle is asked to skip `[data-rfm-map-note]`.
         <div
           data-rfm-map-credit=""
@@ -587,7 +589,7 @@ export function MapChart(props: MapChartProps): ReactElement {
           ))}
         </div>
       ) : null}
-      {unknown > 0 || omitted ? (
+      {(unknown > 0 || omitted) && error === null ? (
         <div
           style={{
             position: 'absolute',
@@ -622,7 +624,7 @@ export function MapChart(props: MapChartProps): ReactElement {
           ) : null}
         </div>
       ) : null}
-      {streetScale ? (
+      {streetScale && error === null ? (
         // The app's own disclosure, not Tableau's text; the oracle is asked to skip `[data-rfm-map-note]`.
         <div
           data-rfm-map-note=""
@@ -638,12 +640,12 @@ export function MapChart(props: MapChartProps): ReactElement {
           Streets not shown
         </div>
       ) : null}
-      {refusal === null ? null : (
+      {refusal === null || error !== null ? null : (
         <div role="status" data-rfm-refusal={refusal} style={REFUSAL_NOTE}>
           {refusal}
         </div>
       )}
-      {tooltip ? <TooltipBox id={tooltipId} tooltip={tooltip} /> : null}
+      {tooltip && error === null ? <TooltipBox id={tooltipId} tooltip={tooltip} /> : null}
     </div>
   );
 }

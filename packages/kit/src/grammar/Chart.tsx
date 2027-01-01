@@ -15,6 +15,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { ScenegraphEvent, View } from 'vega';
+import { belowTitle, ChartFailure, UNSEEN } from '../ChartFailure.js';
 import { TABLE_FILL } from '../evidence.js';
 import { isFieldUse, type Field, type ShelfItem } from '../fields.js';
 import { drawWithFonts, fontWarning } from '../fonts.js';
@@ -456,7 +457,8 @@ const markOf = new WeakMap<SelectionTuple, SelectedMark>();
 /**
  * A chart in the grammar: shelves on the chart, one {@link Layer} per marks card, and formatting
  * children. Compiles to a Vega-Lite spec rendered with the CSP-safe interpreter. A compile or render
- * error is reported to the probe and shown as an empty container with `data-rfm-error`; it is never thrown.
+ * error is reported to the probe and stated in the plot's place ({@link ChartFailure}), with
+ * `data-rfm-error` on the root, until the next good draw; it is never thrown.
  */
 export function Chart(props: ChartProps): ReactElement {
   const { id, data, onSelect, selected, highlight, className, standard = false } = props;
@@ -629,7 +631,7 @@ export function Chart(props: ChartProps): ReactElement {
         if (path) setPointerTip(pointerTooltip(c, event as MouseEvent, item, path[0] ?? -1));
       });
       setCompiled(c);
-      setError(null);
+      setError(log.errors[0] ?? null);
       setRendered((n) => n + 1);
       registration.rendered(chart.view, chart.compiled.scaleNames, log);
       markStage('chart', id, 'drawn');
@@ -734,7 +736,8 @@ export function Chart(props: ChartProps): ReactElement {
     const svg = ref.current;
     setFocusTip(view && svg && compiled && focus >= 0 ? focusTooltip(compiled, view, svg, focus) : null);
   }, [compiled, rendered, focus]);
-  const tooltip = pointerTip ?? focusTip;
+  const failure = describeError ?? error;
+  const tooltip = failure === null ? pointerTip ?? focusTip : null;
 
   const focusable = useMemo(
     () => (compiled ? compiled.data[DATASET].flatMap((r, i) => (r[PLACEHOLDER_FIELD] === true || isTotalRow(r) ? [] : [i])) : []),
@@ -742,7 +745,7 @@ export function Chart(props: ChartProps): ReactElement {
   );
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
-    if (focusable.length === 0) return;
+    if (focusable.length === 0 || (failure !== null && e.key !== 'Escape')) return;
     const at = focusable.indexOf(focus);
     let next: number;
     switch (e.key) {
@@ -777,10 +780,9 @@ export function Chart(props: ChartProps): ReactElement {
     setFocus(next);
   };
 
-  const announcement = compiled && focus >= 0 ? describeRow(compiled, focus) : '';
-  const failure = describeError ?? error;
-  const omission = failure ? undefined : props.omission;
-  const notes = [omission && `${liveId}-omission`, untiled > 0 && !failure && `${liveId}-note`, liveId].filter(Boolean);
+  const announcement = compiled && focus >= 0 && failure === null ? describeRow(compiled, focus) : '';
+  const omission = failure === null ? props.omission : undefined;
+  const notes = [omission && `${liveId}-omission`, untiled > 0 && failure === null && `${liveId}-note`, liveId].filter(Boolean);
   return (
     <div
       className={className}
@@ -793,7 +795,7 @@ export function Chart(props: ChartProps): ReactElement {
       aria-describedby={notes.join(' ')}
       onKeyDown={onKeyDown}
       onBlur={() => setFocus(-1)}
-      {...(failure ? { 'data-rfm-error': failure } : {})}
+      {...(failure === null ? {} : { 'data-rfm-error': failure })}
     >
       {title && titleRuns ? <TitleView paragraphs={title} resolved={titleRuns} innerRef={titleRef} /> : null}
       {omission ? (
@@ -801,10 +803,11 @@ export function Chart(props: ChartProps): ReactElement {
           {omission}
         </div>
       ) : null}
-      <div ref={ref} {...(props.background !== undefined ? { [TABLE_FILL]: '' } : {})} />
-      {bounded.window?.by === 'rows' ? <BudgetNote window={bounded.window} bottom={noteHeight + 4} /> : null}
-      {untiled > 0 && !failure ? <TileNote id={`${liveId}-note`} rows={untiled} /> : null}
-      {refusal === null ? null : (
+      <div ref={ref} style={failure === null ? undefined : UNSEEN} {...(props.background !== undefined ? { [TABLE_FILL]: '' } : {})} />
+      {failure === null ? null : <ChartFailure message={failure} style={belowTitle(titleHeight ?? 0)} />}
+      {bounded.window?.by === 'rows' && failure === null ? <BudgetNote window={bounded.window} bottom={noteHeight + 4} /> : null}
+      {untiled > 0 && failure === null ? <TileNote id={`${liveId}-note`} rows={untiled} /> : null}
+      {refusal === null || failure !== null ? null : (
         <div role="status" data-rfm-refusal={refusal} style={REFUSAL_NOTE}>
           {refusal}
         </div>

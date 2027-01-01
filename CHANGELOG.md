@@ -10,6 +10,32 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2027-01-01: A chart that cannot be drawn says so
+
+When a worksheet's rows arrive and its chart then fails, the app now shows in the chart's place
+"This chart could not be drawn." and the reason the component library gives. Before, the place was
+empty or half drawn, without a word. The text goes when the chart is next drawn without an error. It
+is the component library's own, not the workbook's author's. A query that fails is reported as
+before.
+
+In the offline census of 300 public workbooks, 13 worksheets in five workbooks have a chart that
+fails whatever its data, with and without `--experimental-maps`: each has a Gantt mark without a
+continuous field on rows or columns. None of the 13 is drawn after this change either. Seven of
+them have a query the app can send, and the app shows the text there once the query has answered:
+five are shown when their page opens, four of them on one dashboard, and two stand in panels that a
+button opens. The other six have no query, and the app says that there, as before. Charts that fail
+only on some rows are not counted.
+[Limits](docs/user/limits.md), item 14, has the details.
+
+The text does not make a failed draw count as drawn. When the layout and rendering check (G4b)
+checks the chart, it still records the render error, unless that error is the message of a failed
+query that it has already recorded. The drawing check (G4a) still compares the marks of drawn charts
+only, and the generated page tests still require a successful draw of every chart shown when the
+page opens. No plan, page or query changes: an app gets this when it is built with this version of
+the library. In the page tests written when you rerun a workbook, a failed draw assertion now names
+the charts that failed and gives their errors, and the wait before it takes a chart's own state
+for final, not this text.
+
 ## 2027-01-01: A Reset button returns an app to how it opened
 
 An app now shows a button, "Reset", at the top right of the page while a parameter or a filter is

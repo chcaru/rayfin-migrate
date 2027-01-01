@@ -30,7 +30,13 @@ describe('Overview', { timeout: 2 * DRAW_CEILING }, () => {
   it('draws each sheet with the shelves, marks and channels of the workbook', async () => {
     enableProbe();
     await sheetsDrawn(renderDashboard(), ['totals', 'sales-by-region', 'monthly-sales']);
-    expect(snapshot().charts.map((chart) => [chart.id, chart.status])).toEqual([
+    const failed = snapshot()
+      .charts.flatMap((chart) => (chart.error === null ? [] : [chart.id + ': ' + chart.error]))
+      .join('; ');
+    expect(
+      snapshot().charts.map((chart) => [chart.id, chart.status]),
+      failed,
+    ).toEqual([
       ['totals', 'rendered'],
       ['sales-by-region', 'rendered'],
       ['monthly-sales', 'rendered'],

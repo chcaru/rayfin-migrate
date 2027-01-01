@@ -124,7 +124,8 @@ A run on fixtures can also draw a worksheet that the tool wrote no query for. Th
 therefore names two kinds of chart, in the **Drawn as** column and under the **Gates** table:
 
 - **with a query**: the finished app asks the deployed model for the chart's rows. The query can
-  still fail there or be refused, and then the app shows a message instead of the chart.
+  still fail there or be refused, and then the app shows a message instead of the chart, as it does
+  when the rows arrive and the chart cannot be drawn ([limits](limits.md), item 14).
 - **from captured rows alone**: the tool wrote no query. A run on fixtures draws the chart from the
   rows captured from Tableau, if the capture holds them, and judges it like any other. The finished
   app shows a notice in its place, so a pass says how the chart would look, not that a viewer gets

@@ -1,8 +1,9 @@
-import { useEffect, useRef, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { View } from 'vega';
+import { ChartFailure, UNSEEN } from './ChartFailure.js';
 import { drawWithFonts, fontWarning } from './fonts.js';
 import { useZoneId } from './layout.js';
-import { registerChart } from './probe.js';
+import { errorMessage, registerChart } from './probe.js';
 import { CollectingLogger, createChartView, type ChartInput } from './render.js';
 import { markStage } from './timing.js';
 
@@ -15,12 +16,14 @@ export interface VegaChartProps extends ChartInput {
 /**
  * The primitive chart: renders a Vega-Lite spec as written, with Vega's expression interpreter (CSP
  * safe) and the SVG renderer. Callers should memoize `spec` and `data`; a new object re-renders.
- * A render error is reported to the probe and leaves the container empty; it is never thrown. Like
+ * A render error is reported to the probe and stated after the container, which closes up, until the
+ * next good draw ({@link ChartFailure}); it is never thrown. Like
  * every chart it is laid out once the document's fonts have loaded ({@link drawWithFonts}).
  */
 export function VegaChart({ id, spec, data, width, height, className }: VegaChartProps): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
   const zone = useZoneId();
+  const [failure, setFailure] = useState<string | null>(null);
 
   useEffect(() => {
     const el = ref.current;
@@ -37,6 +40,7 @@ export function VegaChart({ id, spec, data, width, height, className }: VegaChar
         return;
       }
       view = chart.view;
+      setFailure(log.errors[0] ?? null);
       registration.rendered(chart.view, chart.compiled.scaleNames, log);
       markStage('chart', id, 'drawn');
     };
@@ -51,6 +55,7 @@ export function VegaChart({ id, spec, data, width, height, className }: VegaChar
     drawWithFonts(draw, redrawing, () => !disposed).catch((error: unknown) => {
       if (disposed) return;
       registration.failed(error, log);
+      setFailure(errorMessage(error));
       markStage('chart', id, 'drawn');
     });
     return () => {
@@ -61,5 +66,10 @@ export function VegaChart({ id, spec, data, width, height, className }: VegaChar
     };
   }, [id, zone, spec, data, width, height]);
 
-  return <div ref={ref} className={className} data-rfm-chart={id} />;
+  return (
+    <>
+      <div ref={ref} className={className} data-rfm-chart={id} {...(failure === null ? {} : { 'data-rfm-error': failure, style: { ...UNSEEN, height: 0, overflow: 'hidden' } })} />
+      {failure === null ? null : <ChartFailure message={failure} style={{ width, height }} />}
+    </>
+  );
 }

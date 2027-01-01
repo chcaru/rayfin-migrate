@@ -2670,6 +2670,9 @@ describe('the lines a chart gives to what it leaves out', () => {
     await renderChart(tiles(Array<number>(MARK_BUDGET + 1).fill(1)));
     expect(texts()).toEqual(['Draws the first 10,000 of 10,001 rows']);
     expect(notes()[0]?.style.bottom).toBe('4px');
+    await renderChart(tiles(Array<number>(MARK_BUDGET + 1).fill(1), { rows: [f.fruit.discrete] }));
+    await vi.waitFor(() => expect(host.querySelector('[data-rfm-error]')).not.toBeNull());
+    expect(texts()).toEqual([]);
   }, 300_000);
 
   it('takes its room under a title too', async () => {

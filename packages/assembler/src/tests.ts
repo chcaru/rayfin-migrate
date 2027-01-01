@@ -82,7 +82,7 @@ export function componentsShown(container: HTMLElement, ids: readonly string[]):
  */
 async function untilDrawn(container: HTMLElement, noun: string, ids: readonly string[], drawn: () => readonly { readonly id: string }[]): Promise<void> {
   const wontDraw = (id: string): boolean =>
-    container.querySelector(\`[data-rfm-zone="\${id}"] [role="alert"], [data-rfm-zone="\${id}"] [role="status"]\`) !== null;
+    container.querySelector(\`[data-rfm-zone="\${id}"] [role="alert"]:not([data-rfm-failure]), [data-rfm-zone="\${id}"] [role="status"]\`) !== null;
   const stillDrawing = (): string[] => {
     const done = new Set(drawn().map(({ id }) => id));
     return ids.filter((id) => !done.has(id) && !wontDraw(id));
@@ -192,7 +192,8 @@ export function dashboardTest(input: AppInput, dashboard: DashboardModule, rende
     cases.push(`  it('draws each sheet with the shelves, marks and channels of the workbook', async () => {
     enableProbe();
     await sheetsDrawn(renderDashboard(), [${charts.map((c) => str(c.id)).join(', ')}]);
-    expect(snapshot().charts.map((chart) => [chart.id, chart.status])).toEqual([${charts.map((c) => `[${str(c.id)}, 'rendered']`).join(', ')}]);
+    const failed = snapshot().charts.flatMap((chart) => (chart.error === null ? [] : [chart.id + ': ' + chart.error])).join('; ');
+    expect(snapshot().charts.map((chart) => [chart.id, chart.status]), failed).toEqual([${charts.map((c) => `[${str(c.id)}, 'rendered']`).join(', ')}]);
     const grammar = new Map(snapshot().charts.map((chart) => [chart.id, chart.grammar]));
     ${charts.map((c) => c.grammar).join('\n')}
   });`);

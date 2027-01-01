@@ -30,7 +30,13 @@ describe('PackingCardTab', { timeout: 2 * DRAW_CEILING }, () => {
   it('draws each sheet with the shelves, marks and channels of the workbook', async () => {
     enableProbe();
     await sheetsDrawn(renderDashboard(), ['packing-card']);
-    expect(snapshot().charts.map((chart) => [chart.id, chart.status])).toEqual([['packing-card', 'rendered']]);
+    const failed = snapshot()
+      .charts.flatMap((chart) => (chart.error === null ? [] : [chart.id + ': ' + chart.error]))
+      .join('; ');
+    expect(
+      snapshot().charts.map((chart) => [chart.id, chart.status]),
+      failed,
+    ).toEqual([['packing-card', 'rendered']]);
     const grammar = new Map(snapshot().charts.map((chart) => [chart.id, chart.grammar]));
     expect(grammar.get('packing-card')).toMatchObject({
       rows: [],

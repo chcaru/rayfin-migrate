@@ -26,7 +26,9 @@ async function untilDrawn(
   drawn: () => readonly { readonly id: string }[],
 ): Promise<void> {
   const wontDraw = (id: string): boolean =>
-    container.querySelector(`[data-rfm-zone="${id}"] [role="alert"], [data-rfm-zone="${id}"] [role="status"]`) !== null;
+    container.querySelector(
+      `[data-rfm-zone="${id}"] [role="alert"]:not([data-rfm-failure]), [data-rfm-zone="${id}"] [role="status"]`,
+    ) !== null;
   const stillDrawing = (): string[] => {
     const done = new Set(drawn().map(({ id }) => id));
     return ids.filter((id) => !done.has(id) && !wontDraw(id));

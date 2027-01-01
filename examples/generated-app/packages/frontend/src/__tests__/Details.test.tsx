@@ -39,7 +39,13 @@ describe('Details', { timeout: 2 * DRAW_CEILING }, () => {
   it('draws each sheet with the shelves, marks and channels of the workbook', async () => {
     enableProbe();
     await sheetsDrawn(renderDashboard(), ['segment-summary', 'sales-by-breakdown']);
-    expect(snapshot().charts.map((chart) => [chart.id, chart.status])).toEqual([
+    const failed = snapshot()
+      .charts.flatMap((chart) => (chart.error === null ? [] : [chart.id + ': ' + chart.error]))
+      .join('; ');
+    expect(
+      snapshot().charts.map((chart) => [chart.id, chart.status]),
+      failed,
+    ).toEqual([
       ['segment-summary', 'rendered'],
       ['sales-by-breakdown', 'rendered'],
     ]);

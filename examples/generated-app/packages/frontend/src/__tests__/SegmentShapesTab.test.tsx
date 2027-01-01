@@ -30,7 +30,13 @@ describe('SegmentShapesTab', { timeout: 2 * DRAW_CEILING }, () => {
   it('draws each sheet with the shelves, marks and channels of the workbook', async () => {
     enableProbe();
     await sheetsDrawn(renderDashboard(), ['segment-shapes']);
-    expect(snapshot().charts.map((chart) => [chart.id, chart.status])).toEqual([['segment-shapes', 'rendered']]);
+    const failed = snapshot()
+      .charts.flatMap((chart) => (chart.error === null ? [] : [chart.id + ': ' + chart.error]))
+      .join('; ');
+    expect(
+      snapshot().charts.map((chart) => [chart.id, chart.status]),
+      failed,
+    ).toEqual([['segment-shapes', 'rendered']]);
     const grammar = new Map(snapshot().charts.map((chart) => [chart.id, chart.grammar]));
     expect(grammar.get('segment-shapes')).toMatchObject({
       rows: [{ field: 'segment', kind: 'discrete' }],

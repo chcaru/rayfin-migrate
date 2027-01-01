@@ -914,7 +914,8 @@ const ISOLATE_ID = 'rfm-isolate-marks';
  * stay: Tableau draws them in the panes, and they are counted there as guides. A map's background
  * (`data-rfm-map-background`) is hidden, as Tableau's basemap is, and so are its corner indicators
  * and the app's statements of an omission (`OMISSION`), which Tableau does not draw on its mark
- * canvases. A table's own fill (`TABLE_FILL`) stays: Tableau paints a worksheet's shading on its
+ * canvases, nor a failed chart's statement (`data-rfm-failure`).
+ * A table's own fill (`TABLE_FILL`) stays: Tableau paints a worksheet's shading on its
  * canvases too. A screenshot with a
  * transparent page background then has opaque pixels only where a chart paints.
  */
@@ -925,7 +926,7 @@ export function isolateMarks(on: boolean): void {
   style.id = ISOLATE_ID;
   style.textContent = [
     `html, body, body *:not([${TABLE_FILL}] > svg) { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }`,
-    `${GUIDE_TEXT}, ${AXIS_TICKS}, img, [data-rfm-map-background], ${MAP_INDICATORS}, ${OMISSION} { visibility: hidden !important; }`,
+    `${GUIDE_TEXT}, ${AXIS_TICKS}, img, [data-rfm-map-background], ${MAP_INDICATORS}, ${OMISSION}, [data-rfm-failure] { visibility: hidden !important; }`,
   ].join('\n');
   document.head.appendChild(style);
 }

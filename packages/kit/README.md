@@ -177,8 +177,12 @@ A scrolling table with Measure Names as its outermost row header keeps the earli
 automatic decimals: there a window can hold one measure alone, and its decimals were then that
 measure's own.
 
-Errors: an invalid description (for example a text layer without a label) is not thrown. The chart
-renders an empty container with `data-rfm-error="<message>"` and the probe reports `status: 'error'`.
+Errors: a draw that fails is not thrown, whether the description is invalid (for example a text layer
+without a label), a map's outlines do not load or Vega logs an error. Where the plot would be, the chart
+shows "This chart could not be drawn." and the error's message, in an element with `role="alert"` marked
+`data-rfm-failure`, until a draw succeeds. The chart's own element has `data-rfm-error="<message>"` and the
+probe reports `status: 'error'`. To hide the text, add this rule to the app's stylesheet:
+`[data-rfm-failure] { display: none !important; }`
 Approximations are reported as warnings (probe `warnings`).
 
 Fonts: a chart measures its text (axis widths, titles, label runs) when it is laid out, so it is
@@ -668,7 +672,8 @@ size), which a generated app keeps free. To hide it, add this rule to the app's 
 
 The escape hatch for what the grammar cannot express: a Vega-Lite spec with named data sources,
 rendered with the same CSP-safe interpreter. Single and layered views only when sized (facet and
-concat specs size themselves). The probe reports it with `grammar: null`.
+concat specs size themselves). The probe reports it with `grammar: null`. If a draw fails, the
+text that says so stands after the chart's element, which closes up.
 
 ## The probe
 
