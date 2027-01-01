@@ -311,6 +311,11 @@ class SelectionStore {
     this.changed();
   }
 
+  /** Whether a chart holds a selection. A release alone is none: it changes no filter and nothing drawn until a later click. */
+  get held(): boolean {
+    return this.selections.size > 0;
+  }
+
   private changed(): void {
     for (const listener of this.listeners) listener();
   }
@@ -419,6 +424,16 @@ function selectionStore(store: InputStore): SelectionStore {
 
 export function resetSelections(): void {
   selectionStores.get(inputs)?.reset();
+}
+
+/** Whether a chart of the app holds a selection. */
+export function selectionsHeld(): boolean {
+  return selectionStore(inputs).held;
+}
+
+/** Calls `listener` after each change of a selection of the app; returns the unsubscribe. */
+export function subscribeSelections(listener: () => void): () => void {
+  return selectionStore(inputs).subscribe(listener);
 }
 
 /** Provides the DOM IDs of the sheets in this dashboard, not a global current dashboard. */

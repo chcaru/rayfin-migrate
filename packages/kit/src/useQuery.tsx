@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyn
 import { guardExecutor, QueryError, type GuardedExecutor, type GuardOptions, type QueryExecutor, type RequestCall, type RequestTransport, type RetryInfo } from './executor.js';
 import type { QueryDefinition, TabularResult } from './query.js';
 import { requestScheduler, type RequestDefinition, type RequestScheduler } from './requests.js';
+import { Resettable } from './Reset.js';
 import { inputs as appInputs, InputPendingError, isFilter, valueKey, type InputStore, type StoreInput } from './state/inputs.js';
 import { noteQuery } from './state/probe.js';
 import { markStage } from './timing.js';
@@ -85,7 +86,7 @@ export function openParameters(executor: GuardedExecutor, store: InputStore = ap
   return Promise.all(sent).then(() => undefined);
 }
 
-/** Provides the executor to `useQuery`, behind one guard shared by every query of the app. */
+/** Provides the executor to `useQuery`, behind one guard shared by every query of the app, and draws the Reset control before `children` while the app is away from its opening. */
 export function QueryProvider({ executor, limits, settleMs = SETTLE_MS, requests, sendUnwritten = false, children, store = appInputs }: QueryProviderProps): ReactElement {
   const context = useMemo(() => {
     const guarded = guardExecutor(executor, limits);
@@ -98,7 +99,7 @@ export function QueryProvider({ executor, limits, settleMs = SETTLE_MS, requests
   useEffect(() => {
     void openParameters(context.executor, store);
   }, [context, store]);
-  return <ExecutorContext.Provider value={context}>{children}</ExecutorContext.Provider>;
+  return <ExecutorContext.Provider value={context}><Resettable>{children}</Resettable></ExecutorContext.Provider>;
 }
 
 interface Settled<R> {

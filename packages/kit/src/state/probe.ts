@@ -6,9 +6,8 @@
  */
 
 import { isPredicate, type StateValue } from '../dax/contract.js';
-import { highlights } from './highlights.js';
 import { fromLiteral, inputs, isFilter } from './inputs.js';
-import { resetSelections } from './selection.js';
+import { resetState } from './reset.js';
 
 /** One event of a query, in the order they happened. */
 export type QueryEvent =
@@ -103,11 +102,7 @@ export function enableStateProbe(): void {
         inputs.set(id, fromLiteral(input.type, value));
       }
     },
-    reset() {
-      inputs.reset();
-      highlights.reset();
-      resetSelections();
-    },
+    reset: resetState,
     events: () => [...(log ?? [])],
     highlights: () => [...chartHighlights.values()].sort((a, b) => a.chart < b.chart ? -1 : a.chart > b.chart ? 1 : 0),
     clear() {

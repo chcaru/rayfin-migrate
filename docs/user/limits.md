@@ -68,7 +68,8 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
    where nothing else takes its place, and zones that move others. The app names this omission
    (`zoneVisibility`) when it matches the driver of a drawable zone to a parameter or a calculation
    that reads one. It does not name a zone driven by a calculation that reads no parameter or by
-   a field it cannot match.
+   a field it cannot match. If a button or chart that led back from a click stood in a zone hidden
+   at opening, that way back is missing too: see item 13.
    The app draws a panel at the rectangles that the workbook stores. Tableau can lay a closed
    panel out again when it opens, and parts of it can then differ in height: so it did in two of
    three panels of one dashboard (2026-12-29).
@@ -115,9 +116,10 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
     are. The app clears the selection for you when all that the worksheet's marks do is set
     parameters that keep their value on clearing, and you select a mark that sets one of them on
     another worksheet of the same dashboard. In other cases the selection can stay, for example when
-    the worksheet also filters, or when you change the parameter in its control. A worksheet that
-    stands on several dashboards has one selection for all of them. A mark can look different after
-    a click and still be the selected one, for example when only a measure on its size has changed.
+    the worksheet also filters, or when you change the parameter in its control. Reset (item 13)
+    clears every selection. A worksheet that stands on several dashboards has one selection for all
+    of them. A mark can look different after a click and still be the selected one, for example
+    when only a measure on its size has changed.
     Tableau itself varies here. In one of the two Tableau views measured (2026-12-29), a second
     click on a button whose look had changed only cleared the selection, and the parameter kept
     its value. In the other, the same two clicks did that in one run, and in another run the
@@ -131,6 +133,25 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
     were read too. A click that also filters by a real value or starts a highlight was not seen
     there. If the app refuses one of the actions, it refuses the click and nothing changes. On a
     chart where it has left out all of the click's actions, the mark stays selected.
+13. **A way back that is missing, and Reset.** A click can change a parameter or a filter that
+    nothing else in the app changes back, because the author's way back stood in a zone the app
+    does not show or in an action it leaves out, or stands on a chart that the click itself leaves
+    without a query. Such a click can lead to a chart the app has no query for.
+    While a parameter, a filter or a selection is away from the state the app opened in,
+    the app shows a button, "Reset", at the top right of the page, above the dashboard. It is the
+    app's own, not the author's. A press returns every parameter, filter, selection and highlight
+    on all dashboards, puts panels back as they opened and takes tables back to their first rows.
+    The dashboard shown stays. On a page taller than the window, the button scrolls away with the
+    top of the page.
+    Reset returns the state, not the data of that moment. Charts and filter lists are drawn from
+    the answers the app has kept. Where it has kept none for a query it can send, it asks the model
+    again, so that chart or list can show newer data. A chart the app has no query for in the state
+    it opened in shows what it showed then and asks nothing. To read everything again, reload the
+    page. If a new day has begun, queries that read today's date use it after a press. A parameter
+    that opens on a field's value returns to the workbook's saved value if you changed it before
+    that value arrived; if the value could not be read, the message shown at opening returns.
+    A panel opened with its own button, a mark selected on a chart without an action and a scrolled
+    table do not bring the button up. Close the panel with its own button.
 
 ## What is not verified
 

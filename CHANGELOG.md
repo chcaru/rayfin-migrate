@@ -10,6 +10,32 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2027-01-01: A Reset button returns an app to how it opened
+
+An app now shows a button, "Reset", at the top right of the page while a parameter or a filter is
+away from the value the app opened with, or a mark that starts an action is held selected. A click
+whose action lets go of the mark at once and leaves no value changed does not bring it up. The
+button is not there when the app opens, and it goes when the app is back where it opened. A press
+returns every parameter, filter, selection and highlight on all dashboards, puts panels back as
+they opened, and takes tables back to their first rows. The dashboard shown stays.
+
+The button is the component library's own. The workbook's author did not make it, and it stands
+above the dashboard, not in it. It helps most where a click leads to a chart the app has no query
+for and the author's way back is missing, because it stood in a zone the app does not show
+(`zoneVisibility`) or in an action it leaves out (`actions`).
+
+Reset returns the state, not the data of that moment. Charts and filter lists are drawn from the
+answers the app has kept. Where it has kept none for a query it can send, it asks the model again,
+so that chart or list can show newer data. A chart the app has no query for in the state it opened
+in shows what it showed then and asks nothing. If a new day has begun, queries that read today's
+date use it after a press. A parameter that opens on a field's value returns to its saved value if
+a viewer changed it before that value arrived. Opening a panel with its own button, selecting a
+mark that starts nothing or scrolling a table does not bring the button up.
+[Limits](docs/user/limits.md), item 13, has the details.
+
+No plan or generated file changes: an app gets this when it is built with this version of the
+library.
+
 ## 2027-01-01: Draw a chart without a reference line it cannot place, and say so
 
 After you rerun a workbook, a worksheet that was a placeholder only because of a reference line can

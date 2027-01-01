@@ -326,6 +326,8 @@ export class InputStore {
   readonly #inputs = new Map<string, StoreInput>();
   readonly #values = new Map<string, unknown>();
   readonly #listeners = new Map<string, Set<() => void>>();
+  /** The listeners to every input, whenever it was defined ({@link InputStore.subscribeAll}). */
+  readonly #every = new Set<() => void>();
   /** Why each default the store refused is refused, by input id: the input holds it until a valid value is set. */
   readonly #refused = new Map<string, string>();
   /** The opening queries not answered yet, by input id: each sheet that reads one waits. */
@@ -557,6 +559,7 @@ export class InputStore {
       if (this.#same(id, this.#values.get(id), value)) continue;
       this.#values.set(id, value);
       for (const listener of this.#listeners.get(id) ?? []) called.add(listener);
+      for (const listener of this.#every) called.add(listener);
     }
     for (const listener of called) listener();
   }
@@ -658,6 +661,12 @@ export class InputStore {
     };
   }
 
+  /** Calls `listener` after a change of any input's value, also of an input defined later; returns the unsubscribe. */
+  subscribeAll(listener: () => void): () => void {
+    this.#every.add(listener);
+    return () => { this.#every.delete(listener); };
+  }
+
   /** The current value of every input, by id. */
   snapshot(): Readonly<Record<string, unknown>> {
     return Object.fromEntries(this.#values);
@@ -667,6 +676,11 @@ export class InputStore {
   reset(): void {
     const changes = [...this.#inputs.values()].filter((i) => i.id !== CLOCK_TODAY && i.id !== CLOCK_NOW).map((i) => [i.id, this.#base(i)] as const);
     this.#apply([...changes, ...this.#rollover()]);
+  }
+
+  /** Whether a parameter or filter holds another value than {@link InputStore.reset} gives it; the clock's reading is none. */
+  get moved(): boolean {
+    return [...this.#inputs.values()].some((i) => i.id !== CLOCK_TODAY && i.id !== CLOCK_NOW && !this.#same(i.id, this.#values.get(i.id), this.#base(i)));
   }
 }
 

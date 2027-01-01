@@ -87,6 +87,14 @@ in a browser with the fixtures, without signing in or reaching Fabric.
   with `dax.members` or `dax.range`; see `sales-by-breakdown.ts` for a module and
   `packages/kit/src/state/filters.test.ts` for a module that reads a filter), and place a
   `FilterControl` in a dashboard zone. Every query that reads the filter re-runs when it changes.
+- **Give a one-way click its way back.** A click is one-way when it sets a parameter or filter that
+  nothing else in the app sets back. Look for one where the scorecard lists `zoneVisibility` or
+  `actions`. Until you draw a way back, the app's own Reset button is it ([limits.md](limits.md),
+  item 13). To draw one for a parameter, place a `ParameterControl` for it in a dashboard zone. A
+  button that calls `set` with the input's own `default` serves a filter, and a parameter too
+  unless it opens on a field's value. Reset still shows while the click's mark stays selected. To
+  hide Reset, add `[data-rfm-reset] { display: none !important; }` to
+  `packages/frontend/src/global.css`.
 - **Fill a placeholder.** Each `Unsupported` zone and each omission in the scorecard names what
   is missing; [blockers.md](blockers.md) says what each name means and where to do it by hand.
 

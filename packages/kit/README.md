@@ -27,6 +27,7 @@ charts are compiled to Vega-Lite, then to Vega, and evaluated by Vega's expressi
 - [Dashboard and Zone](#dashboard-and-zone)
 - [TextBlock, ImageZone, KpiCard](#textblock-imagezone-kpicard)
 - [Navigation: routing and buttons](#navigation-routing-and-buttons)
+- [Reset](#reset)
 - [VegaChart (raw Vega-Lite)](#vegachart-raw-vega-lite)
 - [The probe](#the-probe)
 - [Not supported yet](#not-supported-yet)
@@ -40,6 +41,7 @@ charts are compiled to Vega-Lite, then to Vega, and evaluated by Vega's expressi
 | Composites | `KpiCard`, `ValueCard`, `ScrollingTable` | Recognized patterns built on the primitives and the grammar. |
 
 Data comes from `defineQuery` modules (DAX text plus typed fields) and the `useQuery` hook.
+`QueryProvider`, around the app's pages, also draws the [Reset](#reset) button.
 
 ## Data: queries and fields
 
@@ -638,6 +640,25 @@ const [notesShown, setNotesShown] = useState(false);
 <ShowHideButton id="toggle-notes" shown={notesShown} onToggle={setNotesShown} whenHidden={{ image: infoUrl, tooltip: 'Show the notes' }} />
 {notesShown && <Zone id="notes" rect={[600, 40, 300, 200]}>…</Zone>}
 ```
+
+## Reset
+
+`QueryProvider` draws a button, "Reset", before its children while the app's state is another than
+the one it opened in: a parameter or filter of the app away from its opening value, or a selection
+held by a chart registered with `selectOn`. There is nothing to import or place.
+
+A press returns every parameter, filter, selection and highlight, and mounts the children again.
+That drops what they hold themselves: an open panel, a mark selected on a chart without an action,
+a table's scroll position. These alone do not bring the button up. A query is then drawn from the
+answer the provider holds for its text, if it holds one. It holds the answers of every query
+written with a `query` function, also one without inputs, and of every query in a request module
+passed as `requests`. A query written as `text` that is in none of them is sent again, and so is one
+whose call failed. The dashboard that the page's hash names stays. An input defined after the
+provider is mounted counts like the others.
+
+The button stands in the top padding of the page (`1.5rem`, 24 px at a browser's default font
+size), which a generated app keeps free. To hide it, add this rule to the app's stylesheet:
+`[data-rfm-reset] { display: none !important; }`
 
 ## VegaChart (raw Vega-Lite)
 

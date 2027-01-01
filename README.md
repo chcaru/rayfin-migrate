@@ -96,9 +96,9 @@ not authorship ([CONTRIBUTING.md](CONTRIBUTING.md)).
 ## Status
 
 This section was last updated with the changelog entry
-[Draw a chart without a reference line it cannot place, and say so][latest-merge] (2027-01-01);
-later changes are listed above that entry. The Tableau results below are for public workbooks, not
-your portfolio, and each row gives the date and the set it was measured on.
+[A Reset button returns an app to how it opened][latest-merge] (2027-01-01); later changes are
+listed above that entry. The Tableau results below are for public workbooks, not your portfolio,
+and each row gives the date and the set it was measured on.
 
 | Measure | Result | Measured on |
 |---|---|---|
@@ -135,7 +135,7 @@ repeats or text differs only in case. Of the worksheets not planned, 112 in 22 w
 extract in Tableau's old `.tde` format: refresh or upgrade the extract in Tableau Desktop 10.5 or
 later, save the packaged workbook, and run again ([blockers](docs/user/blockers.md)).
 
-[latest-merge]: CHANGELOG.md#2027-01-01-draw-a-chart-without-a-reference-line-it-cannot-place-and-say-so
+[latest-merge]: CHANGELOG.md#2027-01-01-a-reset-button-returns-an-app-to-how-it-opened
 
 The dashboard, planning and assembly counts come from a 2026-12-31 paired offline census of the
 same 300 public Tableau workbooks with maps off. Both builds produced the same data plans. The
@@ -198,7 +198,9 @@ last large values rerun were right.
 - The app follows a parameter that chooses between zones in one place, or that opens panels
   floating on a dashboard, under the conditions in [limits](docs/user/limits.md), item 8.
   It does not follow Tableau's other value-driven zone visibility: changing the value does not
-  reveal a zone hidden at opening or hide a zone shown at opening.
+  reveal a zone hidden at opening or hide a zone shown at opening. A way back that the author
+  placed in a zone hidden at opening is missing too; the app's own Reset button returns the app
+  to how it opened.
 - Automatically finish what is left. `rayfin-migrate repair` lists the items, writes a brief for
   one item, and rechecks the resulting edit. You still drive the coding agent
   ([Finishing with an agent](docs/user/finishing-with-an-agent.md)).
