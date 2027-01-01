@@ -17,6 +17,7 @@
 mod changed;
 mod closure;
 mod local;
+mod opening;
 mod report;
 mod run;
 

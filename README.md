@@ -96,18 +96,20 @@ not authorship ([CONTRIBUTING.md](CONTRIBUTING.md)).
 ## Status
 
 This section was last updated with the changelog entry
-[Open panels whose Tableau parameter only the panels use][latest-merge] (2026-12-31); later changes are
+[Count saved dashboards with a query behind every worksheet][latest-merge] (2026-12-31); later changes are
 listed above that entry. The Tableau results below are for public workbooks, not your portfolio,
 and each row gives the date and the set it was measured on.
 
 | Measure | Result | Measured on |
 |---|---|---|
+| Saved dashboards with a query behind every worksheet at opening | **193 of 690 (28%)** | 2026-12-31, paired offline census, maps off |
+| The same, with four or more worksheets at opening | **50 of 385 (13%)** | 2026-12-31, paired offline census, maps off |
 | Worksheets planned without the data | **3,861 of 6,190 (62%)** | 2026-12-31, paired offline census, maps off |
 | Planned worksheets with a sheet module | **3,757 of 3,861 (97%)** | 2026-12-31, paired offline census, maps off |
 | Complete apps | **54 of 300 (18%)** | 2026-12-31, paired offline census, maps off |
 | Workbooks wholly migrated as planned | **27 of 300 (9%)** | 2026-12-31, paired offline census, maps off |
-| Values (2,583 ready) | **2,375 right; 20 wrong** | 2026-12-19, 135 workbooks |
-| Other ready worksheets | 117 not judged; 65 held; 6 refused | 2026-12-19, 135 workbooks |
+| Values (2,652 ready) | **2,442 right; 20 wrong** | 2026-12-20, 135 workbooks |
+| Other ready worksheets | 122 not judged; 65 held; 3 refused | 2026-12-20, 135 workbooks |
 | Sample worksheets planned | 106 of 116 | 2026-12-23, 8 live samples |
 | Sample worksheets drawn | 112 drawn: 106 with a query, 6 from captured rows alone; 4 placeholders | 2026-12-23, 8 live samples |
 | Sample values (106 ready) | 97 right; 0 wrong | 2026-12-23, 8 live samples |
@@ -124,21 +126,28 @@ and each row gives the date and the set it was measured on.
 | Failing rendered checks (G4c) | 94 across 6 samples; 4 in the places of charts from captured rows alone | 2026-12-23, 8 live samples |
 | Sample code health (G6) | 8 pass | 2026-12-23, 8 live samples |
 
+The first two rows count saved dashboards that show a worksheet when they open, and only the
+worksheets shown then. A query behind a worksheet means that the tool wrote one for a chart of the
+app: the app was not built, no query ran, and no number was compared with Tableau.
+
 A run with the data can refuse some of the worksheets planned without the data when a key
-repeats or text differs only in case.
+repeats or text differs only in case. Of the worksheets not planned, 112 in 22 workbooks read an
+extract in Tableau's old `.tde` format: refresh or upgrade the extract in Tableau Desktop 10.5 or
+later, save the packaged workbook, and run again ([blockers](docs/user/blockers.md)).
 
-[latest-merge]: CHANGELOG.md#2026-12-31-open-panels-whose-tableau-parameter-only-the-panels-use
+[latest-merge]: CHANGELOG.md#2026-12-31-count-saved-dashboards-with-a-query-behind-every-worksheet
 
-The planning and assembly counts come from a 2026-12-31 paired offline census of the same
-300 public Tableau workbooks with maps off. Both builds produced the same data plans. The
-assembly counts reflect which sheets and dashboard zones the app can draw, not newly judged
-values.
-A complete app draws every sheet without a placeholder or named omission on a sheet or dashboard.
-One such omission is a drawable dashboard zone that a recognized parameter condition shows or
-hides in Tableau and that the app keeps as it opens.
+The dashboard, planning and assembly counts come from a 2026-12-31 paired offline census of the
+same 300 public Tableau workbooks with maps off. Both builds produced the same data plans. The
+census reads each workbook, plans its queries and writes its app's files; it does not build an app,
+run a query or compare a value.
+A complete app has no placeholder and no named omission on a sheet or dashboard. One such omission
+is a drawable dashboard zone that a recognized parameter condition shows or hides in Tableau and
+that the app keeps as it opens. Complete does not mean built, or that every chart has its query: 27
+of the 54 hold 106 charts without one, and the finished app shows a notice in place of each.
 To count as wholly migrated as planned, every worksheet a viewer can reach must also plan,
-including published tabs and worksheets inside tooltips. The census does not judge tooltip
-contents or visual fidelity.
+including published tabs. A worksheet shown inside a tooltip holds its workbook back, because the
+app's tooltips draw none. The census does not judge tooltip contents or visual fidelity.
 
 A chart **from captured rows alone** is one the converter built without writing its query. A run on
 fixtures draws and judges it from the rows captured from Tableau, where the capture holds them; the
@@ -146,11 +155,14 @@ finished app shows a notice in its place until someone writes the query. Without
 the sample that fails G4a would be not evaluable, and the same samples would pass and fail G4b and
 G4c.
 
-The 135-workbook rerun against Tableau has not been repeated since 2026-12-19. Of the 20
+The 135 workbooks were last run together against Tableau on 2026-12-20, with a build of the day
+before. The planner's rules were made and corrected on these 135, so their result says less about
+other workbooks. Of the census's 3,861 planned worksheets, 769 are in 111 other workbooks: 60 of
+those matched Tableau's values on older builds, and for 709 no comparison is on record. Of the 20
 worksheets the value gate marked wrong, 18 had a column the gate could not map, 1 was compared to
 newer published data than the file held, and 1 had the same values but listed its layers
-differently. A value match is not a tooltip match: a differing tooltip can fail a worksheet
-whose numbers are right.
+differently. A value match is not a tooltip match: a differing tooltip can fail a worksheet whose
+numbers are right.
 
 In the value rows of the table, a worksheet is *ready* when the app draws it and its query is
 planned, or when only something the run finds in the staged data can still block it. It is *right*
@@ -170,9 +182,10 @@ worksheet that could be judged, because Tableau's data for it was not captured; 
 found in it. See [CHANGELOG.md](CHANGELOG.md) for what changed between runs and when completeness
 rules became stricter.
 
-In one sentence: about three in five worksheets in the census are planned without the data,
-about one workbook in twelve is wholly migrated as planned, and 2,375 of the 2,395 worksheets
-judged in the last large values rerun were right.
+In one sentence: of the saved dashboards in the census that show a worksheet when they open, 28%
+have a query behind every one; about three in five worksheets are planned without the data, one
+workbook in eleven is wholly migrated as planned, and 2,442 of the 2,462 worksheets judged in the
+last large values rerun were right.
 
 ## What it does not do yet
 

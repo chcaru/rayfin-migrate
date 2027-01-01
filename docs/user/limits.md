@@ -279,8 +279,8 @@ Measured before the merge of 2026-12-15; not remeasured since.
   default time limit of 180 seconds per stage is close to what the largest workbooks need (in the
   census of the merge of 2026-12-15 the slowest plan took 159.5 seconds; before that merge one
   public workbook's plan took 5 minutes), so pass `--timeout 1200` on a portfolio; and
-  `report.json` gives up to three workbook ids per cause as examples, taken from your file names,
-  so share the tables of `report.md` rather than the JSON.
+  `report.json` holds the id of every workbook that ran, taken from your file names, so share the
+  tables of `report.md` rather than the JSON.
 - Without an evidence capture (`oracle evidence`, passed to `run` with `--evidence`), the strict
   visual comparison G4c is not evaluable: the run reads `passed, not fully evaluated` (exit code
   5) at best, never `passed`. See [getting-started.md](getting-started.md#6-end-to-end-on-microsoft-fabric).

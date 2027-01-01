@@ -239,12 +239,13 @@ begins:
 How to read every section: [reading-results.md](reading-results.md#the-census-report).
 
 **What to send back**: from `report.md`, the two tables **"Held back, by cause"** and **"Blocking
-constructs"** (counts and cause names); the Stages table and the "Worksheets" and "Wholly
-migrated" lines hold only counts and help too. `report.md` holds no workbook, worksheet or field
-name (a diagnostic that would quote a field shows it as `[…].[…]`), but read it before you send it.
-Do not send `report.json` as it is: its `examples` fields list up to three workbook ids per cause,
-and the ids are your file names. Never send `list.json` or anything under `runs\`: they hold your
-file names and paths, worksheet and field names, calculations and generated queries
+constructs"** (counts and cause names); the Stages table and the "Saved dashboards at opening",
+"Worksheets" and "Wholly migrated" lines hold only counts and help too. `report.md` holds no
+workbook, worksheet or field name (a diagnostic that would quote a field shows it as `[…].[…]`),
+but read it before you send it. Do not send `report.json` as it is: it holds the id of every
+workbook that ran, and the ids are your file names. Never send `list.json` or anything under
+`runs\`: they hold your file names and paths, worksheet and field names, calculations and generated
+queries
 ([reporting.md](reporting.md)).
 
 To run the census on another set of workbooks, pass its folder to `cargo xtask census run` with

@@ -10,6 +10,25 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-31: Count saved dashboards with a query behind every worksheet
+
+`cargo xtask census report` now says how many saved dashboards open with a query behind every
+worksheet, for all workbooks in `report.md` and for each in `report.json`. It counts the dashboards
+that show a worksheet when they open, and only the worksheets shown then; it gives the same for
+those with four or more, and how many also have nothing marked unfinished. A query behind a
+worksheet means that the tool wrote one for a chart of the app: the app was not built, no query
+ran, and no number was compared with Tableau
+([reading a result](docs/user/reading-results.md#the-census-report)). The report also says how many
+worksheets an extract in the old `.tde` format blocks, and what to do about it.
+
+In the offline census of 300 public workbooks made on 2026-12-31, 193 of 690 such dashboards have a
+query behind every worksheet, and 50 of the 385 with four or more; 147 of the 690 also have nothing
+marked unfinished. With `--experimental-maps` these are 214, 58 and 158.
+
+No generated app, plan or gate outcome changes, and what the report said before it still says. Run
+`census report` again on a census you have; a new census is not needed. `report.json` now holds the
+id of every workbook that ran, and the ids come from your file names: do not send it as it is.
+
 ## 2026-12-31: Open panels whose Tableau parameter only the panels use
 
 After you rerun a workbook, a panel that a parameter opens can open in the app also when nothing

@@ -48,7 +48,7 @@ that definition.
 | **not judged** | Ready, and G1 could not judge it: Tableau's data for it was not captured, or Tableau's data for it has no rows (see below). | same |
 | **tooltips not judged** | Right, but its tooltips were not compared (for example `hoverMissed` or `noEvidence`). Never counted as a pass. | same |
 | **blocked at run** | Ready from the workbook, but held back by what the run found in the staged data (for example `caseVariants`), or because the data path stopped after planning its query and before running it (`dataStopped`, with the data path's message as the detail, for example a model it could not build). | same |
-| **complete app** | Every sheet on every dashboard is drawn, with no placeholder and no named omission on a sheet or dashboard. | `crates/ir/src/reach.rs` |
+| **complete app** | Every sheet on every dashboard is drawn, with no placeholder and no named omission on a sheet or dashboard. A drawn sheet can still lack its query. | `crates/ir/src/reach.rs` |
 | **wholly migrated** | Every worksheet a viewer can reach plans: on a dashboard, as a tab of its own, or inside a tooltip. The app is also complete and shows each of these worksheets the way the workbook does. In a run, the tooltips of every one of them must also be compared and agree (or be switched off on both sides). This is a measure of completeness, not of visual identity: a wholly migrated workbook can still fail visual checks. | `rfm_ir::reach::migrated` in the same file |
 
 The app has a page for each dashboard and for each worksheet the published workbook shows as a
@@ -448,6 +448,15 @@ With `--out`, each workbook's `plan.json`, `queries/*.dax` and `derive/*.sql` fi
 first:
 
 - **Stages**: how each offline stage went per workbook (ok, failed or timed out).
+- **Saved dashboards at opening**: of the saved dashboards that show a worksheet when they open,
+  how many have a query behind every worksheet shown then. The tool wrote that query for a chart of
+  the app; the app was not built, no query ran, and no number was compared with Tableau. A worksheet
+  behind a closed show/hide button does not count; one in a zone of a pixel or two does. "Nothing
+  marked unfinished" also asks that nothing shown is a placeholder or an unfinished control, and
+  that the app names nothing it leaves out of the page or of a worksheet shown. A workbook is not
+  counted when there is no app the report can read, or when another workbook has the same app name
+  (it comes from the file name). For each workbook, in PowerShell:
+  `(Get-Content report.json -Raw | ConvertFrom-Json).dashboardsAtOpening.workbooks | Format-Table id, withWorksheets, queryBehindEvery, queryNotBehindEvery`.
 - **Worksheets** and **Wholly migrated**: the counts behind "planned", "complete app" and "wholly
   migrated" for your folder.
 - **Held back, by cause**: for each cause family, how many workbooks and worksheets it keeps from
@@ -473,8 +482,9 @@ would not occur in your portfolio (for instance `"PLN0001 unstagedSource:tde"`, 
 extract format of public downloads) before ranking. Run `census report` first: the closure checks
 itself against `report.json` and writes nothing if it differs.
 
-Some tables in the report hold workbook ids taken from your file names. Share counts and cause
-names only; do not share workbook ids or content ([reporting.md](reporting.md)).
+`report.json` holds the id of every workbook that ran, taken from your file names; `report.md`
+holds none. Share counts and cause names only; do not share workbook ids or content
+([reporting.md](reporting.md)).
 
 ## The portfolio (`fleet run`)
 

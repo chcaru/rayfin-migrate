@@ -5,7 +5,8 @@
 //! outcomes and their causes, then the blockers by construct, ranked by workbooks and by
 //! worksheets), then what the workbooks hold. Workbooks are counted, never named, in the
 //! tables meant to be copied into the repository's records; `report.json` keeps example ids so
-//! that a cause can be reproduced from the census directory.
+//! that a cause can be reproduced from the census directory, and each workbook's counts of saved
+//! dashboards under its id.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -137,6 +138,8 @@ struct Report {
     first_published: BTreeMap<String, usize>,
     stages: Vec<StageSummary>,
     causes: Vec<Row>,
+    /// The saved dashboards as they open, of each workbook too.
+    dashboards_at_opening: super::opening::AtOpening,
     worksheets: BTreeMap<String, usize>,
     constructs: Vec<ConstructRow>,
     families: Vec<Row>,
@@ -276,6 +279,7 @@ fn build(dir: &Path) -> anyhow::Result<Report> {
     let mut sample: BTreeMap<String, usize> = BTreeMap::new();
     let mut years: BTreeMap<String, usize> = BTreeMap::new();
     let mut authors = BTreeSet::new();
+    let mut ran = Vec::new();
     for entry in &list.entries {
         *sample.entry("listed".into()).or_default() += 1;
         let status = match entry.status {
@@ -313,11 +317,13 @@ fn build(dir: &Path) -> anyhow::Result<Report> {
         };
         *sample.entry("run".into()).or_default() += 1;
         b.workbook(&entry.id, &outcome, &runs);
+        ran.push(entry.id.clone());
     }
     if !authors.is_empty() {
         sample.insert("authors".into(), authors.len());
     }
     let mut report = b.finish(sample, years);
+    report.dashboards_at_opening = super::opening::count(dir, &ran);
     report.list_method = if !from_folder {
         "a list supplied to the census".to_owned()
     } else if list.method.is_empty() {
@@ -913,6 +919,7 @@ impl Builder {
             first_published: years,
             stages,
             causes: self.causes.rows(),
+            dashboards_at_opening: super::opening::AtOpening::default(),
             worksheets: self.worksheets,
             constructs,
             families: self.families.rows(),
@@ -1180,6 +1187,16 @@ fn markdown(r: &Report, rows: usize) -> String {
         );
     }
     table(&mut s, "Causes (stage, outcome, cause)", &r.causes, rows);
+    s.push_str(&r.dashboards_at_opening.markdown());
+    if let Some(old) = (r.constructs.iter()).find(|c| c.construct == "unstagedSource:tde") {
+        let _ = writeln!(
+            s,
+            "\nBlocked by an extract in the old `.tde` format: {} worksheets in {} workbooks. In \
+             Tableau Desktop 10.5 or later, refresh or upgrade the extract and save the packaged \
+             workbook; then run the census again.",
+            old.worksheets, old.workbooks
+        );
+    }
     let _ = writeln!(s, "\n## Worksheets\n");
     for (k, v) in &r.worksheets {
         let _ = writeln!(s, "- {k}: {v}");
@@ -1339,7 +1356,13 @@ fn table(s: &mut String, title: &str, rows: &[Row], limit: usize) {
 
 #[cfg(test)]
 mod tests {
-    use super::{List, build, generalize, lane, markdown, read_json, write_json};
+    use std::time::{Duration, SystemTime};
+
+    use serde_json::{Value, json};
+
+    use super::{
+        ConstructRow, List, Report, build, generalize, lane, markdown, read_json, write_json,
+    };
 
     #[test]
     fn a_supplied_list_is_read_and_reported_without_its_origin() {
@@ -1382,6 +1405,8 @@ mod tests {
              - authors: 1\n- available: 1\n- fromSuppliedList: 1\n- invalidFile: 1\n\
              - listed: 4\n- notFound: 1\n- notRun: 1\n- notSupplied: 1\n- first published: 2021: 1\n\n"
         );
+        // A workbook that did not run is in the Sample lines, not among those without an app.
+        assert!(text.contains(" or two with one app name): 0\n"));
     }
 
     #[test]
@@ -1402,6 +1427,260 @@ mod tests {
              (.twb and .twbx, subfolders included), read in place, with no network; ids from \
              file names\n- found: 1\n- fromFolder: 1\n- listed: 1\n- notRun: 1\n\n"
         );
+    }
+
+    /// The assembler's golden app: "Overview" opens with three worksheets and a placeholder,
+    /// "Details" with two and a button that shows one more zone, and every worksheet has a query.
+    fn golden() -> Value {
+        let text = include_str!("../../../crates/assemble/tests/golden/app-input.json");
+        serde_json::from_str(text).unwrap()
+    }
+
+    type FleetInputs = Vec<(u64, Value)>;
+
+    /// `dashboardsAtOpening` and `report.md` for workbooks given as an id, an app name (empty: no
+    /// app) and the app inputs in `fleet-0`, `fleet-1` and so on, each with its age in seconds.
+    fn at_opening(workbooks: &[(&str, &str, FleetInputs)]) -> (Value, String) {
+        let dir = tempfile::tempdir().unwrap();
+        let mut entries = Vec::new();
+        for (id, app, inputs) in workbooks {
+            entries.push(json!({ "id": id, "status": "fetched" }));
+            let run = dir.path().join("runs").join(id);
+            write_json(
+                &run.join("outcome.json"),
+                &json!({ "id": id, "stages": [] }),
+            )
+            .unwrap();
+            if !app.is_empty() {
+                write_json(&run.join("assemble.json"), &json!({ "app": app })).unwrap();
+            }
+            for (fleet, (age, input)) in inputs.iter().enumerate() {
+                let path = format!("fleet-{fleet}/runs/{app}/app-input.json");
+                let path = dir.path().join(path);
+                write_json(&path, input).unwrap();
+                let file = std::fs::File::options().write(true).open(&path).unwrap();
+                file.set_modified(SystemTime::now() - Duration::from_secs(*age))
+                    .unwrap();
+            }
+        }
+        let list = json!({ "entries": entries });
+        write_json(&dir.path().join("list.json"), &list).unwrap();
+        let report = build(dir.path()).unwrap();
+        let mut json = serde_json::to_value(&report).unwrap();
+        (json["dashboardsAtOpening"].take(), markdown(&report, 1))
+    }
+
+    fn counts(row: &Value) -> [Option<u64>; 7] {
+        [
+            "saved",
+            "withWorksheets",
+            "queryBehindEvery",
+            "queryNotBehindEvery",
+            "fourOrMore",
+            "fourOrMoreQueryBehindEvery",
+            "nothingUnfinished",
+        ]
+        .map(|key| row[key].as_u64())
+    }
+
+    #[test]
+    fn a_saved_dashboard_counts_when_every_worksheet_it_opens_with_has_a_query() {
+        type Case = (&'static str, fn(&mut Value), [u64; 7]);
+        fn unfinished() -> Value {
+            json!([{ "construct": "mark", "detail": "a polygon" }])
+        }
+        /// "Overview" opens with a fourth worksheet where its placeholder was.
+        fn fourth(app: &mut Value) {
+            let page = &mut app["dashboards"][0];
+            page["plan"]["zones"][12]["content"] =
+                json!({ "type": "worksheet", "worksheet": "ws:Sales Mix" });
+            page["zones"][6]["content"] = page["zones"][2]["content"].clone();
+            page["zones"][6]["content"]["sheet"] = json!("ws:Sales Mix");
+        }
+        let cases: [Case; 13] = [
+            ("as-saved", |_| {}, [2, 2, 2, 0, 0, 0, 1]),
+            (
+                "no-query",
+                |app| app["queries"][3]["dax"] = Value::Null,
+                [2, 2, 1, 1, 0, 0, 0],
+            ),
+            (
+                "query-but-placeholder",
+                |app| app["sheets"][3]["blockers"] = unfinished(),
+                [2, 2, 1, 1, 0, 0, 0],
+            ),
+            (
+                "left-out-of-the-app",
+                |app| app["dashboards"][1]["zones"][3]["content"] = json!({ "kind": "frame" }),
+                [2, 2, 1, 1, 0, 0, 0],
+            ),
+            (
+                "drawn-after-a-click",
+                |app| {
+                    app["dashboards"][1]["zones"][3]["shownBy"] = json!("notesShown");
+                    // Another button, open at first, shows nothing of this one.
+                    let toggles = app["dashboards"][1]["toggles"].as_array_mut().unwrap();
+                    toggles.push(toggles[0].clone());
+                    toggles[1]["name"] = json!("otherShown");
+                    toggles[1]["initiallyShown"] = json!(true);
+                },
+                [2, 2, 1, 1, 0, 0, 0],
+            ),
+            (
+                "button-open-at-first",
+                |app| {
+                    app["dashboards"][1]["zones"][3]["shownBy"] = json!("notesShown");
+                    app["dashboards"][1]["toggles"][0]["initiallyShown"] = json!(true);
+                },
+                [2, 2, 2, 0, 0, 0, 1],
+            ),
+            (
+                // A worksheet without a query and with an omission, and a placeholder.
+                "behind-a-closed-button",
+                |app| {
+                    app["queries"][5]["dax"] = Value::Null;
+                    app["sheets"][5]["omissions"] = unfinished();
+                    app["dashboards"][1]["plan"]["zones"][7]["content"] =
+                        json!({ "type": "worksheet", "worksheet": "ws:Sales Mix" });
+                    app["dashboards"][1]["zones"][5]["content"] =
+                        app["dashboards"][0]["zones"][6]["content"].clone();
+                },
+                [2, 2, 2, 0, 0, 0, 1],
+            ),
+            (
+                "page-omission",
+                |app| app["dashboards"][1]["omissions"] = unfinished(),
+                [2, 2, 2, 0, 0, 0, 0],
+            ),
+            (
+                "worksheet-omission",
+                |app| app["sheets"][3]["omissions"] = unfinished(),
+                [2, 2, 2, 0, 0, 0, 0],
+            ),
+            (
+                "one-worksheet-twice",
+                |app| {
+                    let zones = &mut app["dashboards"][0]["plan"]["zones"];
+                    zones[12]["content"] = zones[7]["content"].clone();
+                },
+                [2, 2, 2, 0, 0, 0, 1],
+            ),
+            ("four", fourth, [2, 2, 2, 0, 1, 1, 2]),
+            (
+                "four-one-without-a-query",
+                |app| {
+                    fourth(app);
+                    app["queries"][5]["dax"] = Value::Null;
+                },
+                [2, 2, 1, 1, 1, 0, 1],
+            ),
+            (
+                "opens-with-no-worksheet",
+                |app| {
+                    let zones = &mut app["dashboards"][1]["plan"]["zones"];
+                    zones[4]["visibility"]["initiallyVisible"] = json!(false);
+                    zones[5]["visibility"]["initiallyVisible"] = json!(false);
+                },
+                [2, 1, 1, 0, 0, 0, 0],
+            ),
+        ];
+        let workbooks = cases.each_ref().map(|(id, change, _)| {
+            let mut app = golden();
+            change(&mut app);
+            (*id, *id, vec![(0, app)])
+        });
+        let (found, text) = at_opening(&workbooks);
+        let mut total = [0; 7];
+        for (n, (id, _, want)) in cases.iter().enumerate() {
+            let row = &found["workbooks"][n];
+            assert_eq!(
+                (row["id"].as_str(), counts(row)),
+                (Some(*id), want.map(Some))
+            );
+            total = std::array::from_fn(|k| total[k] + want[k]);
+        }
+        assert_eq!(counts(&found["total"]), total.map(Some));
+        assert!(found["total"].get("id").is_none());
+        let (_, rest) = text
+            .split_once("\n## Saved dashboards at opening\n\n")
+            .unwrap();
+        let (section, _) = rest.split_once("\n## Worksheets\n").unwrap();
+        assert_eq!(
+            section,
+            "- with a query behind every worksheet: 20 of 25\n\
+             - the same, with four or more worksheets: 1 of 2\n\
+             - with a query behind every worksheet, and nothing marked unfinished: 7 of 25\n\
+             - workbooks not counted (no app to read, or two with one app name): 0\n\n\
+             Counted are the dashboards that show a worksheet when they open, and the worksheets \
+             they show then. A query behind a worksheet means that the tool wrote one for a chart \
+             of the app: the app was not built, no query ran, and no number was compared with \
+             Tableau. Each workbook's counts are in `report.json`, under `dashboardsAtOpening`.\n"
+        );
+    }
+
+    #[test]
+    fn a_workbook_without_one_readable_app_input_is_not_counted() {
+        let mut stale = golden();
+        stale["queries"][3]["dax"] = Value::Null;
+        let mut no_plan = golden();
+        no_plan["dashboards"][1]["plan"] = Value::Null;
+        let (found, text) = at_opening(&[
+            ("one-name", "same", vec![(0, golden())]),
+            ("one-name-too", "same", vec![]),
+            ("no-app", "", vec![]),
+            ("lost", "lost", vec![]),
+            (
+                "older-form",
+                "older-form",
+                vec![(0, json!({ "version": 1 }))],
+            ),
+            ("no-plan", "no-plan", vec![(0, no_plan)]),
+            // Run again, and assembled in another fleet.
+            ("again", "again", vec![(60, stale.clone()), (0, golden())]),
+            ("back", "back", vec![(0, golden()), (60, stale)]),
+        ]);
+        assert_eq!(
+            found["notCounted"],
+            json!([
+                "one-name",
+                "one-name-too",
+                "no-app",
+                "lost",
+                "older-form",
+                "no-plan"
+            ])
+        );
+        assert_eq!(found["workbooks"][0]["id"], "again");
+        assert_eq!(found["workbooks"][1]["id"], "back");
+        assert_eq!(counts(&found["total"]), [4, 4, 4, 0, 0, 0, 2].map(Some));
+        assert!(
+            text.contains(
+                "- workbooks not counted (no app to read, or two with one app name): 6\n"
+            )
+        );
+    }
+
+    #[test]
+    fn an_old_extract_is_named_with_what_to_do() {
+        let text = |construct: &str| {
+            let report = Report {
+                constructs: vec![ConstructRow {
+                    construct: construct.to_owned(),
+                    lane: "model",
+                    support: String::new(),
+                    worksheets: 5,
+                    workbooks: 2,
+                    sole: 4,
+                }],
+                ..Report::default()
+            };
+            markdown(&report, 1)
+        };
+        let line = "\nBlocked by an extract in the old `.tde` format: 5 worksheets in 2 workbooks. \
+                    In Tableau Desktop 10.5 or later, refresh or upgrade the extract and save the \
+                    packaged workbook; then run the census again.\n\n## Worksheets\n";
+        assert!(text("unstagedSource:tde").contains(line));
+        assert!(!text("unstagedSource:other").contains("`.tde`"));
     }
 
     #[test]
