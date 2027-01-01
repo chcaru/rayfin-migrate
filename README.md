@@ -96,9 +96,9 @@ not authorship ([CONTRIBUTING.md](CONTRIBUTING.md)).
 ## Status
 
 This section was last updated with the changelog entry
-[Count saved dashboards with a query behind every worksheet][latest-merge] (2026-12-31); later changes are
-listed above that entry. The Tableau results below are for public workbooks, not your portfolio,
-and each row gives the date and the set it was measured on.
+[Send a request's statements apart when they cannot be combined][latest-merge] (2027-01-01); later
+changes are listed above that entry. The Tableau results below are for public workbooks, not your
+portfolio, and each row gives the date and the set it was measured on.
 
 | Measure | Result | Measured on |
 |---|---|---|
@@ -135,7 +135,7 @@ repeats or text differs only in case. Of the worksheets not planned, 112 in 22 w
 extract in Tableau's old `.tde` format: refresh or upgrade the extract in Tableau Desktop 10.5 or
 later, save the packaged workbook, and run again ([blockers](docs/user/blockers.md)).
 
-[latest-merge]: CHANGELOG.md#2026-12-31-count-saved-dashboards-with-a-query-behind-every-worksheet
+[latest-merge]: CHANGELOG.md#2027-01-01-send-a-requests-statements-apart-when-they-cannot-be-combined
 
 The dashboard, planning and assembly counts come from a 2026-12-31 paired offline census of the
 same 300 public Tableau workbooks with maps off. Both builds produced the same data plans. The

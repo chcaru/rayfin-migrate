@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { combine } from './dax/combine.js';
 import {
   guardExecutor,
   QueryError,
@@ -180,6 +181,21 @@ describe('guardExecutor', () => {
 });
 
 describe('requestExecutor', () => {
+  it('sends conflicting definitions alone and settles both original promises', async () => {
+    const statements = [1, 2].map((n) => ({
+      name: `s${n}`, dax: `DEFINE\n    MEASURE 'T'[M] = ${n}\nEVALUATE ROW("X", [M])\n`,
+    }));
+    const sent: { dax: string; statements: number }[] = [];
+    const requests = requestExecutor(guardExecutor(() => Promise.reject(new Error('unexpected API'))),
+      ({ dax, statements: n }) => {
+        sent.push({ dax, statements: n });
+        return Promise.resolve({ kind: 'statements', outcomes: [{ status: 'table', table: table(dax === statements[0]?.dax ? 1 : 2) }] });
+      }, { combine: (texts) => combine(texts).text });
+    const out = await Promise.all(requests.run({ name: 'r', statements }));
+    expect(out.map((t) => t.rows.length)).toEqual([1, 2]);
+    expect(sent).toEqual(statements.map(({ dax }) => ({ dax, statements: 1 })));
+  });
+
   const ok = (rows: number): StatementOutcome => ({ status: 'table', table: table(rows) });
   const refused = (): StatementOutcome => ({
     status: 'error',
@@ -208,6 +224,82 @@ describe('requestExecutor', () => {
 
   const settled = (promises: Promise<TabularResult>[]) =>
     Promise.all(promises.map((p) => p.then((t) => t.rows.length, (e: unknown) => e)));
+
+  it('falls back for three conflicting statements without resending in-flight or cached text', async () => {
+    const conflicting = [1, 2, 3].map((n) => ({
+      name: `s${n}`, dax: `DEFINE\n    MEASURE 'T'[M] = ${n}\nEVALUATE ROW("X", [M])\n`,
+    }));
+    const prior = { name: 'prior', dax: 'EVALUATE ROW("X", 4)\n' };
+    let finishPrior!: (answer: RequestAnswer) => void;
+    const priorAnswer = new Promise<RequestAnswer>((resolve) => { finishPrior = resolve; });
+    const guard = guardExecutor(() => Promise.reject(new Error('unexpected API')), { maxInFlight: 1 });
+    const calls: RequestCall[] = [];
+    const sent: { dax: string; statements: number }[] = [];
+    const requests = requestExecutor(guard, ({ dax, statements: n }) => {
+      sent.push({ dax, statements: n });
+      if (dax === prior.dax) return priorAnswer;
+      return Promise.resolve({ kind: 'statements', outcomes: [ok(conflicting.findIndex((s) => s.dax === dax) + 1)] });
+    }, { combine: (texts) => combine(texts).text, onCall: (call) => calls.push(call) });
+    const [inFlight] = requests.run({ name: 'earlier', statements: [prior] });
+    const batch = { name: 'r', statements: [prior, ...conflicting] };
+    const onSend = vi.fn();
+    const pending = requests.run(batch, { onSend });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pending[0]).toBe(inFlight);
+    expect(sent).toEqual([{ dax: prior.dax, statements: 1 }]);
+    expect(onSend).not.toHaveBeenCalled();
+
+    finishPrior({ kind: 'statements', outcomes: [ok(4)] });
+    expect(await settled(pending)).toEqual([4, 1, 2, 3]);
+    expect(calls.slice(1)).toEqual(conflicting.map(({ name }) => ({ request: 'r', statements: [name], alone: false })));
+    expect(onSend).toHaveBeenCalledTimes(3);
+    expect(await settled(requests.run(batch, { onSend }))).toEqual([4, 1, 2, 3]);
+    expect(onSend).toHaveBeenCalledTimes(3);
+    expect(sent).toEqual(batch.statements.map(({ dax }) => ({ dax, statements: 1 })));
+  });
+
+  it('splits a request with one conflict into a few calls, in order, and keeps every other statement combined', async () => {
+    const define = (n: number, m: string) => `DEFINE\n    MEASURE 'T'[${m}] = ${n}\nEVALUATE ROW("X", [${m}])\n`;
+    const many = Array.from({ length: 42 }, (_, n) => ({ name: `s${n}`, dax: define(n, n === 0 || n === 1 ? 'M' : `M${n}`) }));
+    const calls: RequestCall[] = [];
+    const guard = guardExecutor(() => Promise.reject(new Error('unexpected API')));
+    const requests = requestExecutor(guard, ({ parts }) => Promise.resolve({ kind: 'statements', outcomes: parts.map((p) => ok(many.findIndex((s) => s.dax === p.dax))) }),
+      { combine: (texts) => combine(texts).text, onCall: (call) => calls.push(call) });
+    expect(await settled(requests.run({ name: 'r', statements: many }))).toEqual(many.map((_, n) => n));
+    expect(calls.map((c) => c.statements.length)).toEqual([1, 1, 1, 3, 5, 10, 21]);
+    expect(calls.flatMap((c) => c.statements)).toEqual(many.map((s) => s.name));
+  });
+
+  it('settles each statement of an uncombinable request by its own outcome, and sends a failed one again only when asked', async () => {
+    const batch = ['x', 'y', 'bystander', 'z'].map((name, n) => ({
+      name, dax: name === 'bystander' ? 'EVALUATE ROW("X", 0)\n' : `DEFINE\n    MEASURE 'T'[M] = ${n}\nEVALUATE ROW("X", [M])\n`,
+    }));
+    const sent: string[] = [];
+    let broken = true;
+    const guard = guardExecutor(() => Promise.reject(new Error('unexpected API')));
+    const requests = requestExecutor(guard, ({ parts }) => {
+      const names = parts.map((p) => p.name);
+      sent.push(...names);
+      if (broken && names[0] === 'x') return Promise.reject(new Error('connection lost'));
+      if (broken && names[0] === 'y') return Promise.resolve({ kind: 'statements', outcomes: [refused()] });
+      return Promise.resolve({ kind: 'statements', outcomes: names.map(() => ok(1)) });
+    }, { combine: (texts) => combine(texts).text });
+    const first = await settled(requests.run({ name: 'r', statements: batch }));
+    expect(first).toEqual([expect.objectContaining({ message: 'connection lost' }), expect.objectContaining({ kind: 'refused' }), 1, 1]);
+    expect(sent).toEqual(['x', 'y', 'bystander', 'z']);
+    broken = false;
+    expect(await settled(requests.run({ name: 'r', statements: batch }))).toEqual([1, 1, 1, 1]);
+    expect(sent.slice(4)).toEqual(['x', 'y']);
+  });
+
+  it('lets other combiner exceptions escape unchanged without sending anything', () => {
+    const error = new TypeError('unexpected combiner error');
+    const { sent, transport } = scripted([]);
+    const guard = guardExecutor(() => Promise.reject(new Error('unexpected API')));
+    const requests = requestExecutor(guard, transport, { combine: () => { throw error; } });
+    expect(() => requests.run({ name: 'r', statements: statements('a', 'b') })).toThrow(error);
+    expect(sent).toEqual([]);
+  });
 
   it('sends a request as one call and gives each statement its own table, cut at the row cap per statement', async () => {
     const { requests, sent } = layer([{ kind: 'statements', outcomes: [ok(2), ok(RESULT_ROW_CAP), ok(3)] }]);

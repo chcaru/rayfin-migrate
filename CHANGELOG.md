@@ -10,6 +10,24 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2027-01-01: Send a request's statements apart when they cannot be combined
+
+An app can send the queries of charts that ask at the same moment as one request. When two
+statements define the same measure differently, the combined request cannot be written. Until
+now none of the charts waiting for it got its rows: each stayed on "Loading", including charts
+that had no part in the conflict. Now the app splits such a request in halves until each part can
+be written, so the conflict no longer keeps the charts from getting their rows. In a test with 42
+statements, two of them in conflict, the split made two to seven calls instead of one. The app
+neither omits a statement nor shows a message about the split. A chart that joins a waiting call
+which is then dropped, because the charts that first asked for it have moved on, now asks again;
+before, it showed an error.
+
+An offline analysis of the app inputs of 300 public workbooks, each in its saved state, found no
+such request when a dashboard opens, with or without `--experimental-maps`; one appears once one
+particular worksheet, a placeholder today, is drawn. What a click or another parameter value does
+to a request was not measured. No plan or generated file changes: an app gets this when it is
+built with this version of the library.
+
 ## 2026-12-31: Count saved dashboards with a query behind every worksheet
 
 `cargo xtask census report` now says how many saved dashboards open with a query behind every

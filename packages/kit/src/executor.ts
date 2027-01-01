@@ -16,6 +16,7 @@
  *   sheet.
  */
 
+import { CombineError } from './dax/combine.js';
 import type { TabularResult } from './query.js';
 
 /** The error code `wholeAnswers` (`answer.ts`) gives a query that refused with DAX's `ERROR(…)`. */
@@ -394,9 +395,10 @@ export interface RequestCall {
 export interface RequestOptions {
   /**
    * Combines statements' texts into one request's text, in the order given. Any subset of a
-   * request's statements combines (the planner's rule), so that the cache can leave some out. The
+   * request's statements should combine (the planner's rule), so that the cache can leave some out. The
    * default joins them with a newline, which is right only for statements without a `DEFINE`; a
-   * generated request module supplies its own (`combine`, pooling the measures).
+   * generated request module supplies its own (`combine`, pooling the measures). A `CombineError`
+   * from it splits the request; any other error leaves `run`, and no statement is sent.
    */
   readonly combine?: (texts: readonly string[]) => string;
   readonly rowCap?: number;
@@ -412,6 +414,8 @@ export interface RequestExecutor {
    * guard. Returns one promise per statement, in order: its table, or its own error (a guard's
    * refusal as `refused`, a table at the row cap as `truncated`). A statement the answer did not
    * return, or every statement of a request that failed as a whole, is issued again alone, once.
+   * If the statements cannot be combined, each half of them is issued as a request of its own, and so
+   * on down to one statement, which goes as it is.
    */
   run(request: { readonly name: string; readonly statements: readonly RequestStatement[] }, hooks?: CallHooks): Promise<TabularResult>[];
 }
@@ -473,7 +477,17 @@ export function requestExecutor(guarded: GuardedExecutor, transport: RequestTran
 
   function send(name: string, pending: readonly Deferred[], alone: boolean, hooks: CallHooks | undefined): void {
     const statements = pending.map((d) => d.statement);
-    const dax = statements.length === 1 ? (statements[0] as RequestStatement).dax : combine(statements.map((s) => s.dax));
+    let dax: string;
+    try {
+      dax = statements.length === 1 ? (statements[0] as RequestStatement).dax : combine(statements.map((s) => s.dax));
+    } catch (error) {
+      if (!(error instanceof CombineError)) throw error;
+      // In halves rather than one by one: two conflicting statements cost a few calls, not one each.
+      const half = Math.ceil(pending.length / 2);
+      send(name, pending.slice(0, half), false, hooks);
+      send(name, pending.slice(half), false, hooks);
+      return;
+    }
     const answer = guard.call(
       name,
       async () => {

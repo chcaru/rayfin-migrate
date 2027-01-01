@@ -212,6 +212,31 @@ describe('requestScheduler', () => {
     );
   });
 
+  it('asks again for a sheet that joined a waiting call when the sheet that first asked for it goes', async () => {
+    const { a, c, request } = dashboard();
+    const { executor, sent } = engine();
+    let open = (): void => undefined;
+    const opened = new Promise<void>((resolve) => { open = resolve; });
+    const scheduler = requestScheduler(guardExecutor(executor, { maxInFlight: 1 }), [request], async (sending) => {
+      await opened;
+      return statementTransport(executor)(sending);
+    }, { batchMs: 0 });
+    const flushed = () => new Promise((resolve) => setTimeout(resolve, 5));
+    const elsewhere = 'EVALUATE ROW ( "A", "elsewhere" )';
+    const first = scheduler.want(c, 'EVALUATE ROW ( "C", "fused" )');
+    await flushed();
+    const abort = new AbortController();
+    const gone = scheduler.want(a as AnyQuery, elsewhere, { signal: abort.signal }).catch((error: unknown) => error);
+    await flushed();
+    const joined = scheduler.want(a, elsewhere);
+    await flushed();
+    abort.abort();
+    open();
+    expect(await gone).toMatchObject({ kind: 'cancelled' });
+    expect(await Promise.all([first, joined])).toEqual([one('[C]', 'fused'), one('[A]', 'elsewhere')]);
+    expect(sent).toEqual(['c', 'a']);
+  });
+
   it('sends a query no request holds, or whose text no request issues, alone', async () => {
     const { scheduler, a, calls, sent } = run();
     const other = defineQuery({ name: 'other', text: 'EVALUATE ROW ( "O", "x" )', fields: {} });

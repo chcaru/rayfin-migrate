@@ -377,7 +377,13 @@ export function requestScheduler(
           want.reject(error);
         }
       },
-      (error: unknown) => want.reject(error),
+      (error: unknown) => {
+        // The sheets that first asked for the call have gone, and it was dropped; this one joined it and still waits: it asks again.
+        if (error instanceof QueryError && error.kind === 'cancelled' && want.hooks.signal?.aborted !== true) {
+          pending.push(want);
+          timer ??= setTimeout(flush, batchMs);
+        } else want.reject(error);
+      },
     );
   }
 
