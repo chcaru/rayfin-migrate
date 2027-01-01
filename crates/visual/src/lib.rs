@@ -20,6 +20,7 @@ mod text;
 
 pub mod codes;
 
+pub use refline::{LostLine, lost_reference_lines};
 pub use style::{measure_member_format, measure_values_cell_format};
 
 use std::collections::{BTreeMap, BTreeSet};

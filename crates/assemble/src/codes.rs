@@ -71,8 +71,9 @@ pub const ORDER_VALUE_PER_MEMBER: DiagnosticCode = DiagnosticCode::from_static("
 /// A scrolling table's row height the workbook writes is not a whole number of pixels; the
 /// library's default is drawn.
 pub const ROW_HEIGHT: DiagnosticCode = DiagnosticCode::from_static("ASM0118");
-/// A reference line at a total, or at a date, is not drawn: the chart is drawn without it and says
-/// so, and the sheet lists it in its omissions, so the app is not complete.
+/// A reference line at a total or at a date, or one the visual plan leaves out, is not drawn: the
+/// chart is drawn without it and says so, and the sheet lists it in its omissions, so the app is
+/// not complete.
 pub const REFERENCE_LEFT_OUT: DiagnosticCode = DiagnosticCode::from_static("ASM0119");
 /// A geographic map is drawn by the experimental map component: outlines bundled with the app,
 /// Tableau's basemap drawn from them (no streets, terrain or place labels), coordinates from the
@@ -249,7 +250,7 @@ pub const CODES: &[CodeInfo] = &[
     },
     CodeInfo {
         code: REFERENCE_LEFT_OUT,
-        meaning: "a reference line at a total or a date is not drawn; the chart is drawn without it and says so",
+        meaning: "a reference line at a total or a date, or one the visual plan leaves out, is not drawn; the chart is drawn without it and says so",
     },
     CodeInfo {
         code: MAP_EXPERIMENTAL,

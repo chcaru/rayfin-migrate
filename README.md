@@ -96,9 +96,9 @@ not authorship ([CONTRIBUTING.md](CONTRIBUTING.md)).
 ## Status
 
 This section was last updated with the changelog entry
-[Read an action that starts from every sheet][latest-merge] (2027-01-01); later changes are listed
-above that entry. The Tableau results below are for public workbooks, not your portfolio, and each
-row gives the date and the set it was measured on.
+[Say when a chart lacks a reference line the tool leaves out][latest-merge] (2027-01-01); later
+changes are listed above that entry. The Tableau results below are for public workbooks, not your
+portfolio, and each row gives the date and the set it was measured on.
 
 | Measure | Result | Measured on |
 |---|---|---|
@@ -135,7 +135,7 @@ repeats or text differs only in case. Of the worksheets not planned, 112 in 22 w
 extract in Tableau's old `.tde` format: refresh or upgrade the extract in Tableau Desktop 10.5 or
 later, save the packaged workbook, and run again ([blockers](docs/user/blockers.md)).
 
-[latest-merge]: CHANGELOG.md#2027-01-01-read-an-action-that-starts-from-every-sheet
+[latest-merge]: CHANGELOG.md#2027-01-01-say-when-a-chart-lacks-a-reference-line-the-tool-leaves-out
 
 The dashboard, planning and assembly counts come from a 2027-01-01 paired offline census of the
 same 300 public Tableau workbooks with maps off. Both builds planned the same worksheets with the

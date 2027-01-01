@@ -10,6 +10,28 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2027-01-01: Say when a chart lacks a reference line the tool leaves out
+
+After you rerun a workbook, a drawn chart says when the tool leaves out a reference line it cannot
+plan, such as a standard deviation, a quantile, a percentile or a line whose field or value cannot
+be resolved: "A line, band or label is missing; the scale may differ." Charts that lack a line at a
+total or at a date already said this without the word "band", which is new because Tableau shows
+some of these lines as a shaded band; they say the new sentence after a rerun. A chart says it once,
+at the top, under its title if it has one. When the plot has room, the sentence takes one line of
+its space. No line is drawn in place of the missing one and no value is supplied for it. The drawing
+check (G4a) compares the app's references with the plan, which leaves this line out: it does not
+report the line as missing, and it reports the line as a difference if you draw it by hand.
+
+The line counts as a `referenceLine` omission, with a note `ASM0119` that names it, with or without
+a written query. An app with an omission does not count as complete. A chart without a query
+shows a notice instead of the plot in the finished app. If the workbook turns off both the stroke
+and the label of such a line, or the chart is a map, the worksheet becomes a placeholder instead.
+
+In the offline census of 300 public workbooks, nine worksheets in six workbooks gain an omission,
+with and without `--experimental-maps`; two of the nine have a written query. No worksheet becomes
+a placeholder: the case does not arise in the 300, so only tests cover it. No query changes, and as
+many apps are complete as before.
+
 ## 2027-01-01: Read an action that starts from every sheet
 
 After you rerun a workbook, an action whose source is every worksheet of the workbook (it names no

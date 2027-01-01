@@ -3751,6 +3751,23 @@ fn a_sheet_refused_for_its_layout_keeps_the_scales_its_legends_show() {
     let drawn = rfm_assemble::build(&prepared.inputs(Some(&capture)));
     assert!(title(&drawn).is_some());
 
+    let mut worksheets = prepared.workbook.worksheets.iter_mut();
+    let bars = worksheets.find(|w| w.name == "Sales by Region").unwrap();
+    let mut rules = bars.style.iter();
+    let mut hidden = rules.find(|r| r.element == "refline").unwrap().clone();
+    hidden.formats.truncate(1);
+    hidden.formats[0].attr = "line-visibility".to_owned();
+    hidden.formats[0].value = Some("off".to_owned());
+    let mut line = workbook_lines(bars)[0].clone();
+    line.id = rfm_ir::NodeId::parse("refline:Segment Shapes/1/1").unwrap();
+    line.formula = None;
+    let mut worksheets = prepared.workbook.worksheets.iter_mut();
+    let sheet = worksheets.find(|w| w.name == "Segment Shapes").unwrap();
+    sheet.panes[0].reference_lines.push(line);
+    // Neither its stroke nor its label is shown.
+    sheet.style.push(hidden);
+    prepared.visual = rfm_visual::plan(&prepared.workbook, &prepared.model, Some(&capture));
+
     let plan = prepared
         .visual
         .worksheets
@@ -3786,6 +3803,7 @@ fn a_sheet_refused_for_its_layout_keeps_the_scales_its_legends_show() {
     let constructs: Vec<_> = sheet.blockers.iter().map(|b| b.construct).collect();
     assert_eq!(constructs, [Construct::Layout]);
     assert!(sheet.chart.is_some(), "the chart stays for the legends");
+    assert!(lines_left_out(sheet).is_empty(), "the chart is not drawn");
     assert_eq!(title(&input), None, "a placeholder shows no title");
     let tab = input
         .dashboards
@@ -5047,6 +5065,330 @@ fn a_chart_with_a_query_is_drawn_without_a_line_at_a_total_or_a_date_and_says_so
     );
     assert_eq!(lines_left_out(&sheet).len(), 2);
     assert_eq!(codes, ["ASM0111", "ASM0119", "ASM0119"]);
+}
+
+/// The golden input after `change` to the bar chart's worksheet in the workbook, planned again, with
+/// its queries if `query`. Returns the sheet and the codes that speak of a reference.
+fn with_changed_worksheet(
+    query: bool,
+    change: impl FnOnce(&mut rfm_ir::workbook::Worksheet),
+) -> (rfm_ir::app::SheetModule, Vec<String>) {
+    let (mut prepared, capture) = prepare();
+    let mut worksheets = prepared.workbook.worksheets.iter_mut();
+    change(worksheets.find(|w| w.name == "Sales by Region").unwrap());
+    prepared.visual = rfm_visual::plan(&prepared.workbook, &prepared.model, Some(&capture));
+    let data = data(&prepared);
+    let inputs = prepared.inputs(Some(&capture));
+    let input = rfm_assemble::build(&if query {
+        inputs.with_data(&data)
+    } else {
+        inputs
+    });
+    let mut sheets = input.sheets.iter();
+    let sheet = sheets.find(|s| s.name == "Sales by Region").unwrap();
+    assert_eq!(input.query(&sheet.query).unwrap().dax.is_some(), query);
+    let codes = input
+        .diagnostics
+        .iter()
+        .filter(|d| d.node.as_ref() == Some(&sheet.id))
+        .filter(|d| d.message.contains("reference line") || d.message.contains("reference band"))
+        .map(|d| d.code.as_str().to_owned())
+        .collect();
+    (sheet.clone(), codes)
+}
+
+/// The bar chart's lines in the workbook: an average, then the two edges of a band.
+fn workbook_lines(
+    worksheet: &mut rfm_ir::workbook::Worksheet,
+) -> &mut Vec<rfm_ir::workbook::worksheet::ReferenceLine> {
+    let mut panes = worksheet.panes.iter_mut().map(|p| &mut p.reference_lines);
+    panes.find(|lines| !lines.is_empty()).unwrap()
+}
+
+#[test]
+fn a_line_the_plan_leaves_out_is_said_with_or_without_a_query() {
+    use rfm_ir::app::ReferenceSpec;
+    use rfm_ir::workbook::worksheet::ReferenceLine;
+    use rfm_ir::workbook::{FieldRef, ReferenceLineFormula};
+
+    type Change = fn(&mut ReferenceLine);
+    // Each reason for which the plan leaves a line out.
+    let reasons: [(&str, Change); 6] = [
+        ("stdev", |l| {
+            l.formula = Some(ReferenceLineFormula::Unknown("stdev".to_owned()));
+        }),
+        ("no formula", |l| l.formula = None),
+        ("constant", |l| {
+            l.formula = Some(ReferenceLineFormula::Constant);
+        }),
+        ("constant", |l| {
+            l.formula = Some(ReferenceLineFormula::Constant);
+            l.value_field = Some(FieldRef::new(Some("Parameters"), "[Absent]"));
+        }),
+        ("average", |l| {
+            l.value_field = None;
+            l.axis = None;
+        }),
+        ("average", |l| {
+            l.value_field = Some(FieldRef::new(None, "[Absent]"));
+        }),
+    ];
+    for (formula, change) in reasons {
+        for query in [false, true] {
+            let (sheet, codes) =
+                with_changed_worksheet(query, |w| change(&mut workbook_lines(w)[0]));
+            assert!(sheet.blockers.is_empty(), "{formula}: {:?}", sheet.blockers);
+            // The marks and the band stay; nothing stands in the place of the line.
+            let chart = sheet.chart.as_ref().expect("the sheet is drawn");
+            assert!(!chart.layers.is_empty(), "{formula}: no marks");
+            assert!(
+                matches!(chart.references[..], [ReferenceSpec::Band { .. }]),
+                "{formula}: {:?}",
+                chart.references
+            );
+            let line = format!("reference line 1 of pane 1 ({formula}), which is not planned");
+            assert_eq!(lines_left_out(&sheet), [line], "query: {query}");
+            assert_eq!(codes, ["ASM0119"], "{formula}");
+        }
+    }
+}
+
+#[test]
+fn a_line_the_plan_leaves_out_makes_a_placeholder_only_when_it_is_not_shown() {
+    use rfm_ir::workbook::ReferenceLineFormula;
+
+    // The element whose stroke is off, the label, a shading, and whether the sheet is drawn.
+    let cases = [
+        (None, Some("none"), true, true),
+        (Some("refband"), Some("value"), false, true),
+        (Some("refband"), None, false, true),
+        (Some("refband"), Some("custom"), false, true),
+        (Some("refband"), Some("none"), false, false),
+        (Some("refband"), Some("none"), true, false),
+        (Some("refline"), Some("none"), false, false),
+    ];
+    for case in cases {
+        let (off, label, shading, drawn) = case;
+        for query in [false, true] {
+            let (sheet, codes) = with_changed_worksheet(query, |w| {
+                let line = &mut workbook_lines(w)[0];
+                line.formula = Some(ReferenceLineFormula::Unknown("stdev".to_owned()));
+                line.label_type = label.map(str::to_owned);
+                let id = line.line_id.clone();
+                let stroke = off.map(|element| (element, "line-visibility", "off"));
+                let fill = shading.then_some(("refband", "fill-color", "#f5f5f5"));
+                for (element, attr, value) in stroke.into_iter().chain(fill) {
+                    let mut rules = w.style.iter_mut();
+                    let rule = rules.find(|r| r.element == element).unwrap();
+                    let mut format = rule.formats[0].clone();
+                    format.attr = attr.to_owned();
+                    format.format_id.clone_from(&id);
+                    format.value = Some(value.to_owned());
+                    rule.formats.push(format);
+                }
+            });
+            assert_eq!(sheet.chart.is_some(), drawn, "{case:?}");
+            assert_eq!(lines_left_out(&sheet).len(), usize::from(drawn), "{case:?}");
+            let code = if drawn { "ASM0119" } else { "ASM0102" };
+            assert_eq!(codes, [code], "{case:?}");
+            let reasons: Vec<&str> = sheet.blockers.iter().map(|b| b.detail.as_str()).collect();
+            let line = "reference line 1 of pane 1 (stdev), which is not planned";
+            assert_eq!(reasons, if drawn { vec![] } else { vec![line] }, "{case:?}");
+        }
+    }
+}
+
+#[test]
+fn every_line_the_plan_leaves_out_counts_beside_the_lines_it_keeps() {
+    use rfm_ir::app::ReferenceSpec;
+    use rfm_ir::workbook::ReferenceLineFormula;
+
+    let unknown = |formula: &str| Some(ReferenceLineFormula::Unknown(formula.to_owned()));
+    let lost = [
+        "reference line 2 of pane 1 (quantiles), which is not planned",
+        "reference line 3 of pane 1 (percentile), which is not planned",
+    ];
+    // Both edges of the band: the average stays, with its note.
+    let (sheet, codes) = with_changed_worksheet(false, |w| {
+        let lines = workbook_lines(w);
+        lines[1].formula = unknown("quantiles");
+        lines[2].formula = unknown("percentile");
+    });
+    let references = &sheet.chart.as_ref().expect("the sheet is drawn").references;
+    assert!(matches!(references[..], [ReferenceSpec::Line { .. }]));
+    assert_eq!(lines_left_out(&sheet), lost);
+    assert_eq!(codes, ["ASM0111", "ASM0119", "ASM0119"]);
+
+    // Beside a line at a total, which alone needs a query.
+    for query in [false, true] {
+        let (sheet, _) = with_changed_worksheet(query, |w| {
+            let lines = workbook_lines(w);
+            lines[0].formula = Some(ReferenceLineFormula::Total);
+            lines[1].formula = unknown("quantiles");
+            lines[2].formula = unknown("percentile");
+        });
+        assert_eq!(sheet.chart.is_some(), query);
+        let left_out = lines_left_out(&sheet);
+        assert_eq!(left_out.len(), if query { 3 } else { 0 }, "{left_out:?}");
+        assert!(!query || left_out[1..] == lost, "{left_out:?}");
+        assert_eq!(sheet.blockers.len(), usize::from(!query));
+        assert!(sheet.blockers.iter().all(|b| !lost.contains(&&*b.detail)));
+    }
+
+    // One edge: its partner blocks the sheet as before, and the lost edge is not named.
+    let (sheet, codes) = with_changed_worksheet(true, |w| {
+        workbook_lines(w)[2].formula = unknown("percentile");
+    });
+    assert!(sheet.chart.is_none() && lines_left_out(&sheet).is_empty());
+    assert_eq!(sheet.blockers.len(), 1, "{:?}", sheet.blockers);
+    assert!(!codes.iter().any(|code| code == "ASM0119"), "{codes:?}");
+
+    // In a second pane, each is named by its place there.
+    let (sheet, _) = with_changed_worksheet(false, |w| {
+        let mut pane = w.panes[0].clone();
+        pane.reference_lines.remove(0);
+        pane.reference_lines[0].formula = unknown("quantiles");
+        pane.reference_lines[1].formula = unknown("percentile");
+        w.panes[0].reference_lines.truncate(1);
+        w.panes.push(pane);
+    });
+    let places = [
+        "reference line 1 of pane 2 (quantiles), which is not planned",
+        "reference line 2 of pane 2 (percentile), which is not planned",
+    ];
+    assert_eq!(lines_left_out(&sheet), places, "{:?}", sheet.blockers);
+}
+
+/// Writes a `line-visibility` for `element` in the worksheet's style: for the line `id`, or for all.
+fn set_stroke(
+    worksheet: &mut rfm_ir::workbook::Worksheet,
+    element: &str,
+    id: Option<&str>,
+    value: &str,
+) {
+    let mut rules = worksheet.style.iter_mut();
+    let rule = rules.find(|r| r.element == element).unwrap();
+    let mut format = rule.formats[0].clone();
+    format.attr = "line-visibility".to_owned();
+    format.format_id = id.map(str::to_owned);
+    format.value = Some(value.to_owned());
+    rule.formats.push(format);
+}
+
+#[test]
+fn the_stroke_of_a_line_left_out_is_read_where_tableau_keys_it() {
+    use rfm_ir::workbook::ReferenceLineFormula;
+
+    let own = Some("refline0");
+    // The line, the stroke of its band's rule, that of the line's rule with the id the rule names,
+    // and whether the sheet is drawn. No label is shown.
+    let cases = [
+        ("stdev", Some("on"), Some((own, "off")), true),
+        ("stdev", Some("off"), Some((own, "on")), false),
+        ("stdev", None, Some((None, "off")), false),
+        // A line with a known formula has no distribution's band: what its rule says is stale.
+        ("constant", Some("on"), Some((own, "off")), false),
+        ("constant", Some("off"), Some((own, "on")), true),
+        ("constant", Some("off"), None, true),
+    ];
+    for case in cases {
+        let (formula, band, line, drawn) = case;
+        let (sheet, _) = with_changed_worksheet(false, |w| {
+            workbook_lines(w)[0].formula = Some(match formula {
+                "constant" => ReferenceLineFormula::Constant,
+                other => ReferenceLineFormula::Unknown(other.to_owned()),
+            });
+            if let Some(value) = band {
+                set_stroke(w, "refband", own, value);
+            }
+            if let Some((id, value)) = line {
+                set_stroke(w, "refline", id, value);
+            }
+        });
+        assert_eq!(sheet.chart.is_some(), drawn, "{case:?}");
+        assert_eq!(lines_left_out(&sheet).len(), usize::from(drawn), "{case:?}");
+    }
+
+    // The edges of a band are read by the band, whatever their formula.
+    let (sheet, _) = with_changed_worksheet(false, |w| {
+        set_stroke(w, "refband", Some("refline1"), "on");
+        set_stroke(w, "refline", Some("refline1"), "off");
+        for edge in &mut workbook_lines(w)[1..] {
+            edge.formula = Some(ReferenceLineFormula::Constant);
+        }
+    });
+    assert_eq!(lines_left_out(&sheet).len(), 2, "{:?}", sheet.blockers);
+}
+
+#[test]
+fn each_line_left_out_that_is_not_shown_stands_in_the_way_and_is_named() {
+    use rfm_ir::workbook::ReferenceLineFormula;
+
+    let unknown = |formula: &str| Some(ReferenceLineFormula::Unknown(formula.to_owned()));
+    let [first, second] = [
+        "reference line 1 of pane 1 (stdev), which is not planned",
+        "reference line 2 of pane 1 (quantiles), which is not planned",
+    ];
+    let edge = "reference band 0, whose other edge is not planned";
+    // The lines that are not shown, whether the last edge is planned, and what is in the way.
+    let cases: [(&[&str], bool, &[&str]); 3] = [
+        (&["refline1"], false, &[second]),
+        (&["refline0", "refline1"], false, &[first, second]),
+        (&["refline0"], true, &[edge, first]),
+    ];
+    for (hidden, planned, expected) in cases {
+        let (sheet, codes) = with_changed_worksheet(true, |w| {
+            for id in hidden {
+                set_stroke(w, "refband", Some(id), "off");
+            }
+            let lines = workbook_lines(w);
+            lines[0].formula = unknown("stdev");
+            lines[1].formula = unknown("quantiles");
+            if !planned {
+                lines[2].formula = unknown("percentile");
+            }
+        });
+        assert!(sheet.chart.is_none() && lines_left_out(&sheet).is_empty());
+        let blockers = sheet.blockers.iter();
+        let reasons: Vec<_> = blockers.map(|b| (b.construct, b.detail.as_str())).collect();
+        let expected: Vec<_> = expected
+            .iter()
+            .map(|detail| (Construct::ReferenceLine, *detail))
+            .collect();
+        assert_eq!(reasons, expected);
+        assert_eq!(codes, ["ASM0102"]);
+    }
+}
+
+#[test]
+fn a_sheet_without_an_axis_lacks_no_line() {
+    use rfm_ir::workbook::ReferenceLineFormula;
+
+    // The workbook keeps a line whose axis is gone, as on a value card: Tableau draws none.
+    for hidden in [false, true] {
+        let (sheet, codes) = with_changed_worksheet(true, |w| {
+            if hidden {
+                set_stroke(w, "refband", Some("refline0"), "off");
+            }
+            w.cols.text.clear();
+            w.cols.expr = None;
+            let lines = workbook_lines(w);
+            lines.truncate(1);
+            lines[0].formula = Some(ReferenceLineFormula::Unknown("stdev".to_owned()));
+        });
+        assert!(sheet.chart.is_some(), "{:?}", sheet.blockers);
+        assert!(lines_left_out(&sheet).is_empty(), "{:?}", sheet.omissions);
+        assert!(codes.is_empty(), "{codes:?}");
+    }
+
+    // An axis on the rows is one.
+    let (sheet, _) = with_changed_worksheet(true, |w| {
+        std::mem::swap(&mut w.rows, &mut w.cols);
+        let lines = workbook_lines(w);
+        lines.truncate(1);
+        lines[0].formula = Some(ReferenceLineFormula::Unknown("stdev".to_owned()));
+    });
+    assert_eq!(lines_left_out(&sheet).len(), 1, "{:?}", sheet.blockers);
 }
 
 #[test]

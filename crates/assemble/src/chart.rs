@@ -29,6 +29,7 @@ use rfm_ir::visual::{
 use rfm_ir::workbook::style::ColorPalette;
 use rfm_ir::workbook::{ConnectionClass, DataType, FieldRef, Workbook};
 use rfm_ir::{Diagnostic, NodeId, SupportLevel};
+use rfm_visual::LostLine;
 
 use crate::codes;
 use crate::data::PlannedQuery;
@@ -171,6 +172,8 @@ pub struct Sheet<'a> {
     pub map: bool,
     /// It has a query.
     pub planned: bool,
+    /// The reference lines of its worksheet that the visual plan leaves out.
+    pub lost_lines: &'a [LostLine],
 }
 
 /// A field of the query holding the value that orders a header's members, the same on every row
@@ -474,26 +477,44 @@ pub fn lower(sheet: &Sheet<'_>, names: &mut Names<'_>) -> Lowered {
         line_notes: Vec::new(),
     };
     let chart = lowering.chart();
+    // Tableau draws a line on an axis: a sheet without one (a value card) lacks none.
+    let table = &sheet.plan.table;
+    let mut slots = table.rows.slots.iter().chain(&table.columns.slots);
+    let has_axis = slots.any(|slot| !slot.axes.is_empty());
+    let lost_lines = sheet.lost_lines.iter().filter(|_| has_axis || sheet.map);
+    // A map has no axis for a line, and no place to say that one is missing.
+    let (in_the_way, left_out): (Vec<_>, Vec<_>) =
+        lost_lines.partition(|line| line.scale_only || sheet.map);
+    for line in in_the_way {
+        lowering.block(Construct::ReferenceLine, line.detail.clone());
+    }
     let mut out = lowering.out;
     if sheet.planned && out.blockers == out.omissions {
         // Nothing else is in the way: the sheet is drawn without these lines.
         out.blockers.clear();
         out.diagnostics.retain(|d| !lowering.line_notes.contains(d));
-        for line in &out.omissions {
-            out.diagnostics.push(
-                Diagnostic::warning(
-                    codes::REFERENCE_LEFT_OUT,
-                    format!(
-                        "sheet `{}` is drawn without {}",
-                        sheet.plan.name, line.detail
-                    ),
-                )
-                .with_support(SupportLevel::Unsupported)
-                .with_node(sheet.plan.id.clone()),
-            );
-        }
     } else {
         out.omissions.clear();
+    }
+    if out.blockers.is_empty() {
+        out.omissions
+            .extend(left_out.into_iter().map(|line| Blocker {
+                construct: Construct::ReferenceLine,
+                detail: line.detail.clone(),
+            }));
+    }
+    for line in &out.omissions {
+        out.diagnostics.push(
+            Diagnostic::warning(
+                codes::REFERENCE_LEFT_OUT,
+                format!(
+                    "sheet `{}` is drawn without {}",
+                    sheet.plan.name, line.detail
+                ),
+            )
+            .with_support(SupportLevel::Unsupported)
+            .with_node(sheet.plan.id.clone()),
+        );
     }
     // A sheet refused only for where its marks go keeps its chart and scales: they are right,
     // and the legends beside it show them.
@@ -4117,6 +4138,7 @@ mod tests {
                 coordinates: None,
                 map,
                 planned: false,
+                lost_lines: &[],
             };
             let mut names = Names {
                 values: &mut Namespace::default(),
@@ -4195,6 +4217,7 @@ mod tests {
                 coordinates: None,
                 map: false,
                 planned: false,
+                lost_lines: &[],
             };
             let mut names = Names {
                 values: &mut Namespace::default(),
@@ -4282,6 +4305,7 @@ mod tests {
                 coordinates: None,
                 map,
                 planned: false,
+                lost_lines: &[],
             };
             let mut names = Names {
                 values: &mut Namespace::default(),
@@ -4299,6 +4323,24 @@ mod tests {
                     (2, (!map).then_some(LabelSide::Left)),
                 ]
             );
+            // A line that is shown stands in the way of a map only: a map cannot say it is missing.
+            let lost = [rfm_visual::LostLine {
+                detail: "reference line 1 of pane 1 (stdev), which is not planned".to_owned(),
+                scale_only: false,
+            }];
+            // A map comes here without its axes.
+            let mut plan = plan.clone();
+            let table = &mut plan.table;
+            let slots = table.rows.slots.iter_mut().chain(&mut table.columns.slots);
+            slots.filter(|_| map).for_each(|slot| slot.axes.clear());
+            let sheet = Sheet {
+                plan: &plan,
+                lost_lines: &lost,
+                ..sheet
+            };
+            let lowered = super::lower(&sheet, &mut names);
+            assert_eq!(lowered.chart.is_none(), map);
+            assert_eq!(lowered.omissions.is_empty(), map);
         }
     }
 
@@ -4504,6 +4546,7 @@ mod tests {
             coordinates: None,
             map: false,
             planned: false,
+            lost_lines: &[],
         };
         let out = lower(
             &sheet,
@@ -4791,6 +4834,7 @@ mod tests {
             coordinates: None,
             map: false,
             planned: false,
+            lost_lines: &[],
         };
         let out = lower(
             &sheet,

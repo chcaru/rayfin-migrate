@@ -133,7 +133,14 @@ describe('render', () => {
       const drawn: SheetModule = { ...bars, omissions: [{ construct: 'actions', detail: 'left out' }, { construct, detail: 'left out' }] };
       return sheetModule(drawn, query, render(drawn, query), []);
     };
-    expect(code('referenceLine')).toContain(' omission="A line or label is missing; the scale may differ."');
+    expect(code('referenceLine')).toContain(' omission="A line, band or label is missing; the scale may differ."');
     expect(code('actions')).not.toContain('omission=');
+  });
+
+  it('says it once when several reference lines are left out', () => {
+    const bars = sheet({ rows: [{ kind: 'continuous', field: 'sales' }], layers: [layer('bar')] });
+    const omission = { construct: 'referenceLine', detail: 'left out' } as const;
+    const drawn: SheetModule = { ...bars, omissions: [omission, omission] };
+    expect(sheetModule(drawn, query, render(drawn, query), []).split('omission=')).toHaveLength(2);
   });
 });

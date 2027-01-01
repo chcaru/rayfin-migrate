@@ -50,7 +50,7 @@ const DIVIDER_COLOR = '#cbcbcb';
 const DEFAULT_ROW_HEIGHT = 20;
 
 /** What a chart drawn without a reference line says; the sheet's omissions name the line and why. */
-const REFERENCE_LEFT_OUT = 'A line or label is missing; the scale may differ.';
+const REFERENCE_LEFT_OUT = 'A line, band or label is missing; the scale may differ.';
 
 /** What a map layer of each kind draws, in a sheet's summary. */
 const MAP_MARKS: Readonly<Record<MapSpec['kind'], string>> = {

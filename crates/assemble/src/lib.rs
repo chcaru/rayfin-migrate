@@ -784,6 +784,12 @@ impl<'a> Builder<'a> {
             orders: &order_sources,
         };
 
+        let mut worksheets = self.inputs.workbook.worksheets.iter();
+        let lost_lines = worksheets
+            .find(|ws| ws.id == plan.id)
+            .map(|ws| rfm_visual::lost_reference_lines(self.inputs.visual, ws))
+            .unwrap_or_default();
+
         let lowered = chart::lower(
             &chart::Sheet {
                 model,
@@ -804,6 +810,7 @@ impl<'a> Builder<'a> {
                     .and_then(map::Prepared::authored_coordinates),
                 map: prepared.is_some(),
                 planned: planned.is_some(),
+                lost_lines: &lost_lines,
             },
             &mut chart::Names {
                 values: &mut self.values,

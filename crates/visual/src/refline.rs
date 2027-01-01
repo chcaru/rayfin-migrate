@@ -2,11 +2,12 @@
 
 use rfm_ir::visual::{
     Feature, ReferenceAggregate, ReferenceLinePlan, ReferenceScope, ReferenceStyle, ReferenceValue,
+    VisualPlans,
 };
 use rfm_ir::workbook::style::StyleRule;
 use rfm_ir::workbook::worksheet::ReferenceLine;
-use rfm_ir::workbook::{ReferenceLineFormula, ReferenceLineScope};
-use rfm_ir::{Diagnostic, SupportLevel};
+use rfm_ir::workbook::{ReferenceLineFormula, ReferenceLineScope, Worksheet};
+use rfm_ir::{Diagnostic, DiagnosticCode, NodeId, SupportLevel};
 
 use crate::codes;
 use crate::context::Cx;
@@ -105,6 +106,52 @@ fn plan_line(cx: &Cx<'_>, line: &ReferenceLine) -> Result<ReferenceValue, String
     cx.lookup(reference)
         .map(|field| ReferenceValue::Aggregate { function, field })
         .ok_or_else(|| format!("field {} does not resolve", reference.to_xml()))
+}
+
+/// A reference line of a worksheet that its plan leaves out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LostLine {
+    /// Which line it is, with its formula as the workbook writes it.
+    pub detail: String,
+    /// The workbook turns off both its stroke and its label: no line can be said to be missing.
+    pub scale_only: bool,
+}
+
+/// The reference lines of `ws` that `plans` leaves out, in the workbook's order. A diagnostic
+/// names its line by the node.
+#[must_use]
+pub fn lost_reference_lines(plans: &VisualPlans, ws: &Worksheet) -> Vec<LostLine> {
+    let left_out = |code: &DiagnosticCode, node: &NodeId| {
+        let mut diagnostics = plans.diagnostics.iter();
+        diagnostics.any(|d| d.code == *code && d.node.as_ref() == Some(node))
+    };
+    let mut out = Vec::new();
+    for (pane, card) in ws.panes.iter().enumerate() {
+        for (index, line) in card.reference_lines.iter().enumerate() {
+            if !left_out(&codes::UNSUPPORTED_REFERENCE_LINE, &line.id) {
+                continue;
+            }
+            let formula = line.formula.as_ref();
+            // Tableau keys the strokes of a distribution by the band, those of a line by the line.
+            let visible = |element: &str| {
+                reference_style(&ws.style, element, line.line_id.as_deref()).line_visible
+            };
+            let by_band = line.paired_id.is_some()
+                || matches!(formula, None | Some(ReferenceLineFormula::Unknown(_)));
+            let band = by_band.then(|| visible("refband")).flatten();
+            let stroke = band.or_else(|| visible("refline"));
+            out.push(LostLine {
+                detail: format!(
+                    "reference line {} of pane {} ({}), which is not planned",
+                    index + 1,
+                    pane + 1,
+                    formula.map_or("no formula", ReferenceLineFormula::as_xml)
+                ),
+                scale_only: stroke == Some(false) && line.label_type.as_deref() == Some("none"),
+            });
+        }
+    }
+    out
 }
 
 /// The format of a reference line or band: the worksheet's `element` rules without an id, then
