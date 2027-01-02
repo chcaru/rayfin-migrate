@@ -10,6 +10,39 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2027-01-02: Show a placeholder for a Gantt chart that has nothing to place its bars
+
+After you rerun a workbook, a worksheet that uses a Gantt layer with no continuous field on rows or
+columns, and is not drawn as a map, shows a placeholder: "Not migrated", the worksheet's name, and
+"Shelf layout: no continuous field places the Gantt bars". The component library needs such a field
+to place the bars, so these charts never drew, whatever their data. Before, the app showed "This
+chart could not be drawn." once rows arrived or, where the query was not written, a notice that said
+so. The app now sends no query for such a worksheet. If its query was never written, the app keeps
+the `.remainder.md` file that asks for it, but a query alone does not draw the chart. The report
+counts the worksheet as a `shelves` placeholder and no longer as drawn. The placeholder does not
+recreate the Tableau view. The generated page tests no longer ask such a worksheet to draw: a test
+that failed on it can pass with nothing more drawn.
+
+The app drops these charts and their scales, so the colour and size legends that read them become
+`legend` placeholders. Such a placeholder says "Not migrated" and names the legend's field as the
+workbook stores it, which can be an internal name. A legend that showed its colours or sizes
+although its chart was not drawn no longer shows them. The placeholder of a worksheet with dashboard
+actions lists those that start from it as left out. The charts had no marks to select in the earlier
+app. Where a worksheet's placeholder is small, it begins with the name, and the rest is reached by
+scrolling inside it, with the wheel or from the keyboard. Where another object of the page lies over
+it, only the keyboard scrolls it.
+
+In the offline census of 300 public workbooks, 13 worksheets in five workbooks become placeholders,
+with and without `--experimental-maps`: the 13 that "A chart that cannot be drawn says so", below,
+counts. Seven had written queries that the apps no longer send. Eleven of the worksheets appear when
+a page opens; two are in panels that buttons open. Four legends in one workbook become placeholders.
+Three of them showed colours or a size in the finished app: two beside a worksheet with a written
+query, and the colour legend beside one without. In one other workbook, nine dashboard actions are
+no longer wired. No chart that drew is lost: the other 348 worksheets with a Gantt layer that the
+report counted as drawn still count. The counts of worksheets that plan and apps that are complete
+stay the same. With `--experimental-maps`, 216 of 690 dashboards have a written query behind every
+worksheet they show at opening, down from 217. Without it, 196 of 690 still do.
+
 ## 2027-01-02: Begin a worksheet's placeholder with its name
 
 After you rerun a workbook, the placeholder of a worksheet begins at the top of its box when its

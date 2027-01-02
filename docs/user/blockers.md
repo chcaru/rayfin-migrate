@@ -59,7 +59,7 @@ The tool names omissions it recognizes on drawn sheets and dashboards. See the
 | <a id="omission-mark"></a>`mark` | A mark type the component library does not draw (polygon, map, density). | **by hand** in the sheet; maps: try `--experimental-maps` (**input**). |
 | <a id="omission-layout"></a>`layout` | Marks with no axis, sized and several to a pane, that Tableau places with a layout of its own: a treemap, packed bubbles or a word cloud. The library computes none of these, so it would draw every mark at the pane's centre. | **wait** or **by hand**. |
 | <a id="omission-measureValues"></a>`measureValues` | Measure Names and Measure Values on the view. | **wait** or **by hand**. |
-| <a id="omission-shelves"></a>`shelves` | A rows and columns arrangement the chart grammar cannot express. | **by hand**. |
+| <a id="omission-shelves"></a>`shelves` | A rows and columns arrangement the chart grammar cannot express; or, on a worksheet not drawn as a map, a Gantt layer with no continuous field on rows or columns to place its bars. The app sends no query for a worksheet with this blocker. | **by hand**. |
 | <a id="omission-channel"></a>`channel` | A field on a channel (color, size, shape, label, detail, tooltip) the grammar cannot bind that way. | **by hand** in the sheet's `Layer`. |
 | <a id="omission-scheme"></a>`scheme` | A color, size or shape scheme the library does not support. | **by hand**. |
 | <a id="omission-colorCombination"></a>`colorCombination` | Color by several fields, one color per combination of their members. | **by hand**. |
@@ -68,7 +68,7 @@ The tool names omissions it recognizes on drawn sheets and dashboards. See the
 | <a id="omission-filterControl"></a>`filterControl` | A filter control on the dashboard. | **wait** or **by hand**. |
 | <a id="omission-filterControlDomain"></a>`filterControlDomain` | A filter control over members (a list, a drop-down or a slider) that sets its filter but offers only the members its saved state names, because no query lists the field's members (its worksheet does not plan, its listing is not established, or it is a slider over relevant values, whose stops are not modelled). | **wait**, or **by hand** (give the control a query of its members). |
 | <a id="omission-parameterControl"></a>`parameterControl` | A parameter control. | **wait** or **by hand**. |
-| <a id="omission-legend"></a>`legend` | A legend the app has no scale for (size, shape, map, or a field without one). | **by hand**. |
+| <a id="omission-legend"></a>`legend` | A legend the app has no usable scale for (size, shape, map, or a field without one), or whose chart the app left out together with its scales. | **by hand**. |
 | <a id="omission-dashboardObject"></a>`dashboardObject` | A button, web page, extension or other dashboard object. | **by hand**; extensions are **not supported**. |
 | <a id="omission-image"></a>`image` | An image the app cannot include: not packaged with the workbook, or unreadable. | **input**: save the workbook as `.twbx` with the image packaged, or **by hand**: add the image to the app. |
 | <a id="omission-totals"></a>`totals` | A grand total or subtotal the drawn sheet leaves out. | **by hand**. |

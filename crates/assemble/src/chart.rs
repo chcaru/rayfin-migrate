@@ -609,6 +609,9 @@ impl Lowering<'_, '_, '_> {
     /// lays them out (a treemap, packed bubbles, a word cloud) and the library does not, so it
     /// would draw them all at the pane's centre. A square in a cell of headers is left drawn:
     /// Tableau draws it centred and sized when the headers hold one mark each (a calendar).
+    /// A Gantt layer without an axis is refused for its shelves, sized or not, so its scales go:
+    /// the library compiles none (`packages/kit/src/grammar/compile.ts`), and headers and sizes
+    /// place no bar.
     fn check_layout(&mut self, layer: &Layer) {
         if self.sheet.map {
             return;
@@ -619,6 +622,13 @@ impl Lowering<'_, '_, '_> {
             .iter()
             .any(|s| s.slots.iter().any(|slot| !slot.axes.is_empty()))
         {
+            return;
+        }
+        if layer.mark == MarkType::Gantt {
+            self.block(
+                Construct::Shelves,
+                "no continuous field places the Gantt bars",
+            );
             return;
         }
         let Some(size) = layer

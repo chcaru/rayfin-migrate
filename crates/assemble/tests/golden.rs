@@ -3841,10 +3841,12 @@ fn a_second_color_field_blocks_the_sheet_and_says_so() {
     );
 }
 
-/// "Sales by Region" with its axis removed, its mark `mark` sized by Sales and, with `extra`, a
-/// level of detail beyond its headers; `headers` keeps the Region header. The blockers it gets.
+/// "Sales by Region" with its axis removed, its mark `mark`, with `sized` sized by Sales and, with
+/// `extra`, a level of detail beyond its headers; `headers` keeps the Region header. The blockers
+/// it gets.
 fn without_axes(
     mark: rfm_ir::visual::MarkType,
+    sized: bool,
     extra: bool,
     headers: bool,
 ) -> Vec<rfm_ir::app::Blocker> {
@@ -3858,6 +3860,7 @@ fn without_axes(
         .find(|w| w.name == "Sales by Region")
         .unwrap();
     let sales = plan.table.columns.slots[0].axes[0].field.clone();
+    plan.reference_lines.clear();
     for shelf in [&mut plan.table.rows, &mut plan.table.columns] {
         for slot in &mut shelf.slots {
             slot.axes.clear();
@@ -3868,10 +3871,12 @@ fn without_axes(
     }
     let layer = &mut plan.layers[0];
     layer.mark = mark;
-    layer.channels.push(ChannelBinding {
-        channel: Channel::Size,
-        field: sales.clone(),
-    });
+    if sized {
+        layer.channels.push(ChannelBinding {
+            channel: Channel::Size,
+            field: sales.clone(),
+        });
+    }
     if extra {
         layer.detail.push(sales.instance);
     }
@@ -3890,7 +3895,7 @@ fn marks_placed_by_a_layout_the_library_lacks_are_refused_by_name() {
     use rfm_ir::visual::MarkType;
 
     let layout = |mark, extra, headers| -> Vec<String> {
-        without_axes(mark, extra, headers)
+        without_axes(mark, true, extra, headers)
             .into_iter()
             .filter(|b| b.construct == Construct::Layout)
             .map(|b| b.detail)
@@ -3912,6 +3917,141 @@ fn marks_placed_by_a_layout_the_library_lacks_are_refused_by_name() {
     assert!(layout(MarkType::Square, false, true).is_empty());
     assert!(layout(MarkType::Circle, false, true).is_empty());
     assert!(layout(MarkType::Square, true, true).is_empty());
+}
+
+#[test]
+fn gantt_bars_that_no_continuous_field_places_are_a_named_placeholder() {
+    use rfm_ir::visual::MarkType;
+
+    for (sized, headers) in [(false, false), (false, true), (true, false), (true, true)] {
+        let blockers: Vec<(Construct, String)> =
+            without_axes(MarkType::Gantt, sized, false, headers)
+                .into_iter()
+                .map(|b| (b.construct, b.detail))
+                .collect();
+        let reason = "no continuous field places the Gantt bars".to_owned();
+        assert_eq!(blockers, [(Construct::Shelves, reason)]);
+    }
+}
+
+/// An axis on either shelf places Gantt bars. Without one, the Gantt layers that a pane draws
+/// refuse the sheet, with one reason for all of them, and its chart and colour scale go.
+#[test]
+fn an_axis_on_either_shelf_places_the_gantt_bars_of_every_layer_drawn() {
+    use rfm_ir::visual::Channel;
+    use rfm_ir::visual::MarkType::{self, Bar, Gantt};
+
+    // "Segment Shapes" with its axis moved to rows or removed and a layer for each of `marks`, of
+    // which its panes draw the first `drawn`: its blockers, and whether it has a chart and a scale.
+    let sheet = |axis: bool, marks: &[MarkType], drawn: u32| {
+        let (mut prepared, capture) = prepare();
+        let mut worksheets = prepared.visual.worksheets.iter_mut();
+        let plan = worksheets.find(|w| w.name == "Segment Shapes").unwrap();
+        let slots = std::mem::take(&mut plan.table.columns.slots);
+        plan.table.rows.slots = if axis { slots } else { Vec::new() };
+        for cell in &mut plan.table.grid.cells {
+            cell.row_slot = cell.column_slot.take().filter(|_| axis);
+            cell.layers = (0..drawn).collect();
+        }
+        let mut layer = plan.layers[0].clone();
+        layer.channels.retain(|c| c.channel != Channel::Shape);
+        let layers = (0u32..).zip(marks).map(|(index, &mark)| {
+            let mut layer = layer.clone();
+            (layer.index, layer.mark) = (index, mark);
+            layer
+        });
+        plan.layers = layers.collect();
+        let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+        let mut sheets = input.sheets.iter();
+        let sheet = sheets.find(|s| s.name == "Segment Shapes").unwrap();
+        let constructs: Vec<_> = sheet.blockers.iter().map(|b| b.construct).collect();
+        let scale = input.scales.iter().any(|s| s.field == "profit");
+        (constructs, sheet.chart.is_some(), scale)
+    };
+    assert_eq!(sheet(true, &[Gantt], 1), (vec![], true, true));
+    assert_eq!(sheet(false, &[Bar, Gantt], 1), (vec![], true, true));
+    let refused = (vec![Construct::Shelves], false, false);
+    assert_eq!(sheet(false, &[Bar, Gantt, Gantt], 3), refused);
+}
+
+/// The plan of "Sales by Region" with its mark a Gantt bar and then changed by `edit`: whether the
+/// sheet keeps a chart, and what blocks it.
+fn gantt_sheet(edit: impl FnOnce(&mut rfm_ir::visual::WorksheetPlan)) -> (bool, Vec<Construct>) {
+    let (mut prepared, capture) = prepare();
+    let mut worksheets = prepared.visual.worksheets.iter_mut();
+    let plan = worksheets.find(|w| w.name == "Sales by Region").unwrap();
+    plan.reference_lines.clear();
+    plan.layers[0].mark = rfm_ir::visual::MarkType::Gantt;
+    edit(plan);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let mut sheets = input.sheets.iter();
+    let sheet = sheets.find(|s| s.name == "Sales by Region").unwrap();
+    let constructs = sheet.blockers.iter().map(|b| b.construct).collect();
+    (sheet.chart.is_some(), constructs)
+}
+
+#[test]
+fn a_continuous_field_on_either_shelf_places_gantt_bars() {
+    let drawn = (true, Vec::new());
+    assert_eq!(gantt_sheet(|_| ()), drawn, "on the columns");
+    let on_rows = gantt_sheet(|p| std::mem::swap(&mut p.table.rows, &mut p.table.columns));
+    assert_eq!(on_rows, drawn, "on the rows");
+    let dual = gantt_sheet(|p| {
+        let axes = &mut p.table.columns.slots[0].axes;
+        axes.push(axes[0].clone());
+    });
+    assert_eq!(dual, drawn, "two in one slot");
+}
+
+/// No chart is kept for the legends: its query would still be sent, for bars that are not there.
+#[test]
+fn a_used_gantt_layer_that_nothing_places_leaves_no_chart() {
+    use rfm_ir::SupportLevel;
+    use rfm_ir::visual::{Channel, ChannelBinding, MarkType, WorksheetPlan};
+
+    fn second_layer(plan: &mut WorksheetPlan, used: bool) {
+        let mut second = plan.layers[0].clone();
+        second.index = 1;
+        plan.layers[0].mark = MarkType::Bar;
+        plan.layers.push(second);
+        if used {
+            plan.table.grid.cells[0].layers.push(1);
+        }
+    }
+    type Change = fn(&mut WorksheetPlan);
+    let cases: [(&str, Change, bool, &[Construct]); 5] = [
+        ("alone", |_| (), false, &[Construct::Shelves]),
+        (
+            "coloured",
+            |p| {
+                let field = p.table.rows.headers[0].field.clone();
+                let channel = Channel::Color;
+                p.layers[0].channels.push(ChannelBinding { channel, field });
+            },
+            false,
+            &[Construct::Shelves],
+        ),
+        (
+            "over a bar",
+            |p| second_layer(p, true),
+            false,
+            &[Construct::Shelves],
+        ),
+        ("in no pane", |p| second_layer(p, false), true, &[]),
+        (
+            "refused already",
+            |p| p.support = SupportLevel::Unsupported,
+            false,
+            &[Construct::Sheet, Construct::Shelves],
+        ),
+    ];
+    for (case, edit, chart, blocked) in cases {
+        let sheet = gantt_sheet(|plan| {
+            plan.table.columns.slots[0].axes.clear();
+            edit(plan);
+        });
+        assert_eq!(sheet, (chart, blocked.to_vec()), "{case}");
+    }
 }
 
 #[test]
