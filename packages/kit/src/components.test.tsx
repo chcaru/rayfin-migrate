@@ -2599,7 +2599,7 @@ describe('the lines a chart gives to what it leaves out', () => {
   const texts = (): (string | null)[] => notes().map((note) => note.textContent);
   const drawn = (): string | null | undefined => host.querySelector('svg')?.getAttribute('height');
   const described = (): (string | undefined)[] =>
-    (host.querySelector('[aria-describedby]')?.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.dataset['rfmOmission']);
+    (host.querySelector('[aria-describedby]')?.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.closest<HTMLElement>('[data-rfm-omission]')?.dataset['rfmOmission']);
 
   it('counts what the warning counts, on a line of its own below the tiles', async () => {
     const chart = await renderChart(tiles([4, 0, null, -2, 3]));
@@ -2703,44 +2703,109 @@ describe('the lines a chart gives to what it leaves out', () => {
 
   const left = 'A line is missing';
 
-  it('states what the app leaves out on a line above the plot, which is that much lower', async () => {
+  const untiled = '1 row has no tile: a tile needs a value above zero';
+  const stated = (): (string | undefined)[] => notes().map((note) => note.dataset['rfmOmission']);
+  const mark = (): HTMLButtonElement | null => host.querySelector('[data-rfm-omission] > button');
+  const words = (): HTMLElement | null => host.querySelector('[data-rfm-omission] > [role="tooltip"]');
+
+  it('marks what the app leaves out at the top right of the plot, which keeps its height', async () => {
     await renderChart(tiles([4, 3], { omission: left }));
-    expect([texts(), described(), drawn()]).toEqual([[left], [left, undefined], '284']);
-    expect(notes()[0]?.nextElementSibling?.querySelector('svg')).not.toBeNull();
-    const { position, height, padding, whiteSpace, textOverflow } = notes()[0]?.style ?? {};
-    expect({ position, height, padding, whiteSpace, textOverflow })
-      .toEqual({ position: 'relative', height: '16px', padding: '0px', whiteSpace: 'nowrap', textOverflow: 'ellipsis' });
+    expect([stated(), described(), drawn()]).toEqual([[left], [left, undefined], '300']);
+    const { position, top, right, width, height } = notes()[0]?.style ?? {};
+    expect({ position, top, right, width, height }).toEqual({ position: 'absolute', top: '0px', right: '0px', width: '16px', height: '16px' });
+    // The line below the tiles keeps its room.
     await renderChart(tiles([4, 0], { omission: left }));
-    await vi.waitFor(() => expect(drawn()).toBe('268'));
-    const untiled = '1 row has no tile: a tile needs a value above zero';
-    expect([texts(), described()]).toEqual([[left, untiled], [left, untiled, undefined]]);
+    await vi.waitFor(() => expect(drawn()).toBe('284'));
+    expect([stated(), described()]).toEqual([[left, untiled], [left, untiled, undefined]]);
   });
 
-  it('lays that line over a plot too low to give it up', async () => {
-    await renderChart(tiles([4, 3], { omission: left, height: 28 }));
-    expect([drawn(), notes()[0]?.style.position]).toEqual(['12', 'relative']);
-    await renderChart(tiles([4, 3], { omission: left, height: 27 }));
-    await vi.waitFor(() => expect(drawn()).toBe('27'));
-    expect([texts(), notes()[0]?.style.position, notes()[0]?.style.bottom]).toEqual([[left], 'absolute', '']);
+  it('has the words without the mark where the plot is lower or narrower than the mark', async () => {
+    await renderChart(tiles([4, 3], { omission: left, height: 16 }));
+    expect([mark() !== null, drawn()]).toEqual([true, '16']);
+    await renderChart(tiles([4, 3], { omission: left, width: 16 }));
+    expect(mark()).not.toBeNull();
+    for (const size of [{ height: 15 }, { width: 15 }]) {
+      await renderChart(tiles([4, 3], { omission: left, ...size }));
+      expect([mark(), texts(), described(), notes()[0]?.style.width]).toEqual([null, [left], [left, undefined], '1px']);
+    }
     // The line below the tiles takes its 16 px first.
-    await renderChart(tiles([4, 0], { omission: left, height: 43 }));
-    await vi.waitFor(() => expect(drawn()).toBe('27'));
+    await renderChart(tiles([4, 0], { omission: left, height: 31 }));
+    await vi.waitFor(() => expect(drawn()).toBe('15'));
+    expect([mark(), stated()]).toEqual([null, [left, untiled]]);
   });
 
-  it('puts that line under the title, and none on a failed chart', async () => {
+  it('puts the mark under the title, and none on a failed chart', async () => {
     const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 25));
     try {
       await renderChart(tiles([4, 3], { omission: left, title: [{ runs: [{ text: 'Fruit' }] }] }));
-      await vi.waitFor(() => expect(drawn()).toBe('259'));
-      expect(notes()[0]?.previousElementSibling?.textContent).toBe('Fruit');
-      await renderChart(tiles([4, 3], { omission: left, title: [{ runs: [{ text: 'Fruit' }] }], height: 52 }));
-      await vi.waitFor(() => expect(drawn()).toBe('27'));
+      await vi.waitFor(() => expect(drawn()).toBe('275'));
+      expect(notes()[0]?.style.top).toBe('25px');
+      // The title takes its height first.
+      await renderChart(tiles([4, 3], { omission: left, title: [{ runs: [{ text: 'Fruit' }] }], height: 40 }));
+      await vi.waitFor(() => expect([drawn(), mark()]).toEqual(['15', null]));
     } finally {
       box.mockRestore();
     }
     await renderChart(tiles([4, 3], { omission: left, rows: [f.fruit.discrete] }));
     await vi.waitFor(() => expect(host.querySelector('[data-rfm-error]')).not.toBeNull());
-    expect([texts(), described()]).toEqual([[], [undefined]]);
+    expect([mark(), stated(), described()]).toEqual([null, [], [undefined]]);
+  });
+
+  it('is named by the words, and shows them under the pointer and with the focus', async () => {
+    await renderChart(tiles([4, 3], { omission: left }));
+    expect([mark()?.getAttribute('aria-label'), mark()?.textContent, mark()?.tabIndex, words()]).toEqual([left, 'i', 0, null]);
+    const point = (type: string): void => act(() => { mark()?.dispatchEvent(new MouseEvent(type, { bubbles: true })); });
+    point('mouseover');
+    expect(words()?.textContent).toBe(left);
+    // Below the mark, right edges level, no wider than the chart and on as many lines as that takes; the pointer can rest on them.
+    const { position, top, left: boxLeft, right, maxWidth, whiteSpace, pointerEvents } = words()?.style ?? {};
+    expect([position, top, boxLeft, right, maxWidth, whiteSpace, pointerEvents]).toEqual(['absolute', '100%', 'auto', '0px', '300px', 'normal', 'auto']);
+    expect(words()?.id).not.toBe(mark()?.id);
+    point('mouseout');
+    expect(words()).toBeNull();
+    act(() => mark()?.focus());
+    expect(words()?.textContent).toBe(left);
+    point('mouseover');
+    point('mouseout');
+    expect(words()?.textContent).toBe(left);
+    act(() => mark()?.blur());
+    expect(words()).toBeNull();
+    act(() => mark()?.click());
+    expect([words()?.textContent, document.activeElement]).toEqual([left, mark()]);
+    // The focus stays on the mark after Escape: a click opens the words again.
+    act(() => { mark()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    expect(words()).toBeNull();
+    act(() => mark()?.click());
+    expect(words()?.textContent).toBe(left);
+  });
+
+  it('keeps its keys from the chart, and gives it Escape once the words are closed', async () => {
+    const onSelect = vi.fn();
+    await renderChart(tiles([4, 3], {
+      omission: left, columns: [f.fruit.discrete], rows: [f.units.continuous], selected: [{ fruit: 'Fruit 0' }], onSelect,
+    }, <Layer mark="bar" />));
+    const press = (key: string): void => act(() => { mark()?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); });
+    act(() => mark()?.focus());
+    for (const key of ['ArrowRight', 'Home', 'End', 'Enter', ' ']) press(key);
+    expect(host.querySelector('[data-rfm-chart] > [aria-live]')?.textContent).toBe('');
+    press('Escape');
+    expect([words(), onSelect.mock.calls]).toEqual([null, []]);
+    press('Escape');
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    act(() => mark()?.click());
+    expect(words()?.textContent).toBe(left);
+    act(() => { host.querySelector('[data-rfm-chart]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); });
+    expect(host.querySelector('[data-rfm-chart] > [aria-live]')?.textContent).toContain('Fruit 0');
+  });
+
+  it('comes back with its words closed after the plot had no room for it', async () => {
+    await renderChart(tiles([4, 3], { omission: left }));
+    act(() => mark()?.focus());
+    expect(words()?.textContent).toBe(left);
+    await renderChart(tiles([4, 3], { omission: left, height: 15 }));
+    expect(mark()).toBeNull();
+    await renderChart(tiles([4, 3], { omission: left }));
+    expect([mark() !== null, words()]).toEqual([true, null]);
   });
 
   it('draws one pixel, not the default height, where the line leaves no room', async () => {

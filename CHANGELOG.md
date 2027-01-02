@@ -10,6 +10,36 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2027-01-02: Show what a chart lacks with a mark instead of a line of words
+
+After you rerun a workbook, a chart that lacks a reference line, a band or a box plot has a small
+mark at the top right of its plot, the letter i in a circle. Point at the mark, tap it or reach it
+with the Tab key, and it shows the sentence that stood at the top of the chart before: "A line, band
+or label is missing; the scale may differ." The cost: a glance, a screenshot and a printed page
+show the mark and not the words. The mark also covers what the chart draws in that corner, and a
+data mark under it cannot be pointed at or clicked there; while they are open, the words cover the
+plot below the mark. A chart with the mark has one more stop for the Tab key.
+
+The sentence took a line of 16 pixels from the plot; the mark takes none, so the plot has the size
+and the place it would have without the notice. A scrolling table no longer budgets a line for
+the notice when it decides which rows fit. In the offline census of 300 public workbooks, 35
+worksheets in 15 workbooks have this omission, on 46 zones and worksheet tabs. Ten of the
+worksheets have no written query (14 placements): in the finished app they show neither the line
+nor the mark. On two pages of one workbook the old line moved a chart's rows down against others
+that share its row headers; the mark removes that shift, not other differences. On one of those
+pages the chart has no written query. In browser checks with saved data, the old line was cut in
+three zones with positive width; the mark showed the whole sentence there, wrapping it as needed.
+The chart in one of the three has no written query. Six zones have no width and still show nothing.
+
+A screen reader gets the sentence in the chart's description as before, and now also as the name of
+the mark. The report and the migration records say what they said. No plan, query, omission or
+assembly outcome changes: in each app only the copied library does.
+
+This closes two limits: that the sentence takes a line of the plot's space, and that a narrow zone
+cuts its end. The sentences that stated them are removed from the entries "Leave out a box plot by
+name instead of drawing an average line" and "Say when a chart lacks a reference line the tool
+leaves out".
+
 ## 2027-01-02: Show a placeholder for a Gantt chart that has nothing to place its bars
 
 After you rerun a workbook, a worksheet that uses a Gantt layer with no continuous field on rows or
@@ -81,9 +111,8 @@ An app that counted as complete can stop counting. In the offline census of 300 
 complete apps go from 53 to 52, and from 61 to 60 with `--experimental-maps`: in one workbook the
 only thing missing was a box plot that the app did not name.
 
-When the plot has room, the sentence takes one line of its space; in a narrow zone its end is cut,
-and the chart's accessible description has all of it. An automatic axis over whole numbers can end
-at a whole number again where the average had prevented it, so its marks can shift a little.
+An automatic axis over whole numbers can end at a whole number again where the average had
+prevented it, so its marks can shift a little.
 
 The box plot counts as a `referenceLine` omission, with a note `ASM0119` that names it, with or
 without a written query and whatever the workbook says of a line's stroke and label. A chart without
@@ -132,10 +161,10 @@ plan, such as a standard deviation, a quantile, a percentile or a line whose fie
 be resolved: "A line, band or label is missing; the scale may differ." Charts that lack a line at a
 total or at a date already said this without the word "band", which is new because Tableau shows
 some of these lines as a shaded band; they say the new sentence after a rerun. A chart says it once,
-at the top, under its title if it has one. When the plot has room, the sentence takes one line of
-its space. No line is drawn in place of the missing one and no value is supplied for it. The drawing
-check (G4a) compares the app's references with the plan, which leaves this line out: it does not
-report the line as missing, and it reports the line as a difference if you draw it by hand.
+at the top, under its title if it has one. No line is drawn in place of the missing one and no value
+is supplied for it. The drawing check (G4a) compares the app's references with the plan, which
+leaves this line out: it does not report the line as missing, and it reports the line as a
+difference if you draw it by hand.
 
 The line counts as a `referenceLine` omission, with a note `ASM0119` that names it, with or without
 a written query. An app with an omission does not count as complete. A chart without a query

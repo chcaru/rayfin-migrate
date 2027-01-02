@@ -4,7 +4,7 @@
  * through the DOM's style properties, never as markup, so the app's content security policy holds.
  */
 
-import type { ReactElement } from 'react';
+import type { CSSProperties, ReactElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { View } from 'vega';
@@ -247,9 +247,10 @@ export function drawAllTooltips(
 
 /**
  * The box a tooltip is drawn in, above the page: a white panel with a light border. The workbook does
- * not describe Tableau's frame; this one is the library's.
+ * not describe Tableau's frame; this one is the library's. `style` replaces parts of its own, such as
+ * its place.
  */
-export function TooltipBox({ id, tooltip }: { id: string; tooltip: TooltipState }): ReactElement {
+export function TooltipBox({ id, tooltip, style }: { id: string; tooltip: TooltipState; style?: CSSProperties | undefined }): ReactElement {
   return (
     <div
       id={id}
@@ -266,6 +267,7 @@ export function TooltipBox({ id, tooltip }: { id: string; tooltip: TooltipState 
         boxShadow: '0 1px 3px rgba(0, 0, 0, 0.2)',
         padding: '6px 8px',
         whiteSpace: 'pre',
+        ...style,
       }}
     >
       <StyledLines lines={tooltip.lines} />

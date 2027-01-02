@@ -128,16 +128,20 @@ describe('ScrollingTable', () => {
     expect(strings(fits, 'n12')[0]).toBe('8.000');
   });
 
-  it.each([undefined, 'Fruit'])('gives up a line of rows to what the chart says it leaves out, title %s', async (title) => {
+  it.each([undefined, 'Fruit'])('shows the same rows when the chart says that it leaves something out, title %s', async (title) => {
     const props = { ...nestedRows(), title };
-    const plain = await render(<ScrollingTable {...props} height={124} />);
-    const shown = plain.window?.shown ?? 0;
-    await render(<ScrollingTable {...props} height={124} omission="A line is missing" />);
-    await vi.waitFor(() => expect(snap().charts[0]?.window?.shown).toBe(shown - 1));
-    expect(host.querySelector('[data-rfm-scroll] [data-rfm-omission]')?.textContent).toBe('A line is missing');
+    const gutter = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(12);
+    const plain = await render(<ScrollingTable {...props} height={124} />).finally(() => gutter.mockRestore());
+    const marked = await render(<ScrollingTable {...props} height={124} omission="A line is missing" />);
+    expect(marked.window).toEqual(plain.window);
+    expect(host.querySelector('[data-rfm-scroll] [data-rfm-omission] > button')?.getAttribute('aria-label')).toBe('A line is missing');
+    expect(host.querySelector('[data-rfm-scroll] [data-rfm-chart]')).toHaveProperty('style.width', '468px');
+    const fits = title ? 280 : 260;
+    expect((await render(<ScrollingTable {...props} height={fits} omission="A line is missing" />)).window).toBeNull();
+    expect((await render(<ScrollingTable {...props} height={fits - 1} omission="A line is missing" />)).window).not.toBeNull();
   });
 
-  it('fits the last window under what the chart says it leaves out', async () => {
+  it('fits the last window the same when the chart says that it leaves something out', async () => {
     const pitch = async (height: number, omission?: string): Promise<number> => {
       await render(<ScrollingTable {...nestedRows()} height={height} omission={omission} />);
       const chart = await scrollNestedTo(4);
@@ -145,8 +149,7 @@ describe('ScrollingTable', () => {
     };
     const plain = await pitch(184);
     expect(plain).toBeLessThan(20);
-    // 16 px more, which the line takes: the rows have the room they had.
-    expect(await pitch(200, 'A line is missing')).toBeCloseTo(plain);
+    expect(await pitch(184, 'A line is missing')).toBeCloseTo(plain);
   });
 
   it('gives a whole-number window decimals when the filtered view has fractional values', async () => {

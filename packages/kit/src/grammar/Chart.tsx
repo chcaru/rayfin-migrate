@@ -121,8 +121,9 @@ export interface ChartProps {
    */
   title?: string | readonly Paragraph[] | undefined;
   /**
-   * What Tableau shows and this chart does not, in the app's words: said on a line of 16 px under
-   * the title, which the plot gives up unless that leaves it less than 12 px.
+   * What Tableau shows and this chart does not, in the app's words. A mark of 16 px in the plot's
+   * top right corner, which takes no room, shows them under the pointer, with the focus and on a
+   * tap. A plot smaller than the mark has them only in the chart's description.
    */
   omission?: string | undefined;
   /** Fields a selected mark reports. Default: the dimensions used discretely on shelves, color, size, shape and detail. */
@@ -528,9 +529,8 @@ export function Chart(props: ChartProps): ReactElement {
     return rows.flatMap((r) => sizes.filter((size) => !hasTile(r[size]))).length;
   }, [bounded]);
   const noteHeight = untiled > 0 ? NOTE_LINE : 0;
-  const omissionHeight = props.omission && height - (titleHeight ?? 0) - NOTE_LINE - noteHeight >= MIN_PLOT ? NOTE_LINE : 0;
   // At least 1 px above the note: Vega-Lite draws a height of 0 at its default of 300 px.
-  const plotHeight = titleHeight === null ? null : Math.max(noteHeight > 0 ? 1 : 0, height - titleHeight - omissionHeight - noteHeight);
+  const plotHeight = titleHeight === null ? null : Math.max(noteHeight > 0 ? 1 : 0, height - titleHeight - noteHeight);
   // A computed member order is taken from all the rows, so that the part drawn is ordered as the whole is.
   const wholeViewRows = useContext(OrderRowsContext) ?? undefined;
   const orderRows = wholeViewRows ?? data;
@@ -609,7 +609,7 @@ export function Chart(props: ChartProps): ReactElement {
       if (missingFonts.length > 0) log.warnings.push(fontWarning(missingFonts));
       const c = await (scrollClip === null
         ? compileToFit(desc, bounded.rows, width, plotHeight, standard, orderRows, drawnTotals, wholeViewRows)
-        : compileScrollTail(desc, bounded.rows, width, plotHeight, standard, orderRows, drawnTotals, Math.max(0, scrollClip - (titleHeight ?? 0) - omissionHeight), wholeViewRows));
+        : compileScrollTail(desc, bounded.rows, width, plotHeight, standard, orderRows, drawnTotals, Math.max(0, scrollClip - (titleHeight ?? 0)), wholeViewRows));
       latest = c;
       log.warnings.push(...c.warnings);
       if (disposed) return;
@@ -663,7 +663,7 @@ export function Chart(props: ChartProps): ReactElement {
       el.replaceChildren();
     };
     // descKey stands for the description (compared by content, not identity); describeError derives from it.
-  }, [id, zone, descKey, bounded, drawnTotals, orderRows, wholeViewRows, width, plotHeight, standard, scrollClip, titleHeight, omissionHeight]);
+  }, [id, zone, descKey, bounded, drawnTotals, orderRows, wholeViewRows, width, plotHeight, standard, scrollClip, titleHeight]);
 
   const onMarkClick = (view: View, event: ScenegraphEvent, item: unknown): void => {
     const c = compiledRef.current;
@@ -799,9 +799,13 @@ export function Chart(props: ChartProps): ReactElement {
     >
       {title && titleRuns ? <TitleView paragraphs={title} resolved={titleRuns} innerRef={titleRef} /> : null}
       {omission ? (
-        <div id={`${liveId}-omission`} data-rfm-omission={omission} style={{ ...OMISSION_NOTE, position: omissionHeight > 0 ? 'relative' : 'absolute' }}>
-          {omission}
-        </div>
+        <OmissionMark
+          id={`${liveId}-omission`}
+          text={omission}
+          top={titleHeight ?? 0}
+          width={width}
+          fits={width >= OMISSION_SIZE && height - (titleHeight ?? 0) - noteHeight >= OMISSION_SIZE}
+        />
       ) : null}
       <div ref={ref} style={failure === null ? undefined : UNSEEN} {...(props.background !== undefined ? { [TABLE_FILL]: '' } : {})} />
       {failure === null ? null : <ChartFailure message={failure} style={belowTitle(titleHeight ?? 0)} />}
@@ -866,10 +870,73 @@ const TILE_NOTE = {
   maxHeight: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
 } as const;
 
-/** The least height a plot keeps when it gives up a line to the app's `omission`. */
-const MIN_PLOT = 12;
-/** The app's `omission`, where the title ends. It has no padding, which would be wider than a chart of 1 px. */
-const OMISSION_NOTE = { ...TILE_NOTE, bottom: undefined, height: NOTE_LINE, padding: 0, textIndent: 4 } as const;
+/**
+ * The app's `omission`: a mark over the plot's top right corner whose name is the words, and which
+ * shows them under the pointer, with the focus and on a tap. Where it does not fit, only the words
+ * for the chart's description are left.
+ */
+function OmissionMark({ id, text, top, width, fits }: { id: string; text: string; top: number; width: number; fits: boolean }): ReactElement {
+  const [open, setOpen] = useState(false);
+  // A mark that loses its room is gone without a leave or a blur.
+  if (open && !fits) setOpen(false);
+  if (!fits) {
+    return (
+      <div id={id} data-rfm-omission={text} style={VISUALLY_HIDDEN}>
+        {text}
+      </div>
+    );
+  }
+  return (
+    <div
+      data-rfm-omission={text}
+      style={{ position: 'absolute', top, right: 0, width: OMISSION_SIZE, height: OMISSION_SIZE }}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={(e) => {
+        if (!e.currentTarget.contains(document.activeElement)) setOpen(false);
+      }}
+    >
+      <button
+        type="button"
+        id={id}
+        aria-label={text}
+        style={OMISSION_MARK}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onClick={(e) => {
+          // Safari does not give a clicked button the focus.
+          e.currentTarget.focus();
+          setOpen(true);
+        }}
+        onKeyDown={(e) => {
+          // The chart's keys do nothing here, but Escape reaches the chart once the words are closed.
+          if (e.key === 'Escape' && !open) return;
+          e.stopPropagation();
+          if (e.key === 'Escape') setOpen(false);
+        }}
+      >
+        i
+      </button>
+      {open ? (
+        <TooltipBox
+          id={`${id}-words`}
+          tooltip={{ lines: resolveRuns([{ runs: [{ text }] }], {}, TEXT_DEFAULTS.tooltip).map((runs) => ({ runs })), x: 0, y: 0 }}
+          style={{ ...OMISSION_WORDS, maxWidth: width }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+const OMISSION_SIZE = 16;
+/** The focus ring is drawn inside the mark: the page cuts what is outside its edge. */
+const OMISSION_MARK = {
+  display: 'block', boxSizing: 'border-box', width: '100%', height: '100%', padding: 0, border: '1px solid #555555', borderRadius: '50%',
+  background: '#ffffff', color: '#555555', font: 'bold 11px/14px Arial, sans-serif', cursor: 'help', outlineOffset: -2,
+} as const;
+/** Below the mark and no wider than the chart, so that the page's sides do not cut the words. */
+const OMISSION_WORDS = {
+  position: 'absolute', left: 'auto', right: 0, top: '100%', width: 'max-content', boxSizing: 'border-box', whiteSpace: 'normal', pointerEvents: 'auto',
+} as const;
 
 /** A refused selection's statement, over the top of the chart. */
 const REFUSAL_NOTE = { ...BUDGET_NOTE, bottom: undefined, top: 4, color: '#a33a00' } as const;

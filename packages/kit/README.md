@@ -151,19 +151,21 @@ than the chart, so a chart lower than about 12 px cuts its text from below, and 
 the number cannot be read. Without such rows there is no line, and the tiles have the whole height
 below the title.
 
-What the app leaves out: the chart says its `omission` on one line of 16 px under its title, or at
-its top without one, in an element marked `data-rfm-omission`. The assembler writes it when a chart
-is drawn without a reference line. The plot is that much lower; where that would leave it less than
-12 px, it keeps its height and the line lies over its top. A narrow chart cuts the words with an
-ellipsis. The line is part of the chart's description, so that a screen reader can read it out. A
-chart that fails has none.
+What the app leaves out: a chart with an `omission` has a mark of 16 px, the letter i in a circle,
+over the top right corner of its plot, under the title. The assembler writes the prop when a chart
+is drawn without a reference line. The mark takes no room from the plot and covers what the plot
+draws in that corner. It opens the words on hover, keyboard focus or tap in a box no wider than
+the chart. Escape closes the box while the mark has focus. A screen reader can read the words
+as the mark's accessible name and as part of the chart's description. A plot lower or narrower
+than 16 px has no mark, only the description. Either way the words are the value of
+`data-rfm-omission` on the element. A chart that fails has neither.
 
 ### ScrollingTable
 
 A `Chart` whose rows scroll as Tableau scrolls a sheet sized standard or to its width: the same
 props, plus `rowHeight` (default `DEFAULT_ROW_HEIGHT`, 21 px: assumed, not measured against
 Tableau). When every row fits it renders exactly a `Chart`. Otherwise it shows the rows that fit
-the height (less the column headers, axes, title and `omission`), each row header combination at the fixed
+the height (less the column headers, axes and title), each row header combination at the fixed
 row height (it can be lower in the last window, down to one line of text), with a vertical scroll bar,
 and draws only the rows in view, so what it draws does not grow with the rows. The rows shelf must
 be discrete fields only (a folded Measure Names
