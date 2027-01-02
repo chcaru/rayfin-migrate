@@ -1786,7 +1786,7 @@ impl<'a> Builder<'a> {
                 zone: zone.id.clone(),
                 zone_id: zone.zone_id,
                 dom_id,
-                rect: zone.outer,
+                rect: toggles.boxes.get(&zone.id).copied().unwrap_or(zone.outer),
                 frame,
                 content,
                 shown_by,

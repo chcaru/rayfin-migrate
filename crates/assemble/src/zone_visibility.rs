@@ -3,8 +3,9 @@
 //! The app follows a parameter on a page when the zones it drives there take turns: those of one
 //! place stand in one container at one rectangle, and each value the parameter can take shows
 //! exactly one of them. A place of zones that float outside every container may also stand empty: a
-//! panel that opens over the page. `turns` holds the rest of the rule. No followed zone then moves
-//! another, so the layout plan holds for every value. A panel that a viewer could not close again
+//! panel that opens over the page. Two worksheets alone in a container may take turns in the box
+//! of the one shown at opening (`turn_box`). `turns` holds the rest of the rule. No followed zone
+//! moves another, and the layout plan keeps its saved rectangles. A panel a viewer cannot close
 //! is not followed, which only the finished app can tell (`stuck`). The app keeps every other such
 //! zone as it opens, and names it where a parameter is known to decide about it. A parameter that
 //! nothing but zones reads is an input of the app only where a page follows it (`zone_parameters`).
@@ -16,7 +17,7 @@ use rfm_ir::app::{
     FollowedParameter, ToggleState, ZoneModule, ZoneRender,
 };
 use rfm_ir::calc::{BinaryOp, Expr};
-use rfm_ir::layout::{DashboardPlan, ZoneContent, ZonePlan};
+use rfm_ir::layout::{DashboardPlan, GeometrySource, Rect, ZoneContent, ZoneKind, ZonePlan};
 use rfm_ir::plan::{Literal, ModuleStatus, ParameterDomain, PlanInput};
 use rfm_ir::semantic::FieldKind;
 use rfm_ir::workbook::{FieldRef, GenericElement};
@@ -34,8 +35,8 @@ const MOST_VALUES: usize = 100;
 /// Parameters by the page that follows them: the dashboard and the app input.
 pub(crate) type Followed = BTreeSet<(NodeId, String)>;
 
-/// Zones, each with the values that show it.
-type Shown<'p> = Vec<(&'p ZonePlan, Vec<Literal>)>;
+/// Zones, each with the values that show it and the box the app draws it in.
+type Shown<'p> = Vec<(&'p ZonePlan, Vec<Literal>, Rect)>;
 
 /// A zone and the containers around it, from the inside out.
 pub(crate) fn path<'p>(
@@ -163,13 +164,13 @@ impl Builder<'_> {
             if empty {
                 panels.insert(page);
             }
-            for (zone, values) in turns {
+            for (zone, values, rect) in turns {
                 let input = key.clone();
-                followed.push((zone, FollowedParameter { input, values }));
+                followed.push((zone, rect, FollowedParameter { input, values }));
             }
         }
         self.panels.append(&mut panels);
-        for (zone, follows) in followed {
+        for (zone, rect, follows) in followed {
             let state = ToggleState {
                 name: self.toggle_name(plan, &[zone]),
                 button: None,
@@ -177,6 +178,7 @@ impl Builder<'_> {
                 initially_shown: zone.visibility.initially_visible,
             };
             toggles.followed.insert(zone.id.clone(), state);
+            toggles.boxes.insert(zone.id.clone(), rect);
         }
     }
 
@@ -214,6 +216,7 @@ impl Builder<'_> {
             _ => return None,
         };
         let driver = |zone: &ZonePlan| zone.zone_id.and_then(|id| drivers.get(&id));
+        let yes_no = matches!(default, Literal::Boolean { .. });
         let mut shows: Shown<'_> = Vec::new();
         for zone in &plan.zones {
             let Some(field) = driver(zone) else { continue };
@@ -236,22 +239,30 @@ impl Builder<'_> {
             if on.contains(default) != zone.visibility.initially_visible {
                 return None;
             }
-            shows.push((zone, on));
+            let turn = if yes_no {
+                self.turn_box(plan, zone)
+            } else {
+                None
+            };
+            shows.push((zone, on, turn.unwrap_or(zone.outer)));
         }
-        let same_place = |a: &ZonePlan, b: &ZonePlan| a.parent == b.parent && a.outer == b.outer;
         // How many zones of a place are shown there, over the values.
-        let counts = |zone: &ZonePlan| -> BTreeSet<usize> {
+        let counts = |zone: &ZonePlan, rect: Rect| -> BTreeSet<usize> {
             let here = |value: &Literal| {
-                let place = shows.iter().filter(|(z, _)| same_place(z, zone));
-                place.filter(|(_, on)| on.contains(value)).count()
+                let place = shows
+                    .iter()
+                    .filter(|(z, _, r)| z.parent == zone.parent && *r == rect);
+                place.filter(|(_, on, _)| on.contains(value)).count()
             };
             values.iter().map(here).collect()
         };
         // What is inside a container moves the rest of it, also when the container floats.
         let free = |zone: &ZonePlan| zone.floating && zone.parent.is_none();
-        let empty = shows.iter().any(|(zone, _)| counts(zone).contains(&0));
-        let one_each = shows.iter().all(|(zone, _)| {
-            let mut shown = counts(zone).into_iter();
+        let empty = shows
+            .iter()
+            .any(|(zone, _, rect)| counts(zone, *rect).contains(&0));
+        let one_each = shows.iter().all(|(zone, _, rect)| {
+            let mut shown = counts(zone, *rect).into_iter();
             shown.all(|n| n == 1 || (n == 0 && free(zone)))
         });
         // No button and no other zone that a parameter drives decides about one of them or a zone
@@ -259,13 +270,46 @@ impl Builder<'_> {
         let alone = plan
             .zones
             .iter()
-            .filter(|zone| path(plan, zone).any(|z| shows.iter().any(|(s, _)| s.id == z.id)))
+            .filter(|zone| path(plan, zone).any(|z| shows.iter().any(|(s, ..)| s.id == z.id)))
             .all(|zone| {
                 zone.visibility.toggled_by.is_empty()
                     && path(plan, zone).filter(|z| driver(z).is_some()).count() == 1
             });
         (!shows.is_empty() && one_each && alone && self.can_set(plan, toggles, key, parameter))
             .then_some((shows, empty))
+    }
+
+    /// The box `zone` takes when its turn comes, if it is the closed one of two worksheets alone
+    /// in a container: the box of the open one, which fills the container. Tableau gave it that
+    /// room in all 12 places seen, wherever the file stored it: horizontal containers without
+    /// padding, each inside one that floats. Asked only for a container that floats or lies in
+    /// one that does: Tableau was not seen to do so elsewhere.
+    fn turn_box(&self, plan: &DashboardPlan, zone: &ZonePlan) -> Option<Rect> {
+        let around = path(plan, zone).nth(1)?;
+        let inside: Vec<_> = plan
+            .zones
+            .iter()
+            .filter(|z| z.parent == zone.parent)
+            .collect();
+        let [a, b] = inside[..] else { return None };
+        let other = if a.id == zone.id { b } else { a };
+        let flow = matches!(
+            around.kind,
+            ZoneKind::HorizontalContainer | ZoneKind::VerticalContainer
+        );
+        let worksheets = inside
+            .iter()
+            .all(|z| matches!(z.content, Some(ZoneContent::Worksheet { .. })));
+        let keeps_its_size = self.workbook_zone(plan, &zone.id)?.is_fixed == Some(true);
+        (flow
+            && around.floating
+            && around.geometry == GeometrySource::Stored
+            && worksheets
+            && !keeps_its_size
+            && !zone.visibility.initially_visible
+            && other.visibility.initially_visible
+            && other.outer == around.inner)
+            .then_some(other.outer)
     }
 
     /// Whether a viewer can set `parameter`, the input `key`, on the page: by its control, or by a

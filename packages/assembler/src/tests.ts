@@ -245,14 +245,20 @@ export function dashboardTest(input: AppInput, dashboard: DashboardModule, rende
     for (const value of new Set([...shows.values()].flat())) {
       if (value === saved) continue;
       imports.value('@testing-library/react', 'act').value(relative(file, 'state/parameters'), 'parameters');
-      const after = dashboard.zones.filter((zone) => shows.get(zone.shownBy ?? '')?.includes(value) ?? drawn(zone)).map((z) => str(z.domId));
+      const after = dashboard.zones.filter((zone) => shows.get(zone.shownBy ?? '')?.includes(value) ?? drawn(zone));
+      // A zone that opens here is also expected in its own box, which can be another than the layout plan's.
+      const entering = after.filter((zone) => !opening.includes(zone));
+      const boxes = entering.map(({ rect }) => `[${[rect.x, rect.y, rect.width, rect.height].join(', ')}]`).join(', ');
+      const readBoxes = `
+    const boxes = [...container.querySelectorAll<HTMLElement>(${str(entering.map((z) => `[data-rfm-zone="${z.domId}"]`).join(', '))})].map(({ style }) => [style.left, style.top, style.width, style.height].map((side) => Number.parseFloat(side)));`;
       // The parameters' store outlives a test, so the saved value is set back before anything is expected.
       cases.push(`  it(${str(`shows the zones of ${parameter.caption} at ${value}`)}, () => {
     const container = renderDashboard();
     act(() => { parameters.${key}.set(${value}); });
-    const zones = [...container.querySelectorAll('[data-rfm-zone]')].map((zone) => zone.getAttribute('data-rfm-zone'));
+    const zones = [...container.querySelectorAll('[data-rfm-zone]')].map((zone) => zone.getAttribute('data-rfm-zone'));${boxes && readBoxes}
     act(() => { parameters.${key}.set(${saved}); });
-    expect(zones).toEqual([${after.join(', ')}]);
+    expect(zones).toEqual([${after.map((z) => str(z.domId)).join(', ')}]);${boxes && `
+    expect(boxes).toEqual([${boxes}]);`}
   });`);
     }
   }

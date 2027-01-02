@@ -46,8 +46,15 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
    this chart sets. The app does not foresee every refusal. It still counts a click with a
    value that the parameter does not allow. It can also miss the refusal of an action that filters
    a chart closed at opening or the list of values of a filter control. Zones that take turns with
-   each other must stand in the same container at the same rectangle, and each value must show
-   exactly one zone in each such place. Only a place of floating panels may also stand empty.
+   each other must stand in the same container at the same rectangle, with one exception, and each
+   value must show exactly one zone in each such place. The exception is two worksheets that take
+   turns by a yes/no parameter: they may be saved at different rectangles, and the app then draws
+   the one that is closed at opening in the place of the other. Tableau did so in all 12 such places
+   of the census, which are on four dashboards of one workbook (2027-01-01). For this the two must
+   be alone in a horizontal or vertical container that the app draws at its saved size and that
+   floats or lies in one that floats, the open one must fill that container, and the closed one must
+   not have a fixed size. In the 12 places it is a horizontal container that lies in a floating one;
+   the other forms were not seen in Tableau. Only a place of floating panels may also stand empty.
    Where some value leaves a place empty, the app follows the parameter only when, at each value
    that shows one of its zones, the viewer can set it again: with its control, or with a click that
    the app answers on a chart whose query is planned in every state. That control or chart must be

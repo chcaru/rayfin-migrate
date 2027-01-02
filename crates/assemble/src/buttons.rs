@@ -17,7 +17,7 @@
 use std::collections::BTreeMap;
 
 use rfm_ir::app::{ButtonFace, Construct, Run, ToggleState, ZoneModule, ZoneRender};
-use rfm_ir::layout::{ButtonStatePlan, DashboardPlan, ZoneContent, ZoneKind, ZonePlan};
+use rfm_ir::layout::{ButtonStatePlan, DashboardPlan, Rect, ZoneContent, ZoneKind, ZonePlan};
 use rfm_ir::workbook::dashboard::Zone;
 use rfm_ir::{Diagnostic, NodeId, SupportLevel};
 
@@ -44,6 +44,8 @@ pub(crate) struct Toggles {
     refused: BTreeMap<NodeId, String>,
     /// The states that follow a parameter, by the zone it drives.
     pub(crate) followed: BTreeMap<NodeId, ToggleState>,
+    /// The box the app draws each of those zones in.
+    pub(crate) boxes: BTreeMap<NodeId, Rect>,
 }
 
 struct Toggle {

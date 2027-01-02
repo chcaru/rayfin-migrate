@@ -96,7 +96,7 @@ not authorship ([CONTRIBUTING.md](CONTRIBUTING.md)).
 ## Status
 
 This section was last updated with the changelog entry
-[Say when a chart lacks a reference line the tool leaves out][latest-merge] (2027-01-01); later
+[Draw a worksheet in the place of the one it takes turns with][latest-merge] (2027-01-01); later
 changes are listed above that entry. The Tableau results below are for public workbooks, not your
 portfolio, and each row gives the date and the set it was measured on.
 
@@ -105,7 +105,7 @@ portfolio, and each row gives the date and the set it was measured on.
 | Saved dashboards with a query behind every worksheet at opening | **196 of 690 (28%)** | 2027-01-01, paired offline census, maps off |
 | The same, with four or more worksheets at opening | **52 of 385 (14%)** | 2027-01-01, paired offline census, maps off |
 | Worksheets planned without the data | **3,861 of 6,190 (62%)** | 2027-01-01, paired offline census, maps off |
-| Planned worksheets with a sheet module | **3,761 of 3,861 (97%)** | 2027-01-01, paired offline census, maps off |
+| Planned worksheets with a sheet module | **3,762 of 3,861 (97%)** | 2027-01-01, paired offline census, maps off |
 | Complete apps | **53 of 300 (18%)** | 2027-01-01, paired offline census, maps off |
 | Workbooks wholly migrated as planned | **27 of 300 (9%)** | 2027-01-01, paired offline census, maps off |
 | Values (2,652 ready) | **2,442 right; 20 wrong** | 2026-12-20, 135 workbooks |
@@ -135,7 +135,7 @@ repeats or text differs only in case. Of the worksheets not planned, 112 in 22 w
 extract in Tableau's old `.tde` format: refresh or upgrade the extract in Tableau Desktop 10.5 or
 later, save the packaged workbook, and run again ([blockers](docs/user/blockers.md)).
 
-[latest-merge]: CHANGELOG.md#2027-01-01-say-when-a-chart-lacks-a-reference-line-the-tool-leaves-out
+[latest-merge]: CHANGELOG.md#2027-01-01-draw-a-worksheet-in-the-place-of-the-one-it-takes-turns-with
 
 The dashboard, planning and assembly counts come from a 2027-01-01 paired offline census of the
 same 300 public Tableau workbooks with maps off. Both builds planned the same worksheets with the

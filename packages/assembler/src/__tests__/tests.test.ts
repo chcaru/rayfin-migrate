@@ -73,7 +73,7 @@ describe('the zones a generated test expects at a parameter\'s values', () => {
     });
     const follows = (value: string) => ({ input: 'period', values: [{ kind: 'string', value }] }) as const;
     const code = generated(control, [], new Map(), {
-      zones: [zone('always'), zone('month', 'monthShown'), zone('year', 'yearShown')],
+      zones: [zone('always'), zone('month', 'monthShown'), { ...zone('year', 'yearShown'), rect: { x: 5, y: 6, width: 70, height: 80 } }],
       toggles: [
         { name: 'monthShown', follows: follows('Month'), initiallyShown: true },
         { name: 'yearShown', follows: follows('Year'), initiallyShown: false },
@@ -81,6 +81,8 @@ describe('the zones a generated test expects at a parameter\'s values', () => {
     });
     expect(code).toMatch(/period\.set\('Year'\);[^]*period\.set\('Month'\);[^]*expect\(zones\)\.toEqual\(\['always', 'year'\]\);/u);
     expect(code.match(/shows the zones of Period/gu)).toHaveLength(1);
+    // Of the zones shown then, the one that was closed at opening is also expected in its own box.
+    expect(code).toMatch(/const boxes = [^\n]*\('\[data-rfm-zone="year"\]'\)[^\n]*\[style\.left, style\.top, style\.width, style\.height\][^\n]*\n[^\n]*period\.set\('Month'\);[^]*expect\(boxes\)\.toEqual\(\[\[5, 6, 70, 80\]\]\);/u);
   });
 
   it('are one case for each other value, without the zones of a closed button or of another parameter\'s other values', () => {

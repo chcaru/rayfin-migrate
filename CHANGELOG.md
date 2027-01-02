@@ -10,6 +10,36 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2027-01-01: Draw a worksheet in the place of the one it takes turns with
+
+After you rerun a workbook, two worksheets that take turns by a yes/no parameter can follow it also
+when the workbook saved them at different rectangles. In 12 places of one workbook, seen in the
+public Tableau view, the second worksheet takes the place of the first. The app now does the same
+where the two are alone in a layout container, under the conditions in
+[limits](docs/user/limits.md), item 8. Before, the app kept the first worksheet, whatever the value,
+and left the second out by name. The layout plan keeps the saved rectangles.
+
+In the offline census of 300 public workbooks, the pages of one app change, with maps off and on: 12
+places on four dashboards. They are the 12 places of which the entry "Read an action that starts
+from every sheet" said that the app does not draw the mark that switches back. This change closes
+that limit, and the two sentences that stated it are removed from that entry: after a rerun the app
+draws that mark in all 16 places, also for the switch that had none on any
+page. One more planned worksheet has a sheet module (3,762 of 3,861 with maps off). What is
+drawn at opening does not change, nor does any worksheet's planned query text or any workbook's
+outcome. The app is still incomplete, for other reasons. In 18 apps the generated page test now also
+checks where the zones that a parameter opens stand on the page. With maps off, 18 dashboards in ten
+workbooks now have a switch whose mark is released when it hides its own worksheet, up from 17.
+
+On 2027-01-01 the 12 places were clicked in the public Tableau view. Each time the second worksheet
+stood in the place of the first, no other visible object moved, and a click on it brought the first
+back. In a browser with prepared answers, all 16 places of the app did the same in both modes.
+After the second click the page was as it opened, without Reset. Three of the 12 places did so only
+with the answers of one capture. With those of the other captures, a message stands in the place of
+the second worksheet, and only Reset leads back. No app on live data was tried. Seven charts on one
+dashboard had no prepared answer in three away states, with and without the change, so what those
+charts draw then was not seen. The automated layout check still skips rectangle comparisons for
+worksheets hidden at opening.
+
 ## 2027-01-01: Say when a chart lacks a reference line the tool leaves out
 
 After you rerun a workbook, a drawn chart says when the tool leaves out a reference line it cannot
@@ -64,9 +94,7 @@ and a panel opened and closed on both its pages. Full returns left the page as i
 Reset; the two switches on one page worked together, but seven charts had no prepared answer while
 both were switched, so what those charts draw then was not seen (the app has a query for each of
 them in that state). The switches are in one workbook, where four of them stand on four pages, in 16
-places. In 12 of those places the app does not draw the mark that switches back on that page, and
-one switch has no such mark on any page. A click there can change charts on that page or only on
-other pages. In another workbook four setters can leave a tile without its number and have no clear
+places. In another workbook four setters can leave a tile without its number and have no clear
 mark in the app. The app's Reset button returns each of these pages to its opening state. In the app
 the switches lack the colour that shows their state in Tableau, and the mark that closes the panel
 is a small ring instead of an X. Separately, native clicks in two public Tableau workbooks confirmed

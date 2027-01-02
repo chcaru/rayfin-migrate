@@ -522,6 +522,198 @@ fn a_zone_in_a_floating_container_does_not_open_where_nothing_stands() {
     assert!(!has_sheet(&input, "Sales by Region"));
 }
 
+/// A floating container with `inside`, and the control of `Show`.
+fn floating(inside: &str) -> String {
+    let flow = format!("<zone id='110' type-v2='layout-flow' param='horz' {HERE}>{inside}</zone>");
+    format!("{ROOT}{flow}{}", control(120, "Show", ""))
+}
+
+fn show_list(twb: String, extra: &str) -> String {
+    let saved = "role='dimension' type='nominal' value='true'";
+    let calc = "<calculation class='tableau' formula='true'/>";
+    twb.replace(
+        &format!("param-domain-type='any' {saved}>{calc}</column>"),
+        &format!("param-domain-type='list' {saved}>{calc}<members><member value='true'/>{extra}</members></column>"),
+    )
+}
+
+#[test]
+fn the_closed_one_of_two_worksheets_in_a_container_opens_in_the_others_box() {
+    let margin = "><zone-style><format attr='margin' value='8'/></zone-style></zone>";
+    let open = sheet_zone(101, "Totals / 100%", true, HERE);
+    let closed = sheet_zone(102, "Sales by Region", false, THERE).replace("/>", margin);
+    for (inside, extra) in [
+        (format!("{open}{closed}"), None),
+        (format!("{closed}{open}"), Some("<member value='false'/>")),
+    ] {
+        let bindings = [(1, 101, CHOICE), (1, 102, HIDE)];
+        let input = visibility_fixture_with(&floating(&inside), &bindings, |twb| match extra {
+            Some(member) => show_list(twb, member),
+            None => twb,
+        });
+        let mut states = shows(&input);
+        states.sort();
+        assert_eq!(states, ["101 true", "102 false"], "written list: {extra:?}");
+        assert_eq!(visibility_warnings(&input), [""; 0]);
+        assert!(has_sheet(&input, "Sales by Region"));
+        let page = input.dashboards.iter().find(|d| d.name == "D1").unwrap();
+        let page = serde_json::to_value(page).unwrap();
+        let find = |zones: &Value, id: i64| {
+            let mut zones = zones.as_array().unwrap().iter();
+            zones.find(|z| z["zoneId"] == id).unwrap().clone()
+        };
+        let here = json!({"x": 0, "y": 0, "width": 240, "height": 160});
+        let there = json!({"x": 0, "y": 200, "width": 240, "height": 160});
+        let (drawn, planned) = (&page["zones"], &page["plan"]["zones"]);
+        assert_eq!(find(drawn, 101)["rect"], here);
+        assert_eq!(find(drawn, 102)["rect"], here);
+        assert_eq!(find(drawn, 101)["frame"]["margin"]["left"], 0);
+        assert_eq!(find(drawn, 102)["frame"]["margin"]["left"], 8);
+        assert_eq!(find(planned, 101)["outer"], here);
+        assert_eq!(find(planned, 102)["outer"], there);
+    }
+}
+
+#[test]
+fn a_pair_deeper_in_a_floating_container_opens_inside_its_padding() {
+    let inside = "x='1000' y='1500' w='38000' h='37000'";
+    let style = |attr: &str| format!("<zone-style><format attr='{attr}' value='6'/></zone-style>");
+    let open = sheet_zone(101, "Totals / 100%", true, inside)
+        .replace("/>", &format!(">{}</zone>", style("margin")));
+    let closed =
+        sheet_zone(102, "Sales by Region", false, THERE).replace("/>", " is-fixed='false'/>");
+    let pair = format!(
+        "<zone id='111' type-v2='layout-flow' param='vert' {HERE}>{open}{closed}{}</zone>",
+        style("padding")
+    );
+    let input = visibility_fixture(&floating(&pair), &[(1, 101, CHOICE), (1, 102, HIDE)]);
+    assert_eq!(shows(&input), ["101 true", "102 false"]);
+    let page = input.dashboards.iter().find(|d| d.name == "D1").unwrap();
+    let drawn = page.zones.iter().find(|z| z.zone_id == Some(102)).unwrap();
+    let rect = serde_json::to_value(drawn.rect).unwrap();
+    assert_eq!(rect, json!({"x": 6, "y": 6, "width": 228, "height": 148}));
+}
+
+#[test]
+fn the_others_box_is_taken_whole_in_a_padded_container_inside_a_floating_one() {
+    let open = "x='1000' y='1500' w='38000' h='37000'";
+    let open = sheet_zone(101, "Totals / 100%", true, open);
+    let closed = "x='0' y='50000' w='30000' h='20000'";
+    let closed = sheet_zone(102, "Sales by Region", false, closed);
+    let padding = "<zone-style><format attr='padding' value='6'/></zone-style>";
+    for flow in ["horz", "vert"] {
+        let inner = format!(
+            "<zone id='111' type-v2='layout-flow' param='{flow}' {HERE}>\
+             {open}{closed}{padding}</zone>"
+        );
+        let bindings = [(1, 101, CHOICE), (1, 102, HIDE)];
+        let input = visibility_fixture(&floating(&inner), &bindings);
+        let page = input.dashboards.iter().find(|d| d.name == "D1").unwrap();
+        let sheets = page.zones.iter().filter(|z| z.shown_by.is_some());
+        let boxes: Vec<_> = sheets.map(|z| (z.zone_id, json!(z.rect))).collect();
+        let place = json!({"x": 6, "y": 6, "width": 228, "height": 148});
+        let both = [(Some(101), place.clone()), (Some(102), place)];
+        assert_eq!(boxes, both, "{flow}");
+    }
+}
+
+#[test]
+fn a_closed_worksheet_is_left_out_where_its_box_is_not_known() {
+    let turns = vec![(1, 101, CHOICE), (1, 102, HIDE)];
+    let open = sheet_zone(101, "Totals / 100%", true, HERE);
+    let closed = sheet_zone(102, "Sales by Region", false, THERE);
+    let pair = floating(&format!("{open}{closed}"));
+    for (why, zones, bindings) in [
+        (
+            "only one of the two has a condition",
+            pair.clone(),
+            vec![(1, 102, HIDE)],
+        ),
+        (
+            "a third zone, though empty, is in the container",
+            floating(&format!(
+                "{open}{closed}<zone id='103' type-v2='empty' {THERE}/>"
+            )),
+            turns.clone(),
+        ),
+        (
+            "the parameter has a list of values",
+            pair.replace("[Show]", "[Parameter 1]"),
+            vec![
+                (1, 101, "[federated.golden].[Region Gate]"),
+                (1, 102, "[federated.golden].[Segment Gate]"),
+            ],
+        ),
+        (
+            "the container is tiled",
+            pair.replace(ROOT, &ROOT.replace("/>", ">")) + "</zone>",
+            turns.clone(),
+        ),
+        (
+            "the container lays nothing out",
+            pair.replace("layout-flow' param='horz'", "layout-basic'"),
+            turns.clone(),
+        ),
+        (
+            "the open worksheet does not fill the container",
+            pair.replace(&open, &open.replace("w='40000'", "w='30000'")),
+            turns.clone(),
+        ),
+        (
+            "the closed worksheet fills the container, and the open one does not",
+            floating(&format!(
+                "{}{}",
+                sheet_zone(101, "Totals / 100%", true, THERE),
+                sheet_zone(102, "Sales by Region", false, HERE)
+            )),
+            turns.clone(),
+        ),
+        (
+            "the closed worksheet has a size of its own",
+            pair.replace("hidden", "fixed-size='50' is-fixed='true' hidden"),
+            turns.clone(),
+        ),
+        (
+            "the closed zone is a text",
+            floating(&format!(
+                "{open}<zone id='102' type-v2='text' hidden-by-user='true' {THERE}>\
+                 <formatted-text><run>Totals</run></formatted-text></zone>"
+            )),
+            turns.clone(),
+        ),
+        (
+            "the open zone is a text",
+            floating(&format!(
+                "<zone id='101' type-v2='text' {HERE}><formatted-text><run>Totals</run>\
+                 </formatted-text></zone>{closed}"
+            )),
+            turns,
+        ),
+    ] {
+        let input = visibility_fixture(&zones, &bindings);
+        assert!(shows(&input).is_empty(), "{why}");
+        assert!(!visibility_warnings(&input).is_empty(), "{why}");
+        assert!(!has_sheet(&input, "Sales by Region"), "{why}");
+    }
+}
+
+#[test]
+fn a_pair_on_a_page_of_no_fixed_size_stays_as_it_opens() {
+    // The open one's own width takes the whole container, so it fills it here too.
+    let open = sheet_zone(101, "Totals / 100%", true, HERE)
+        .replace("/>", " fixed-size='2000' is-fixed='true'/>");
+    let closed = sheet_zone(102, "Sales by Region", false, THERE);
+    let pair = floating(&format!("{open}{closed}"));
+    let bindings = [(1, 101, CHOICE), (1, 102, HIDE)];
+    let size = "<size maxheight='400' maxwidth='600' minheight='400' minwidth='600'/>";
+    let input = visibility_fixture_with(&pair, &bindings, |twb| {
+        assert!(twb.contains(size));
+        twb.replace(size, "<size sizing-mode='automatic'/>")
+    });
+    assert!(shows(&input).is_empty());
+    assert!(!visibility_warnings(&input).is_empty());
+}
+
 #[test]
 fn two_floating_zones_do_not_open_in_one_place_at_one_value() {
     let first = sheet_zone(102, "Sales by Region", false, HERE);
