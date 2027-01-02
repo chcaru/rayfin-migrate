@@ -56,8 +56,8 @@ pub const SORT_WITHOUT_FIELD: DiagnosticCode = DiagnosticCode::from_static("VIS0
 pub const UNMATCHED_SORT: DiagnosticCode = DiagnosticCode::from_static("VIS0302");
 /// Measure Names in data source order, descending, is planned ascending.
 pub const NAMES_NATURAL_DESCENDING: DiagnosticCode = DiagnosticCode::from_static("VIS0303");
-/// A reference line, band or distribution that cannot be planned (no formula, or an
-/// unresolved field).
+/// A box plot, or a reference line, band or distribution whose formula, value or field cannot be
+/// planned.
 pub const UNSUPPORTED_REFERENCE_LINE: DiagnosticCode = DiagnosticCode::from_static("VIS0401");
 /// A colour or shape mapping assigns one value to a combination of members; it is left out.
 pub const MULTI_MEMBER_ASSIGNMENT: DiagnosticCode = DiagnosticCode::from_static("VIS0501");

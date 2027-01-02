@@ -5265,7 +5265,14 @@ fn with_changed_worksheet(
     query: bool,
     change: impl FnOnce(&mut rfm_ir::workbook::Worksheet),
 ) -> (rfm_ir::app::SheetModule, Vec<String>) {
-    let (mut prepared, capture) = prepare();
+    change_worksheet(prepare(), query, change)
+}
+
+fn change_worksheet(
+    (mut prepared, capture): (rfm_assemble::stages::Prepared, OracleCapture),
+    query: bool,
+    change: impl FnOnce(&mut rfm_ir::workbook::Worksheet),
+) -> (rfm_ir::app::SheetModule, Vec<String>) {
     let mut worksheets = prepared.workbook.worksheets.iter_mut();
     change(worksheets.find(|w| w.name == "Sales by Region").unwrap());
     prepared.visual = rfm_visual::plan(&prepared.workbook, &prepared.model, Some(&capture));
@@ -5550,6 +5557,83 @@ fn each_line_left_out_that_is_not_shown_stands_in_the_way_and_is_named() {
         assert_eq!(reasons, expected);
         assert_eq!(codes, ["ASM0102"]);
     }
+}
+
+#[test]
+fn a_box_plot_is_left_out_by_name_whatever_the_style_of_a_line_says() {
+    use rfm_ir::app::ReferenceSpec;
+    use rfm_ir::workbook::ReferenceLineFormula;
+
+    type Change = fn(&mut rfm_ir::workbook::Worksheet);
+    // As Tableau writes one: the average of the bar chart, whose label is off.
+    let average = "formula='average' id='refline0'";
+    let boxed = format!("boxplot-mark-exclusion='false' boxplot-whisker-type='minmax' {average}");
+    let twb = String::from_utf8(read("golden-orders.twb")).unwrap();
+    assert_eq!(twb.matches(average).count(), 1);
+    let twb = twb.replace(average, &boxed);
+    let [named, second, third] = [
+        "box plot (reference line 1 of pane 1), which is not planned",
+        "reference line 2 of pane 1 (quantiles), which is not planned",
+        "reference line 3 of pane 1 (percentile), which is not planned",
+    ];
+    // A change, what the sheet is drawn without, and the bands it keeps.
+    let cases: [(Change, &[&str], usize); 5] = [
+        (|_| (), &[named], 1),
+        (|w| workbook_lines(w)[0].formula = None, &[named], 1),
+        (
+            |w| set_stroke(w, "refline", Some("refline0"), "off"),
+            &[named],
+            1,
+        ),
+        (
+            |w| {
+                let unknown = |formula: &str| ReferenceLineFormula::Unknown(formula.to_owned());
+                workbook_lines(w)[1].formula = Some(unknown("quantiles"));
+                workbook_lines(w)[2].formula = Some(unknown("percentile"));
+            },
+            &[named, second, third],
+            0,
+        ),
+        // Last in a second pane: named by its place there.
+        (
+            |w| {
+                let mut pane = w.panes[0].clone();
+                pane.reference_lines.rotate_left(1);
+                workbook_lines(w).clear();
+                w.panes.push(pane);
+            },
+            &["box plot (reference line 3 of pane 2), which is not planned"],
+            1,
+        ),
+    ];
+    for (change, left_out, bands) in cases {
+        for query in [false, true] {
+            let (sheet, codes) = change_worksheet(prepare_twb(twb.clone()), query, change);
+            assert!(sheet.blockers.is_empty(), "{:?}", sheet.blockers);
+            assert_eq!(lines_left_out(&sheet), left_out, "query: {query}");
+            assert_eq!(codes, vec!["ASM0119"; left_out.len()]);
+            let references = &sheet.chart.as_ref().expect("the sheet is drawn").references;
+            let mut kept = references.iter();
+            assert!(kept.all(|r| matches!(r, ReferenceSpec::Band { .. })));
+            assert_eq!(references.len(), bands);
+        }
+    }
+
+    // As an edge of a band it leaves half a band, which blocks the sheet.
+    let (sheet, _) = change_worksheet(prepare_twb(twb.clone()), false, |w| {
+        let lines = workbook_lines(w);
+        lines[2].box_plot = lines[0].box_plot.take();
+    });
+    assert!(sheet.chart.is_none() && lines_left_out(&sheet).is_empty());
+
+    // Without an axis it is not missing.
+    let (sheet, codes) = change_worksheet(prepare_twb(twb), true, |w| {
+        w.cols.text.clear();
+        w.cols.expr = None;
+        workbook_lines(w).truncate(1);
+    });
+    assert!(sheet.chart.is_some(), "{:?}", sheet.blockers);
+    assert!(lines_left_out(&sheet).is_empty() && codes.is_empty());
 }
 
 #[test]

@@ -1186,6 +1186,55 @@ fn reference_lines_are_typed() {
 }
 
 #[test]
+fn a_box_plot_is_left_out_and_the_average_beside_it_stays() {
+    let cases = [
+        (
+            "per-cell",
+            "boxplot-mark-exclusion='false' boxplot-whisker-type='standard' formula='average'",
+        ),
+        // Whatever the formula is, and without one.
+        ("per-pane", "boxplot-mark-exclusion='true' formula='median'"),
+        ("per-table", "boxplot-whisker-type='wobbly'"),
+    ];
+    for (scope, attributes) in cases {
+        let panes = format!(
+            "<pane><mark class='Circle'/>\
+             <reference-line axis-column='{SALES}' {attributes} id='refline0' \
+             label-type='automatic' scope='{scope}' value-column='{SALES}'/>\
+             <reference-line axis-column='{SALES}' formula='average' id='refline1' \
+             label-type='none' scope='per-pane' value-column='{SALES}'/>\
+             </pane>"
+        );
+        let planned = plan_sheet(
+            &Sheet {
+                rows: REGION,
+                cols: SALES,
+                panes: &panes,
+                ..Sheet::default()
+            },
+            None,
+        );
+        let lines = &planned.sheet().reference_lines;
+        assert_eq!(lines.len(), 1, "{scope}: {lines:?}");
+        assert!(lines[0].id.as_str().ends_with("/2"), "{}", lines[0].id);
+        let ReferenceValue::Aggregate { function, .. } = &lines[0].value else {
+            panic!("{:?}", lines[0].value);
+        };
+        assert_eq!(*function, ReferenceAggregate::Average);
+        let left_out: Vec<_> = planned
+            .plans
+            .diagnostics
+            .iter()
+            .filter(|d| d.code == codes::UNSUPPORTED_REFERENCE_LINE)
+            .map(|d| (d.node.as_ref().unwrap().as_str(), d.message.as_str()))
+            .collect();
+        let reason = "a reference line is left out: it is a box plot";
+        assert_eq!(left_out, [("refline:Sheet 1/1/1", reason)], "{scope}");
+        assert_eq!(planned.sheet().support, SupportLevel::Approximate);
+    }
+}
+
+#[test]
 fn reference_formats_are_read_per_line_and_per_band() {
     let panes = format!(
         "<pane><mark class='Bar'/>\

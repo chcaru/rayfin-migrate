@@ -71,8 +71,11 @@ fn scope(scope: Option<&ReferenceLineScope>) -> ReferenceScope {
 }
 
 fn plan_line(cx: &Cx<'_>, line: &ReferenceLine) -> Result<ReferenceValue, String> {
+    if line.box_plot.is_some() {
+        return Err("it is a box plot".to_owned());
+    }
     let Some(formula) = &line.formula else {
-        return Err("it has no formula (a distribution or a box plot)".to_owned());
+        return Err("it has no formula".to_owned());
     };
     let function = match formula {
         ReferenceLineFormula::Constant => {
@@ -111,7 +114,7 @@ fn plan_line(cx: &Cx<'_>, line: &ReferenceLine) -> Result<ReferenceValue, String
 /// A reference line of a worksheet that its plan leaves out.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LostLine {
-    /// Which line it is, with its formula as the workbook writes it.
+    /// Which line it is, with its formula as the workbook writes it, or that it is a box plot.
     pub detail: String,
     /// The workbook turns off both its stroke and its label: no line can be said to be missing.
     pub scale_only: bool,
@@ -129,6 +132,19 @@ pub fn lost_reference_lines(plans: &VisualPlans, ws: &Worksheet) -> Vec<LostLine
     for (pane, card) in ws.panes.iter().enumerate() {
         for (index, line) in card.reference_lines.iter().enumerate() {
             if !left_out(&codes::UNSUPPORTED_REFERENCE_LINE, &line.id) {
+                continue;
+            }
+            if line.box_plot.is_some() {
+                // Tableau shows it whatever the styles of a line or a band say: its box and
+                // whiskers have a style of their own.
+                out.push(LostLine {
+                    detail: format!(
+                        "box plot (reference line {} of pane {}), which is not planned",
+                        index + 1,
+                        pane + 1
+                    ),
+                    scale_only: false,
+                });
                 continue;
             }
             let formula = line.formula.as_ref();

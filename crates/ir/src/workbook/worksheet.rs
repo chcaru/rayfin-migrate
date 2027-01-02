@@ -451,6 +451,9 @@ pub struct ReferenceLine {
     /// Computation (`formula`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub formula: Option<ReferenceLineFormula>,
+    /// The box plot this element stands for. Tableau then draws no line, whatever `formula` says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub box_plot: Option<BoxPlot>,
     /// Scope (`scope`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scope: Option<ReferenceLineScope>,
@@ -487,6 +490,18 @@ pub struct ReferenceLine {
     /// `enable-instant-analytics`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub instant_analytics: Option<bool>,
+}
+
+/// A box plot: a `<reference-line>` with at least one of these attributes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct BoxPlot {
+    /// `boxplot-whisker-type`, for example `standard` or `minmax`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub whisker_type: Option<String>,
+    /// `boxplot-mark-exclusion`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mark_exclusion: Option<String>,
 }
 
 /// An annotation (`<annotation>`).

@@ -680,6 +680,26 @@ expression: "json_schema::<Workbook>()"
         }
       ]
     },
+    "BoxPlot": {
+      "description": "A box plot: a `<reference-line>` with at least one of these attributes.",
+      "properties": {
+        "markExclusion": {
+          "description": "`boxplot-mark-exclusion`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "whiskerType": {
+          "description": "`boxplot-whisker-type`, for example `standard` or `minmax`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Button": {
       "description": "A button (`<button>`): navigation, show/hide or download.",
       "properties": {
@@ -4174,6 +4194,17 @@ expression: "json_schema::<Workbook>()"
             }
           ],
           "description": "The axis (`axis-column`)."
+        },
+        "boxPlot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BoxPlot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The box plot this element stands for. Tableau then draws no line, whatever `formula` says."
         },
         "formula": {
           "anyOf": [

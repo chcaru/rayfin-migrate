@@ -10,6 +10,32 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2027-01-02: Leave out a box plot by name instead of drawing an average line
+
+After you rerun a workbook, a chart no longer draws an average line where Tableau shows a box plot.
+Tableau writes a box plot as a reference line at an average; the tool read it as one, so the app
+drew a line that Tableau does not show and did not say that the boxes were missing. Now the chart
+keeps its marks and its other lines and bands, and says at its top: "A line, band or label is
+missing; the scale may differ." Box plots are not drawn.
+
+An app that counted as complete can stop counting. In the offline census of 300 public workbooks,
+complete apps go from 53 to 52, and from 61 to 60 with `--experimental-maps`: in one workbook the
+only thing missing was a box plot that the app did not name.
+
+When the plot has room, the sentence takes one line of its space; in a narrow zone its end is cut,
+and the chart's accessible description has all of it. An automatic axis over whole numbers can end
+at a whole number again where the average had prevented it, so its marks can shift a little.
+
+The box plot counts as a `referenceLine` omission, with a note `ASM0119` that names it, with or
+without a written query and whatever the workbook says of a line's stroke and label. A chart without
+a query shows a notice instead of the plot in the finished app. A map with a box plot stays a
+placeholder, and its reason now names the box plot. The drawing check (G4a) does not report the
+missing box plot, because the plan leaves it out too.
+
+In the census, nine worksheets in six workbooks gain the omission, with and without
+`--experimental-maps`; five of the nine have a written query. None is a map, so only a test covers
+that case. No worksheet becomes a placeholder and no query changes.
+
 ## 2027-01-01: Draw a worksheet in the place of the one it takes turns with
 
 After you rerun a workbook, two worksheets that take turns by a yes/no parameter can follow it also

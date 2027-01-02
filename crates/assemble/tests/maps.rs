@@ -843,6 +843,31 @@ fn assemble_edited(
     )
 }
 
+/// A map has no place to say that something is missing: with a box plot it stays a placeholder,
+/// whose reason names the box plot.
+#[test]
+fn a_map_with_a_box_plot_stays_a_placeholder_that_names_it() {
+    let axis = "[federated.places].[Latitude (generated)]";
+    let mark = "<mark class='Circle' />";
+    let line = format!(
+        "{mark}\n            <reference-line axis-column='{axis}' boxplot-mark-exclusion='false' \
+         boxplot-whisker-type='standard' formula='average' id='refline0' scope='per-cell' \
+         value-column='{axis}' />"
+    );
+    let twb = std::fs::read_to_string(corpus().join("Maps.twb")).unwrap();
+    for (twb, drawn) in [(twb.clone(), true), (twb.replacen(mark, &line, 1), false)] {
+        let input = assemble_edited(twb, |_| {});
+        let name = rfm_testkit::maps::SYMBOL_SHEET;
+        let sheet = input.sheets.iter().find(|s| s.name == name).unwrap();
+        assert_eq!(sheet.chart.is_some(), drawn, "{:?}", sheet.blockers);
+        let blockers = sheet.blockers.iter();
+        let reasons: Vec<_> = blockers.map(|b| (b.construct, b.detail.as_str())).collect();
+        let boxed = "box plot (reference line 1 of pane 1), which is not planned";
+        let expected = (rfm_ir::app::Construct::ReferenceLine, boxed);
+        assert_eq!(reasons, if drawn { vec![] } else { vec![expected] });
+    }
+}
+
 /// A filter action from `source` to the other sheets of `dashboard`.
 fn filter_action(caption: &str, dashboard: &str, source: &str) -> String {
     format!(

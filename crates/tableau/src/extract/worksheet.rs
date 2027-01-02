@@ -1,7 +1,9 @@
 //! Worksheets: shelves, panes, encodings, filters, sorts and analytics.
 
 use rfm_ir::NodeId;
-use rfm_ir::workbook::worksheet::{Annotation, Encoding, Pane, ReferenceLine, Shelf, Worksheet};
+use rfm_ir::workbook::worksheet::{
+    Annotation, BoxPlot, Encoding, Pane, ReferenceLine, Shelf, Worksheet,
+};
 use rfm_ir::workbook::{
     EncodingChannel, MarkClass, ReferenceLineFormula, ReferenceLineScope, kind,
 };
@@ -317,6 +319,7 @@ fn reference_line<'a, 'input>(
             ReferenceLineFormula::from_xml,
             ReferenceLineFormula::is_unknown,
         ),
+        box_plot: box_plot(cx, node),
         scope: cx.vocab(
             node,
             "scope",
@@ -335,6 +338,17 @@ fn reference_line<'a, 'input>(
         z_order: cx.string(node, "z-order"),
         instant_analytics: cx.bool(node, "enable-instant-analytics"),
     }
+}
+
+/// The box plot a `reference-line` element stands for: either attribute, with any value, makes it
+/// one.
+fn box_plot<'a, 'input>(cx: &mut Cx<'a, 'input>, node: Node<'a, 'input>) -> Option<BoxPlot> {
+    let whisker_type = cx.string(node, "boxplot-whisker-type");
+    let mark_exclusion = cx.string(node, "boxplot-mark-exclusion");
+    (whisker_type.is_some() || mark_exclusion.is_some()).then_some(BoxPlot {
+        whisker_type,
+        mark_exclusion,
+    })
 }
 
 fn annotation<'a, 'input>(

@@ -711,6 +711,41 @@ fn unhandled_attribute_is_counted_and_reported() {
 }
 
 #[test]
+fn a_box_plot_is_read_beside_the_formula_it_is_written_with() {
+    let cases = [
+        (
+            "boxplot-mark-exclusion='false' boxplot-whisker-type='standard'",
+            json!({"markExclusion": "false", "whiskerType": "standard"}),
+        ),
+        (
+            "boxplot-mark-exclusion='true'",
+            json!({"markExclusion": "true"}),
+        ),
+        (
+            "boxplot-whisker-type='wobbly'",
+            json!({"whiskerType": "wobbly"}),
+        ),
+        ("boxplot-whisker-type=''", json!({"whiskerType": ""})),
+        (
+            "boxplot-mark-exclusion='false'",
+            json!({"markExclusion": "false"}),
+        ),
+    ];
+    for (attributes, expected) in cases {
+        let extraction = mutated(
+            "<reference-line axis-column=",
+            &format!("<reference-line {attributes} axis-column="),
+        );
+        assert!(codes_of(&extraction).is_empty(), "{attributes}");
+        let value = workbook_json(&extraction);
+        let lines = at(&value, "/worksheets/0/panes/1/referenceLines");
+        assert_eq!(lines[0]["boxPlot"], expected, "{attributes}");
+        assert_eq!(lines[0]["formula"], "average", "{attributes}");
+        assert!(lines[1].get("boxPlot").is_none(), "{attributes}");
+    }
+}
+
+#[test]
 fn duplicate_sheet_names_are_reported() {
     let extraction = mutated("<worksheet name='Detail'>", "<worksheet name='Sales Map'>");
     assert_code(&extraction, codes::DUPLICATE_ID.as_str());
