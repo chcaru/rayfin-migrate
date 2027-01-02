@@ -42,7 +42,7 @@ the semantic model). In a fleet it is `apps/<slug>/`; in `examples/generated-app
 | `packages/frontend/src/state/` | The workbook's parameters (`defineParameters`), filters and clock: the inputs a viewer can change. |
 | `packages/frontend/fixtures/` | The rows Tableau showed, per query. Tests and fixture mode read them. |
 | `packages/frontend/src/__tests__/` | Tests that render each dashboard against the fixtures and check zones, charts and marks. |
-| `packages/frontend/src/components/Unsupported.tsx` | The placeholder drawn where something was not migrated; it names what is missing. |
+| `packages/frontend/src/components/Unsupported.tsx` | The placeholder drawn where something was not migrated; it names what is missing, and scrolls where a worksheet's reasons do not fit. |
 | `migration/` | Written by the tool: the source map from Tableau objects to files, and in a fleet the scorecard. |
 | `rayfin/rayfin.yml` | The Rayfin project: sign-in, static hosting, the semantic-model connector. Ids come from the environment (`rayfin/.env.example`), never from the code. |
 

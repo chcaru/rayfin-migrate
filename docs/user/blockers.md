@@ -48,8 +48,11 @@ Every name has a link of its own: `blockers.md#<name>` for a planner blocker (fo
 
 ## What the app draws without, or draws as a placeholder (app omissions)
 
-A sheet the app cannot draw is a placeholder. The tool names omissions it recognizes on drawn
-sheets and dashboards. See the [known limits](limits.md) for cases it does not name.
+A sheet the app cannot draw is a placeholder: it shows the sheet's name, why the app does not draw
+it, and what else of the sheet is left out. Where these do not fit, scroll inside the placeholder;
+in a very narrow one, letters stay cut at the right.
+The tool names omissions it recognizes on drawn sheets and dashboards. See the
+[known limits](limits.md) for cases it does not name.
 
 | Name | In Tableau terms | What to do |
 |---|---|---|

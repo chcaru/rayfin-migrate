@@ -84,6 +84,28 @@ describe('the golden example', { timeout: 30_000 }, () => {
     expect(app.files.get(`packages/frontend/src/${page.file}.tsx`)).toContain('label="Unsupported zone kind: futureZone"');
   });
 
+  it('begins the reasons of a placeholder at its top when they outgrow it, and leaves one without reasons as it was', async () => {
+    const app = await assemble(input, defaultTemplate());
+    const source = String(app.files.get('packages/frontend/src/components/Unsupported.tsx'));
+    const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+    const element = (_type: string, props: object): object => props;
+    const draw = runInNewContext(`${js}\nexports.Unsupported`, {
+      exports: {}, require: () => ({ jsx: element, jsxs: element }),
+    }) as (props: { id: string; label: string; reasons?: readonly string[] | undefined }) => { className: string };
+    const classes = (reasons?: readonly string[]): string[] => draw({ id: 'sheet-1', label: 'Sales', reasons }).className.split(' ').sort();
+    const box = ['border', 'border-dashed', 'border-muted-foreground', 'flex', 'flex-col', 'gap-1', 'h-full', 'text-muted-foreground', 'text-xs', 'w-full'];
+
+    // No layout here: these classes are what keeps the name in the box, the end in reach and words that fit in place.
+    expect(classes(['Mark type: Polygon'])).toEqual(
+      [...box, 'justify-center-safe', 'min-h-4.5', 'overflow-x-hidden', 'overflow-y-auto', 'px-2', 'wrap-break-word'].sort(),
+    );
+    expect(classes()).toEqual([...box, 'justify-center', 'overflow-hidden', 'p-2'].sort());
+    expect(classes([])).toEqual(classes());
+    expect(draw({ id: 'sheet-1', label: 'Sales', reasons: ['Mark type: Polygon', 'urlAction: Open'] })).toMatchObject({
+      role: 'note', children: [{ children: ['Not migrated: ', 'Sales'] }, [{ children: 'Mark type: Polygon' }, { children: 'urlAction: Open' }]],
+    });
+  });
+
   it('is what the assembler writes, byte for byte (regenerate with `npm run golden -w @rayfin-migrate/assembler`)', async () => {
     const app = await assemble(input, defaultTemplate());
     expect(checkApp(join(repo, 'examples', 'generated-app'), app.files)).toEqual({ missing: [], changed: [], extra: [] });

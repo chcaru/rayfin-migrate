@@ -10,6 +10,32 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2027-01-02: Begin a worksheet's placeholder with its name
+
+After you rerun a workbook, the placeholder of a worksheet begins at the top of its box when its
+words do not fit: first the worksheet's name, then why the app does not draw it, then what else is
+left out. Scroll inside the box to read the rest. A word wider than its line goes on in the next,
+so the words of a narrow placeholder can take more lines and then scroll. Before, the words were
+centred and cut at the box's edges, so a long list of left-out actions could push the name and the
+reason out of view, and nothing said so. The name and the scroll bar take room, so a placeholder
+can show fewer words of the reason at once than before. A box too small for a line of text still
+shows none, or a part of one, and in a very narrow box letters stay cut at the right. A placeholder
+whose words fit in height and width is drawn as before. So is that of a legend, an image, a control
+or another dashboard object, which has a name and lists no reasons: where its name does not fit, it
+is still cut.
+
+In the offline census of 300 public workbooks with maps off, worksheets have 611 placeholders on
+the pages of the apps, dashboards and worksheet tabs, in 148 workbooks (a worksheet on two pages
+counts twice). The words of 144, in 34 workbooks, do not fit; of these, 118 in 26 workbooks had the
+name wholly above the box. With
+`--experimental-maps` there are 408 in 99 workbooks; 104 in 23 do not fit, and 85 in 16 had the name
+above the box. These figures are computed from the sizes of the zones and the widths of Segoe UI at
+a browser's default font size; they are not a count of pages looked at. On 16 pages of nine of these
+workbooks, looked at in Microsoft Edge, each placeholder that scrolls could be reached with the Tab
+key and scrolled to its end; other browsers were not tried. No plan, query or assembly outcome
+changes. In each app with a placeholder (179 with maps off, 144 with maps on), only the file
+`components/Unsupported.tsx` changes.
+
 ## 2027-01-02: Leave out a box plot by name instead of drawing an average line
 
 After you rerun a workbook, a chart no longer draws an average line where Tableau shows a box plot.
